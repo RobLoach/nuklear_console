@@ -25,9 +25,7 @@
 #include "nuklear_gamepad.h"
 #endif
 
-#define NK_CONSOLE_IMPLEMENTATION
-#include "nuklear_console.h"
-
+// Including nuklear_tinted before nuklear_console enables its theme widgets.
 #ifdef NK_CONSOLE_TEST_THEME
 #define NK_TINTED_IMPLEMENTATION
 #include "nuklear_tinted.h"
@@ -35,8 +33,12 @@
 #include "base16-dracula.h"
 #include "base16-catppuccin-latte.h"
 #include "tinted8-nord.h"
-#include "nuklear_console_theme.h"
+#endif
 
+#define NK_CONSOLE_IMPLEMENTATION
+#include "nuklear_console.h"
+
+#ifdef NK_CONSOLE_TINTED
 static nk_bool test_color_is(struct nk_color color, tinted_color expected) {
     return color.r == expected.r && color.g == expected.g && color.b == expected.b;
 }
@@ -1780,7 +1782,7 @@ int main() {
         assert(data.destructor_count == 1);
     }
 
-    #ifdef NK_CONSOLE_TEST_THEME
+    #ifdef NK_CONSOLE_TINTED
     // nk_console_theme()
     {
         static const tinted_scheme* const schemes[] = {&base16_dracula, &base16_catppuccin_latte, NULL};
@@ -1850,6 +1852,16 @@ int main() {
         assert(window8.r == nk_default_color_style[NK_COLOR_WINDOW].r && window8.g == nk_default_color_style[NK_COLOR_WINDOW].g && window8.b == nk_default_color_style[NK_COLOR_WINDOW].b);
 
         nk_style_default(console->ctx);
+    }
+    #else
+    // Without nuklear_tinted, the theme widgets are stubs that add nothing.
+    {
+        static int stub_selected = 3;
+        size_t children = cvector_size(console->children);
+        assert(nk_console_theme(console, "Theme", NULL, 0, &stub_selected) == NULL);
+        assert(nk_console_theme_tinted8(console, "Theme", NULL, 0, &stub_selected) == NULL);
+        assert(stub_selected == 3);
+        assert(cvector_size(console->children) == children);
     }
     #endif
 

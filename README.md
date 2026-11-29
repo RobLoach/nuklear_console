@@ -48,7 +48,7 @@ Buttons, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepa
 
 ### Themes
 
-`nuklear_console_theme.h` adds a combobox that applies [Base16 and Base24](https://github.com/tinted-theming/home) color schemes through [nuklear_tinted](https://github.com/RobLoach/nuklear_tinted). It's optional, and only needs nuklear_tinted when you include it. With CMake, `NUKLEAR_CONSOLE_TINTED=ON` fetches nuklear_tinted.
+`nk_console_theme()` adds a combobox that applies [Base16 and Base24](https://github.com/tinted-theming/home) color schemes through [nuklear_tinted](https://github.com/RobLoach/nuklear_tinted). Include `nuklear_tinted.h` before `nuklear_console.h` to use it. Without nuklear_tinted, it adds nothing and returns `NULL`. With CMake, `NUKLEAR_CONSOLE_TINTED=ON` fetches nuklear_tinted.
 
 ``` c
 #define NK_TINTED_IMPLEMENTATION
@@ -56,7 +56,9 @@ Buttons, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepa
 #define TINTED_IMPLEMENTATION
 #include "base16-dracula.h"
 #include "base16-catppuccin-latte.h"
-#include "nuklear_console_theme.h"
+
+#define NK_CONSOLE_IMPLEMENTATION
+#include "nuklear_console.h"
 
 // A NULL scheme applies Nuklear's default style.
 static const tinted_scheme* const schemes[] = {&base16_dracula, &base16_catppuccin_latte, NULL};
@@ -176,6 +178,8 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_MESSAGE_SCROLL_PAUSE`: Seconds to pause at the start and end of a scrolling message
 - `NK_CONSOLE_FILE_SDL_NATIVE_DIALOG`: In SDL3, will enable file widgets to use native file dialogs. Widgets activated with a gamepad, or whose dialog fails to open, use the built-in file browser instead
 - `NK_CONSOLE_GAMEPAD`: Defined automatically when [nuklear_gamepad](https://github.com/robloach/nuklear_gamepad) is included before nuklear_console; enables gamepad input support
+- `NK_CONSOLE_TINTED`: Defined automatically when [nuklear_tinted](https://github.com/robloach/nuklear_tinted) is included before nuklear_console; enables the theme widgets
+- `NK_CONSOLE_NO_TINTED`: Define to stub out the theme widgets even when nuklear_tinted is present
 - `NK_CONSOLE_THEME_DEFAULT_LABEL`: The theme widget's label for a NULL scheme, which applies Nuklear's default style. Defaults to `"Default"`.
 - `NK_CONSOLE_NO_GAMEPAD`: Define to force-disable gamepad support even when nuklear_gamepad is present; corresponds to CMake option `NUKLEAR_CONSOLE_GAMEPAD=OFF`
 

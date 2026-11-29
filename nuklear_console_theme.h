@@ -1,9 +1,23 @@
+/**
+ * @file Theme widgets, which apply nuklear_tinted color schemes.
+ *
+ * Include nuklear_tinted.h before nuklear_console.h to use them. Without nuklear_tinted, they're stubs that add no
+ * widget and return NULL.
+ *
+ * @see https://github.com/robloach/nuklear_tinted
+ */
+
 #ifndef NK_CONSOLE_THEME_H__
 #define NK_CONSOLE_THEME_H__
 
-#ifndef NUKLEAR_TINTED_H
-#error "nuklear_console_theme.h requires nuklear_tinted.h to be included first"
+// Auto-detect nuklear_tinted is included. Use it if it is, place a stub otherwise.
+#if defined(NUKLEAR_TINTED_H) && !defined(NK_CONSOLE_NO_TINTED) && !defined(NK_CONSOLE_TINTED)
+#define NK_CONSOLE_TINTED
 #endif
+
+// The scheme types come from tinted-c, so name them by struct to declare the widgets without it.
+struct tinted_scheme;
+struct tinted8_scheme;
 
 #ifndef NK_CONSOLE_THEME_DEFAULT_LABEL
 /** The label for a NULL scheme, which applies Nuklear's default style. */
@@ -27,19 +41,21 @@ extern "C" {
  * @param count The number of schemes.
  * @param selected The index of the chosen scheme, which is kept in range.
  *
- * @return The new theme widget.
+ * @return The new theme widget, or NULL without nuklear_tinted.
  */
-NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const tinted_scheme* const* schemes, int count, int* selected);
+NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected);
 /**
  * Add a combobox that applies the chosen Tinted8 scheme to the context's style, like nk_console_theme().
  *
  * @see nk_console_theme()
  */
-NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const tinted8_scheme* const* schemes, int count, int* selected);
+NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
+#ifdef NK_CONSOLE_TINTED
 /** Internal: apply the theme widget's chosen scheme. */
 NK_API void nk_console_theme_changed(nk_console* theme, void* user_data);
 /** Internal: apply the Tinted8 theme widget's chosen scheme. */
 NK_API void nk_console_theme_tinted8_changed(nk_console* theme, void* user_data);
+#endif
 
 #if defined(__cplusplus)
 }
@@ -54,6 +70,8 @@ NK_API void nk_console_theme_tinted8_changed(nk_console* theme, void* user_data)
 #if defined(__cplusplus)
 extern "C" {
 #endif
+
+#ifdef NK_CONSOLE_TINTED
 
 /**
  * The index of the theme widget's chosen scheme, or -1 when none is chosen.
@@ -135,13 +153,35 @@ static const char* nk_console_theme_tinted8_name(const void* schemes, int index)
     return scheme != NULL ? scheme->name : NULL;
 }
 
-NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const tinted_scheme* const* schemes, int count, int* selected) {
+NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected) {
     return nk_console_theme_add(parent, label, schemes, count, selected, &nk_console_theme_name, &nk_console_theme_changed);
 }
 
-NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const tinted8_scheme* const* schemes, int count, int* selected) {
+NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected) {
     return nk_console_theme_add(parent, label, schemes, count, selected, &nk_console_theme_tinted8_name, &nk_console_theme_tinted8_changed);
 }
+
+#else
+
+NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected) {
+    NK_UNUSED(parent);
+    NK_UNUSED(label);
+    NK_UNUSED(schemes);
+    NK_UNUSED(count);
+    NK_UNUSED(selected);
+    return NULL;
+}
+
+NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected) {
+    NK_UNUSED(parent);
+    NK_UNUSED(label);
+    NK_UNUSED(schemes);
+    NK_UNUSED(count);
+    NK_UNUSED(selected);
+    return NULL;
+}
+
+#endif // NK_CONSOLE_TINTED
 
 #if defined(__cplusplus)
 }
