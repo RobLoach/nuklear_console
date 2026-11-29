@@ -34,6 +34,7 @@
 #define TINTED_IMPLEMENTATION
 #include "base16-dracula.h"
 #include "base16-catppuccin-latte.h"
+#include "tinted8-nord.h"
 #include "nuklear_console_theme.h"
 
 static nk_bool test_color_is(struct nk_color color, tinted_color expected) {
@@ -1825,6 +1826,28 @@ int main() {
         // Without a selection pointer, nothing is chosen, so nothing applies.
         assert(nk_console_theme(console, "Unselected", schemes, 3, NULL) != NULL);
         assert(test_color_is(console->ctx->style.window.background, base16_dracula.base[0]));
+
+        nk_style_default(console->ctx);
+    }
+
+    // nk_console_theme_tinted8()
+    {
+        static const tinted8_scheme* const schemes8[] = {&tinted8_nord, NULL};
+        static int selected8 = 0;
+        nk_console* theme8 = nk_console_theme_tinted8(console, "Tinted8 Theme", schemes8, 2, &selected8);
+        assert(theme8 != NULL);
+        assert(cvector_size(theme8->children) == 3);
+        assert(theme8->children[1]->label == tinted8_nord.name);
+
+        // The chosen scheme applies right away, with its own ui colors.
+        assert(test_color_is(console->ctx->style.window.background, tinted8_nord.ui.global.normal.background));
+
+        // NULL applies Nuklear's default style.
+        nk_console_set_active_parent(theme8);
+        nk_console_trigger_event(theme8->children[2], NK_CONSOLE_EVENT_CLICKED);
+        assert(selected8 == 1);
+        struct nk_color window8 = console->ctx->style.window.background;
+        assert(window8.r == nk_default_color_style[NK_COLOR_WINDOW].r && window8.g == nk_default_color_style[NK_COLOR_WINDOW].g && window8.b == nk_default_color_style[NK_COLOR_WINDOW].b);
 
         nk_style_default(console->ctx);
     }

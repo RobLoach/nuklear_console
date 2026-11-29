@@ -65,8 +65,6 @@ if (NUKLEAR_CONSOLE_TINTED)
             FetchContent_Populate(nuklear_tinted)
             add_subdirectory(${nuklear_tinted_SOURCE_DIR} ${nuklear_tinted_BINARY_DIR})
         endif()
-        # The tinted-c scheme headers
-        target_include_directories(nuklear_tinted INTERFACE ${nuklear_tinted_SOURCE_DIR}/vendor/tinted-c/include)
     endif()
 endif()
 

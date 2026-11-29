@@ -64,6 +64,8 @@ static int theme = 0;
 nk_console_theme(console, "Theme", schemes, 3, &theme);
 ```
 
+`nk_console_theme_tinted8()` does the same for Tinted8 schemes, applying their own UI colors.
+
 ## API
 
 See the [API Reference](https://github.com/RobLoach/nuklear_console/wiki) for how to use nuklear_console in your application.

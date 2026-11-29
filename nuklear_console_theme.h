@@ -30,8 +30,16 @@ extern "C" {
  * @return The new theme widget.
  */
 NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const tinted_scheme* const* schemes, int count, int* selected);
+/**
+ * Add a combobox that applies the chosen Tinted8 scheme to the context's style, like nk_console_theme().
+ *
+ * @see nk_console_theme()
+ */
+NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const tinted8_scheme* const* schemes, int count, int* selected);
 /** Internal: apply the theme widget's chosen scheme. */
 NK_API void nk_console_theme_changed(nk_console* theme, void* user_data);
+/** Internal: apply the Tinted8 theme widget's chosen scheme. */
+NK_API void nk_console_theme_tinted8_changed(nk_console* theme, void* user_data);
 
 #if defined(__cplusplus)
 }
@@ -47,24 +55,24 @@ NK_API void nk_console_theme_changed(nk_console* theme, void* user_data);
 extern "C" {
 #endif
 
-NK_API void nk_console_theme_changed(nk_console* theme, void* user_data) {
-    const tinted_scheme* const* schemes = (const tinted_scheme* const*)user_data;
-
-    // The combobox shows the chosen option's label, so match it to find the scheme. The first child is Back.
+/**
+ * The index of the theme widget's chosen scheme, or -1 when none is chosen.
+ *
+ * The combobox shows the chosen option's label, so match it to find the scheme. The first child is Back.
+ */
+static int nk_console_theme_chosen(nk_console* theme) {
     for (size_t i = 1; i < cvector_size(theme->children); i++) {
         if (theme->children[i]->label == theme->label) {
-            if (schemes[i - 1] == NULL) {
-                nk_style_default(theme->ctx);
-            }
-            else {
-                nuklear_tinted_set_scheme(theme->ctx, schemes[i - 1]);
-            }
-            return;
+            return (int)i - 1;
         }
     }
+    return -1;
 }
 
-NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const tinted_scheme* const* schemes, int count, int* selected) {
+/**
+ * Add the theme combobox, with an option named after each scheme, and apply the chosen scheme.
+ */
+static nk_console* nk_console_theme_add(nk_console* parent, const char* label, const void* schemes, int count, int* selected, const char* (*name)(const void* schemes, int index), nk_console_event changed) {
     // Creating the combobox without items resets the selection, so keep it to restore.
     int initial = selected != NULL ? *selected : 0;
     nk_console* theme = nk_console_combobox(parent, label, NULL, '|', selected);
@@ -73,7 +81,9 @@ NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const
     }
 
     for (int i = 0; i < count; i++) {
-        nk_console_button_onclick(theme, schemes[i] != NULL ? schemes[i]->name : NK_CONSOLE_THEME_DEFAULT_LABEL, &nk_console_combobox_button_click);
+        // The option labels point at the scheme names, which outlive the widget along with the schemes.
+        const char* scheme_name = name(schemes, i);
+        nk_console_button_onclick(theme, scheme_name != NULL ? scheme_name : NK_CONSOLE_THEME_DEFAULT_LABEL, &nk_console_combobox_button_click);
     }
 
     if (selected != NULL && count > 0) {
@@ -82,9 +92,55 @@ NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const
         theme->label_length = theme->children[*selected + 1]->label_length;
     }
 
-    nk_console_add_event_handler(theme, NK_CONSOLE_EVENT_CHANGED, &nk_console_theme_changed, (void*)schemes, NULL);
-    nk_console_theme_changed(theme, (void*)schemes);
+    nk_console_add_event_handler(theme, NK_CONSOLE_EVENT_CHANGED, changed, (void*)schemes, NULL);
+    changed(theme, (void*)schemes);
     return theme;
+}
+
+NK_API void nk_console_theme_changed(nk_console* theme, void* user_data) {
+    const tinted_scheme* const* schemes = (const tinted_scheme* const*)user_data;
+    int chosen = nk_console_theme_chosen(theme);
+    if (chosen < 0) {
+        return;
+    }
+    if (schemes[chosen] == NULL) {
+        nk_style_default(theme->ctx);
+    }
+    else {
+        nuklear_tinted_set_scheme(theme->ctx, schemes[chosen]);
+    }
+}
+
+NK_API void nk_console_theme_tinted8_changed(nk_console* theme, void* user_data) {
+    const tinted8_scheme* const* schemes = (const tinted8_scheme* const*)user_data;
+    int chosen = nk_console_theme_chosen(theme);
+    if (chosen < 0) {
+        return;
+    }
+    if (schemes[chosen] == NULL) {
+        nk_style_default(theme->ctx);
+    }
+    else {
+        nuklear_tinted_set_tinted8_scheme(theme->ctx, schemes[chosen]);
+    }
+}
+
+static const char* nk_console_theme_name(const void* schemes, int index) {
+    const tinted_scheme* scheme = ((const tinted_scheme* const*)schemes)[index];
+    return scheme != NULL ? scheme->name : NULL;
+}
+
+static const char* nk_console_theme_tinted8_name(const void* schemes, int index) {
+    const tinted8_scheme* scheme = ((const tinted8_scheme* const*)schemes)[index];
+    return scheme != NULL ? scheme->name : NULL;
+}
+
+NK_API nk_console* nk_console_theme(nk_console* parent, const char* label, const tinted_scheme* const* schemes, int count, int* selected) {
+    return nk_console_theme_add(parent, label, schemes, count, selected, &nk_console_theme_name, &nk_console_theme_changed);
+}
+
+NK_API nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const tinted8_scheme* const* schemes, int count, int* selected) {
+    return nk_console_theme_add(parent, label, schemes, count, selected, &nk_console_theme_tinted8_name, &nk_console_theme_tinted8_changed);
 }
 
 #if defined(__cplusplus)
