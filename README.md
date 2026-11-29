@@ -190,6 +190,11 @@ Use [clang-format](https://clang.llvm.org/docs/ClangFormat.html) to apply coding
 clang-format -i *.h
 ```
 
+The demos' Theme option uses nuklear_tinted's own tinted-c submodule, so fetch the submodules recursively. Without it, the demos build without the Theme option.
+```sh
+git submodule update --init --recursive
+```
+
 To build the web demo...
 ```bash
 cd demo/raylib
