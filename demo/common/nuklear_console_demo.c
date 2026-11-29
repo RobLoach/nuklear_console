@@ -1,7 +1,14 @@
 #include <string.h> // strcmp
 #include <stdio.h> // snprintf
 
-// To build without nuklear_tinted, and its Theme option, remove the following lines:
+// The Theme option uses nuklear_tinted, when its tinted-c submodule is fetched with:
+//     git submodule update --init --recursive
+#if defined(__has_include)
+#if __has_include("../../vendor/nuklear_tinted/vendor/tinted-c/include/tinted_types.h")
+#define NK_CONSOLE_DEMO_TINTED
+#endif
+#endif
+#ifdef NK_CONSOLE_DEMO_TINTED
 #define NK_TINTED_IMPLEMENTATION
 #include "../../vendor/nuklear_tinted/nuklear_tinted.h"
 #define TINTED_IMPLEMENTATION
@@ -12,6 +19,9 @@
 #include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-nord.h"
 #include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-solarized-light.h"
 #include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-tokyo-night-dark.h"
+#else
+#pragma message("Building without the Theme option; fetch it with: git submodule update --init --recursive")
+#endif
 
 // To build without nuklear_gamepad, remove the following two lines:
 #define NK_GAMEPAD_IMPLEMENTATION
