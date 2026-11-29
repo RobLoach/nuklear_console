@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.11)
 project(nuklear_console
     DESCRIPTION "nuklear_console: Console-like interface for Nuklear GUI"
     HOMEPAGE_URL "https://github.com/robloach/nuklear_console"
-    VERSION 0.1.1
+    VERSION 0.2.0
     LANGUAGES C
 )
 
@@ -56,7 +56,7 @@ if (NUKLEAR_CONSOLE_TINTED)
         FetchContent_Declare(
             nuklear_tinted
             GIT_REPOSITORY https://github.com/RobLoach/nuklear_tinted.git
-            GIT_TAG master
+            GIT_TAG v0.1.0
             GIT_SUBMODULES vendor/tinted-c
         )
         FetchContent_GetProperties(nuklear_tinted)
