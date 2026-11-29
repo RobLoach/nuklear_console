@@ -497,6 +497,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
 #include "nuklear_console_textedit_text.h"
+#include "nuklear_console_theme.h"
 #include "nuklear_console_tree.h"
 #undef NK_CONSOLE_HEADER_ONLY
 
@@ -711,6 +712,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
 #include "nuklear_console_textedit_text.h"
+#include "nuklear_console_theme.h"
 #include "nuklear_console_tree.h"
 
 NK_API const char* nk_console_get_label(nk_console* widget) {

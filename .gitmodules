@@ -18,3 +18,7 @@
 	url = https://github.com/cxong/tinydir.git
 	ignore = dirty
 	branch = master
+[submodule "vendor/nuklear_tinted"]
+	path = vendor/nuklear_tinted
+	url = https://github.com/RobLoach/nuklear_tinted.git
+	branch = master

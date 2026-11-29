@@ -1,7 +1,17 @@
 #include <string.h> // strcmp
 #include <stdio.h> // snprintf
 
-#include "../../vendor/Nuklear/demo/common/style.c"
+// To build without nuklear_tinted, and its Theme option, remove the following lines:
+#define NK_TINTED_IMPLEMENTATION
+#include "../../vendor/nuklear_tinted/nuklear_tinted.h"
+#define TINTED_IMPLEMENTATION
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-dracula.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-catppuccin-mocha.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-catppuccin-latte.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-gruvbox-dark.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-nord.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-solarized-light.h"
+#include "../../vendor/nuklear_tinted/vendor/tinted-c/include/base16-tokyo-night-dark.h"
 
 // To build without nuklear_gamepad, remove the following two lines:
 #define NK_GAMEPAD_IMPLEMENTATION
@@ -15,8 +25,20 @@ static struct nk_console* console = NULL;
 static struct nk_gamepads gamepads;
 static nk_bool shouldClose = nk_false;
 
-// Theme
-static int theme = THEME_DRACULA;
+// Theme: the schemes to pick from, where NULL is Nuklear's default style.
+#ifdef NK_CONSOLE_TINTED
+static const tinted_scheme* const themes[] = {
+    &base16_dracula,
+    &base16_catppuccin_mocha,
+    &base16_catppuccin_latte,
+    &base16_gruvbox_dark,
+    &base16_nord,
+    &base16_solarized_light,
+    &base16_tokyo_night_dark,
+    NULL,
+};
+static int theme = 0;
+#endif
 
 // Progress
 static nk_size progressValue = 50;
@@ -138,11 +160,6 @@ void button_clicked(struct nk_console* button, void* user_data) {
     if (strcmp(nk_console_get_label(button), "Quit Game") == 0) {
         shouldClose = nk_true;
     }
-}
-
-void theme_changed(struct nk_console* combobox, void* user_data) {
-    NK_UNUSED(user_data);
-    set_style(combobox->ctx, (enum theme)theme);
 }
 
 void exclude_other_checkbox(struct nk_console* unused, void* user_data) {
@@ -633,10 +650,10 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
             NK_SYMBOL_TRIANGLE_LEFT);
     }
 
-    struct nk_console* theme_options = nk_console_combobox(console, "Theme", "Black;White;Red;Blue;Dark;Dracula;Default", ';', &theme);
-    nk_console_add_event(theme_options, NK_CONSOLE_EVENT_CHANGED, &theme_changed);
+#ifdef NK_CONSOLE_TINTED
+    struct nk_console* theme_options = nk_console_theme(console, "Theme", themes, (int)(sizeof(themes) / sizeof(themes[0])), &theme);
     theme_options->tooltip = "Change the theme of the console!";
-    set_style(ctx, (enum theme)theme);
+#endif
 
     // Rows
     struct nk_console* calc = nk_console_button(console, "Calculator");

@@ -25,8 +25,24 @@
 #include "nuklear_gamepad.h"
 #endif
 
+// Including nuklear_tinted before nuklear_console enables its theme widgets.
+#ifdef NK_CONSOLE_TEST_THEME
+#define NK_TINTED_IMPLEMENTATION
+#include "nuklear_tinted.h"
+#define TINTED_IMPLEMENTATION
+#include "base16-dracula.h"
+#include "base16-catppuccin-latte.h"
+#include "tinted8-nord.h"
+#endif
+
 #define NK_CONSOLE_IMPLEMENTATION
 #include "nuklear_console.h"
+
+#ifdef NK_CONSOLE_TINTED
+static nk_bool test_color_is(struct nk_color color, tinted_color expected) {
+    return color.r == expected.r && color.g == expected.g && color.b == expected.b;
+}
+#endif
 
 static void test_event_counter(nk_console* widget, void* user_data) {
     (void)widget;
@@ -1765,6 +1781,89 @@ int main() {
         assert(data.callback_count == 1);
         assert(data.destructor_count == 1);
     }
+
+    #ifdef NK_CONSOLE_TINTED
+    // nk_console_theme()
+    {
+        static const tinted_scheme* const schemes[] = {&base16_dracula, &base16_catppuccin_latte, NULL};
+        static int selected = 1;
+        static int changed = 0;
+        nk_console* theme = nk_console_theme(console, "Theme", schemes, 3, &selected);
+        assert(theme != NULL);
+
+        // Back, then one option per scheme, named after it.
+        assert(cvector_size(theme->children) == 4);
+        assert(theme->children[1]->label == base16_dracula.name);
+        assert(nk_strlen(theme->children[3]->label) == nk_strlen(NK_CONSOLE_THEME_DEFAULT_LABEL));
+
+        // The given selection is kept, and applies right away.
+        assert(selected == 1);
+        assert(theme->label == base16_catppuccin_latte.name);
+        assert(test_color_is(console->ctx->style.window.background, base16_catppuccin_latte.base[0]));
+
+        // Choosing another scheme applies it before the caller's handlers run.
+        nk_console_add_event_handler(theme, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &changed, NULL);
+        nk_console_set_active_parent(theme);
+        nk_console_trigger_event(theme->children[1], NK_CONSOLE_EVENT_CLICKED);
+        assert(selected == 0);
+        assert(changed == 1);
+        assert(test_color_is(console->ctx->style.window.background, base16_dracula.base[0]));
+
+        // NULL applies Nuklear's default style.
+        nk_console_set_active_parent(theme);
+        nk_console_trigger_event(theme->children[3], NK_CONSOLE_EVENT_CLICKED);
+        assert(selected == 2);
+        assert(changed == 2);
+        struct nk_color window = console->ctx->style.window.background;
+        assert(window.r == nk_default_color_style[NK_COLOR_WINDOW].r && window.g == nk_default_color_style[NK_COLOR_WINDOW].g && window.b == nk_default_color_style[NK_COLOR_WINDOW].b);
+
+        // An out of range selection is clamped.
+        static int out_of_range = 99;
+        assert(nk_console_theme(console, "Clamped", schemes, 3, &out_of_range) != NULL);
+        assert(out_of_range == 2);
+        out_of_range = -5;
+        assert(nk_console_theme(console, "Clamped Low", schemes, 3, &out_of_range) != NULL);
+        assert(out_of_range == 0);
+
+        // Without a selection pointer, nothing is chosen, so nothing applies.
+        assert(nk_console_theme(console, "Unselected", schemes, 3, NULL) != NULL);
+        assert(test_color_is(console->ctx->style.window.background, base16_dracula.base[0]));
+
+        nk_style_default(console->ctx);
+    }
+
+    // nk_console_theme_tinted8()
+    {
+        static const tinted8_scheme* const schemes8[] = {&tinted8_nord, NULL};
+        static int selected8 = 0;
+        nk_console* theme8 = nk_console_theme_tinted8(console, "Tinted8 Theme", schemes8, 2, &selected8);
+        assert(theme8 != NULL);
+        assert(cvector_size(theme8->children) == 3);
+        assert(theme8->children[1]->label == tinted8_nord.name);
+
+        // The chosen scheme applies right away, with its own ui colors.
+        assert(test_color_is(console->ctx->style.window.background, tinted8_nord.ui.global.normal.background));
+
+        // NULL applies Nuklear's default style.
+        nk_console_set_active_parent(theme8);
+        nk_console_trigger_event(theme8->children[2], NK_CONSOLE_EVENT_CLICKED);
+        assert(selected8 == 1);
+        struct nk_color window8 = console->ctx->style.window.background;
+        assert(window8.r == nk_default_color_style[NK_COLOR_WINDOW].r && window8.g == nk_default_color_style[NK_COLOR_WINDOW].g && window8.b == nk_default_color_style[NK_COLOR_WINDOW].b);
+
+        nk_style_default(console->ctx);
+    }
+    #else
+    // Without nuklear_tinted, the theme widgets are stubs that add nothing.
+    {
+        static int stub_selected = 3;
+        size_t children = cvector_size(console->children);
+        assert(nk_console_theme(console, "Theme", NULL, 0, &stub_selected) == NULL);
+        assert(nk_console_theme_tinted8(console, "Theme", NULL, 0, &stub_selected) == NULL);
+        assert(stub_selected == 3);
+        assert(cvector_size(console->children) == children);
+    }
+    #endif
 
     // Unload
     nk_console_free(console);
