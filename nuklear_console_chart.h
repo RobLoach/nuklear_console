@@ -87,6 +87,9 @@ NK_API nk_console* nk_console_chart(nk_console* parent, const char* label, enum 
     NK_ASSERT(count > 0);
 
     nk_console_chart_data* data = (nk_console_chart_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_chart_data));
+    if (data == NULL) {
+        return NULL;
+    }
     nk_zero(data, sizeof(nk_console_chart_data));
     data->type = type;
     data->values = values;
@@ -95,6 +98,10 @@ NK_API nk_console* nk_console_chart(nk_console* parent, const char* label, enum 
     data->max_value = max_value;
 
     nk_console* chart = nk_console_label(parent, label);
+    if (chart == NULL) {
+        NK_CONSOLE_FREE(nk_handle_id(0), data);
+        return NULL;
+    }
     chart->render = nk_console_chart_render;
     chart->type = NK_CONSOLE_CHART;
     chart->selectable = nk_false;
