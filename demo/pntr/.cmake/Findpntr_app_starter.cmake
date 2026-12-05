@@ -40,7 +40,7 @@ if (RAYLIB)
     if (EMSCRIPTEN)
         set_target_properties(${project_name_raylib} PROPERTIES OUTPUT_NAME "index")
         set_target_properties(${project_name_raylib} PROPERTIES SUFFIX ".html")
-        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -s ASSERTIONS=1 -s WASM=1 -s ASYNCIFY --preload-file ${PROJECT_SOURCE_DIR}/resources@/resources --shell-file ${CMAKE_CURRENT_LIST_DIR}/shell.html")
+        set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -s ASSERTIONS=1 -s WASM=1 -s ASYNCIFY --preload-file ${PROJECT_SOURCE_DIR}/resources@/resources --shell-file ${PROJECT_SOURCE_DIR}/shell.html")
 
         target_compile_definitions(${project_name_raylib} PUBLIC
             PLATFORM=Web

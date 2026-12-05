@@ -44,7 +44,7 @@ bool Update(pntr_app* app, pntr_image* screen) {
     pntr_nuklear_update(ctx, app);
 
     // Update the gamepad state
-    nk_gamepad_update(nk_console_get_gamepads(console));
+    nk_gamepad_update(nk_console_get_gamepads(appData->console));
 
     // Clear the background
     pntr_clear_background(screen, PNTR_BLACK);
