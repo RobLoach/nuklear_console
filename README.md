@@ -8,7 +8,7 @@ Console-like user interface for [Nuklear](https://github.com/Immediate-Mode-UI/N
 
 ``` c
 #define NK_IMPLEMENTATION
-#include "nukear.h"
+#include "nuklear.h"
 
 // Gamepad support https://github.com/robloach/nuklear_gamepad
 #define NK_GAMEPAD_IMPLEMENTATION
@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -83,6 +83,8 @@ struct nk_rect nk_console_render_window(nk_console* console, const char* title, 
 // Widgets
 nk_console* nk_console_button(nk_console* parent, const char* text);
 nk_console* nk_console_button_onclick(nk_console* parent, const char* text, nk_console_event onclick);
+nk_console* nk_console_button_onclick_handler(nk_console* parent, const char* text, nk_console_event callback, void* data, nk_console_event destructor);
+nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_chart_type type, const float* values, int count, float min_value, float max_value);
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
@@ -90,6 +92,7 @@ nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buff
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_file(nk_console* parent, const char* label, char* file_path_buffer, int file_path_buffer_size);
 nk_console* nk_console_file_action(nk_console* parent, const char* label, char* file_path_buffer, int file_path_buffer_size);
+nk_console* nk_console_file_add_entry(nk_console* parent, const char* path, nk_bool is_directory);
 nk_console* nk_console_image(nk_console* parent, struct nk_image image);
 nk_console* nk_console_image_color(nk_console* parent, struct nk_image image, struct nk_color color);
 nk_console* nk_console_input(nk_console* parent, const char* label, int gamepad_number, int* out_gamepad_number, enum nk_gamepad_button* out_gamepad_button, nk_rune* out_key, enum nk_buttons* out_mouse_button);
@@ -114,6 +117,10 @@ nk_console* nk_console_spacing(nk_console* parent, int cols);
 nk_console* nk_console_tabs(nk_console* parent);
 nk_console* nk_console_tab(nk_console* tabs, const char* label);
 nk_console* nk_console_textedit(nk_console* parent, const char* label, char* buffer, int buffer_size);
+nk_console* nk_console_textedit_action(nk_console* parent, const char* label, char* buffer, int buffer_size);
+nk_console* nk_console_textedit_masked(nk_console* parent, const char* label, char* buffer, int buffer_size);
+nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected);
+nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expanded);
 
 // Utilities
@@ -146,6 +153,11 @@ void nk_console_check_tooltip(nk_console* console);
 void nk_console_check_up_down(nk_console* widget);
 ```
 
+### Helpers
+
+- `nuklear_console_sdl.h`: Optional SDL2/SDL3 helper. Include it after SDL and `nuklear_console.h`, and call `nk_console_sdl_update_text_input(console, window)` once per frame to start SDL text input while a text-edit widget is active, and stop it otherwise.
+- `nuklear_console.hpp`: C++ helpers, included automatically when compiling as C++. Adds `nk_console_add_event_handler()` and `nk_console_button_onclick_handler()` overloads that accept lambdas or other callables.
+
 ## Dependencies
 
 - C99+
@@ -174,8 +186,12 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
-- `NK_CONSOLE_MESSAGE_SCROLL_SPEED`: Pixels per second at which a long message scrolls horizontally
-- `NK_CONSOLE_MESSAGE_SCROLL_PAUSE`: Seconds to pause at the start and end of a scrolling message
+- `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
+- `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.
+- `NK_CONSOLE_MESSAGE_SCROLL_SPEED`: Pixels per second at which a long message scrolls horizontally. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_SPEED`.
+- `NK_CONSOLE_MESSAGE_SCROLL_PAUSE`: Seconds to pause at the start and end of a scrolling message. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`.
+- `NK_CONSOLE_TOOLTIP_SCROLL_SPEED`: Pixels per second at which a long tooltip scrolls horizontally. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_SPEED`.
+- `NK_CONSOLE_TOOLTIP_SCROLL_PAUSE`: Seconds to pause at the start and end of a scrolling tooltip. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`.
 - `NK_CONSOLE_FILE_SDL_NATIVE_DIALOG`: In SDL3, will enable file widgets to use native file dialogs. Widgets activated with a gamepad, or whose dialog fails to open, use the built-in file browser instead
 - `NK_CONSOLE_GAMEPAD`: Defined automatically when [nuklear_gamepad](https://github.com/robloach/nuklear_gamepad) is included before nuklear_console; enables gamepad input support
 - `NK_CONSOLE_TINTED`: Defined automatically when [nuklear_tinted](https://github.com/robloach/nuklear_tinted) is included before nuklear_console; enables the theme widgets
@@ -184,6 +200,11 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_NO_GAMEPAD`: Define to force-disable gamepad support even when nuklear_gamepad is present; corresponds to CMake option `NUKLEAR_CONSOLE_GAMEPAD=OFF`
 
 ## Development
+
+Run the tests with CMake and CTest.
+``` sh
+make test
+```
 
 Use [clang-format](https://clang.llvm.org/docs/ClangFormat.html) to apply coding standards.
 ``` sh
