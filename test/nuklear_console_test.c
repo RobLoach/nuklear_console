@@ -885,6 +885,19 @@ int main() {
         assert(radio1 != NULL);
         assert(radio2 != NULL);
         assert(radio3 != NULL);
+
+        // Disabled and invisible radios still hold their place in the group.
+        radio2->disabled = nk_true;
+        radio3->visible = nk_false;
+        assert(nk_console_radio_index(radio1) == 0);
+        assert(nk_console_radio_index(radio2) == 1);
+        assert(nk_console_radio_index(radio3) == 2);
+        assert(nk_console_radio_is_selected(radio2) == nk_true);
+        radio_selected = 2;
+        assert(nk_console_radio_is_selected(radio3) == nk_true);
+        assert(nk_console_radio_is_selected(radio2) == nk_false);
+        radio2->disabled = nk_false;
+        radio3->visible = nk_true;
     }
 
     // nk_console_chart()
