@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.11)
+cmake_minimum_required(VERSION 3.14)
 project(nuklear_console
     DESCRIPTION "nuklear_console: Console-like interface for Nuklear GUI"
     HOMEPAGE_URL "https://github.com/robloach/nuklear_console"
@@ -27,12 +27,8 @@ if (NUKLEAR_CONSOLE_GAMEPAD)
             GIT_REPOSITORY https://github.com/RobLoach/nuklear_gamepad.git
             GIT_TAG master
         )
-        FetchContent_GetProperties(nuklear_gamepad)
-        if (NOT nuklear_gamepad_POPULATED)
-            set(FETCHCONTENT_QUIET NO)
-            FetchContent_Populate(nuklear_gamepad)
-            add_subdirectory(${nuklear_gamepad_SOURCE_DIR} ${nuklear_gamepad_BINARY_DIR})
-        endif()
+        set(FETCHCONTENT_QUIET NO)
+        FetchContent_MakeAvailable(nuklear_gamepad)
     endif()
     target_link_libraries(nuklear_console INTERFACE nuklear_gamepad)
     target_compile_definitions(nuklear_console INTERFACE NK_CONSOLE_GAMEPAD)
@@ -59,12 +55,8 @@ if (NUKLEAR_CONSOLE_TINTED)
             GIT_TAG v0.1.0
             GIT_SUBMODULES vendor/tinted-c
         )
-        FetchContent_GetProperties(nuklear_tinted)
-        if (NOT nuklear_tinted_POPULATED)
-            set(FETCHCONTENT_QUIET NO)
-            FetchContent_Populate(nuklear_tinted)
-            add_subdirectory(${nuklear_tinted_SOURCE_DIR} ${nuklear_tinted_BINARY_DIR})
-        endif()
+        set(FETCHCONTENT_QUIET NO)
+        FetchContent_MakeAvailable(nuklear_tinted)
     endif()
 endif()
 
@@ -73,9 +65,6 @@ if (NUKLEAR_CONSOLE_BUILD_TESTS)
     include(CTest)
     enable_testing()
     if (BUILD_TESTING)
-        # set(CTEST_CUSTOM_TESTS_IGNORE
-        #     pkg-config--static
-        # )
         # Always print verbose output when tests fail if run using `make test`.
         list(APPEND CMAKE_CTEST_ARGUMENTS "--output-on-failure")
         add_subdirectory(test)

@@ -7,12 +7,8 @@ if (NOT pntr_FOUND)
         GIT_REPOSITORY https://github.com/RobLoach/pntr.git
         GIT_TAG master
     )
-    FetchContent_GetProperties(pntr)
-    if (NOT pntr_POPULATED) # Have we downloaded raylib yet?
-        set(FETCHCONTENT_QUIET NO)
-        FetchContent_Populate(pntr)
-        add_subdirectory(${pntr_SOURCE_DIR} ${pntr_BINARY_DIR})
-    endif()
+    set(FETCHCONTENT_QUIET NO)
+    FetchContent_MakeAvailable(pntr)
 endif()
 
 # pntr_nuklear
@@ -24,15 +20,9 @@ if (NOT pntr_nuklear_FOUND)
         GIT_REPOSITORY https://github.com/RobLoach/pntr_nuklear.git
         GIT_TAG master
     )
-    FetchContent_GetProperties(pntr_nuklear)
-    if (NOT pntr_nuklear_POPULATED) # Have we downloaded raylib yet?
-        set(FETCHCONTENT_QUIET NO)
-        FetchContent_Populate(pntr_nuklear)
-        add_subdirectory(${pntr_nuklear_SOURCE_DIR} ${pntr_nuklear_BINARY_DIR})
-    endif()
+    set(FETCHCONTENT_QUIET NO)
+    FetchContent_MakeAvailable(pntr_nuklear)
 endif()
-
-set(CTEST_OUTPUT_ON_FAILURE TRUE)
 
 # nuklear_console_test
 add_executable(nuklear_console_test nuklear_console_test.c)
@@ -59,7 +49,6 @@ list(APPEND test_resources ${resources})
 file(COPY ${test_resources} DESTINATION "resources/")
 
 # Set up the test
-list(APPEND CMAKE_CTEST_ARGUMENTS "--output-on-failure" "--verbose")
 add_test(NAME nuklear_console_test
     COMMAND nuklear_console_test
 )
