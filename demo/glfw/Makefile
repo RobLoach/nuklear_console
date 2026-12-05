@@ -6,7 +6,7 @@ BIN = nuklear_console_demo_glfw
 CFLAGS += -std=c99 -Wall -Wextra -pedantic -g -O0
 
 SRC = main.c
-OBJ = $(SRC:.c=.o)
+DEPS = $(SRC) ../common/nuklear_console_demo.c $(wildcard ../../*.h)
 
 ifeq ($(OS),Windows_NT)
 BIN := $(BIN).exe
@@ -21,11 +21,13 @@ else
 	endif
 endif
 
-$(BIN): clean
+$(BIN): $(DEPS)
 	$(CC) $(SRC) $(CFLAGS) -o $(BIN) $(LIBS)
 
 test: $(BIN)
 	./$(BIN)
 
 clean:
-	rm -rf $(BIN) $(OBJS)
+	rm -f $(BIN)
+
+.PHONY: test clean

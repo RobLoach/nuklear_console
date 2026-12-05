@@ -1,4 +1,4 @@
-/* nuklear - 1.32.0 - public domain */
+/* nuklear_console GLFW demo - public domain */
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -62,7 +62,7 @@ int main(void)
     /* GLFW */
     glfwSetErrorCallback(error_callback);
     if (!glfwInit()) {
-        fprintf(stdout, "[GFLW] failed to init!\n");
+        fprintf(stdout, "[GLFW] failed to init!\n");
         exit(1);
     }
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);

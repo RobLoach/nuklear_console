@@ -2,35 +2,31 @@
 BIN = nuklear_console_demo_sdl
 
 # Flags
-
-# Use C++
 CFLAGS += -std=c99 -pedantic -O0 -g
-CXXFLAGS += -pedantic -O0 -fpermissive -std=c++17
-
 CFLAGS += `sdl2-config --cflags`
-CXXFLAGS += `sdl2-config --cflags`
 
 SRC = main.c
-OBJ = $(SRC:.c=.o)
+DEPS = $(SRC) ../common/nuklear_console_demo.c $(wildcard ../../*.h)
 
 ifeq ($(OS),Windows_NT)
-#TODO
-#BIN := $(BIN).exe
-#LIBS = -lmingw32 -lSDL2main -lSDL2 -lopengl32 -lm -lGLU32
+BIN := $(BIN).exe
+LIBS = `sdl2-config --libs` -lm
 else
 	UNAME_S := $(shell uname -s)
 	ifeq ($(UNAME_S),Darwin)
-#TODO		LIBS = -lSDL2 -framework OpenGL -lm
+		LIBS = `sdl2-config --libs` -lm
 	else
 		LIBS += -lm -ldl `sdl2-config --libs`
 	endif
 endif
 
-$(BIN): clean
+$(BIN): $(DEPS)
 	$(CC) $(SRC) $(CFLAGS) -o $(BIN) $(LIBS)
 
 clean:
-	rm -rf $(BIN) $(OBJS)
+	rm -f $(BIN)
 
 test: $(BIN)
 	./$(BIN)
+
+.PHONY: test clean
