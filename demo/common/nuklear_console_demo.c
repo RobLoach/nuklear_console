@@ -70,6 +70,12 @@ static int options_difficulty = 1;
 static nk_bool options_subtitles = nk_true;
 static int options_language = 0;
 
+// The bound values, printed below each Options tab so they're seen changing live.
+static char options_video_values[128];
+static char options_audio_values[128];
+static char options_controls_values[128];
+static char options_gameplay_values[128];
+
 // Progress
 static nk_size progressValue = 50;
 
@@ -271,6 +277,30 @@ static struct nk_console* nk_console_demo_back(struct nk_console* parent) {
 }
 
 /**
+ * Prints the current value of each Options variable, called every frame.
+ */
+static void nuklear_console_demo_update_values(void) {
+    static const char* mouse_buttons[] = {"Mouse Left", "Mouse Middle", "Mouse Right", "Mouse Double"};
+    snprintf(options_video_values, sizeof(options_video_values), "fullscreen=%d vsync=%d resolution=%d brightness=%.2f",
+        options_fullscreen, options_vsync, options_resolution, (double)options_brightness);
+    snprintf(options_audio_values, sizeof(options_audio_values), "master=%d music=%d effects=%d mute=%d",
+        options_master_volume, options_music_volume, options_sfx_volume, options_mute);
+    snprintf(options_controls_values, sizeof(options_controls_values), "jump=%s fire=%s/%s invert_y=%d sensitivity=%.2f",
+        nk_console_input_key_name(options_jump_key), nk_console_input_key_name(options_fire_key),
+        ((int)options_fire_mouse_button >= 0 && (int)options_fire_mouse_button < 4) ? mouse_buttons[(int)options_fire_mouse_button] : "None",
+        options_invert_y, (double)options_sensitivity);
+    snprintf(options_gameplay_values, sizeof(options_gameplay_values), "difficulty=%d subtitles=%d language=%d",
+        options_difficulty, options_subtitles, options_language);
+}
+
+/**
+ * Adds a label showing the tab's bound values. Labels keep the text pointer, so updating the buffer updates the label.
+ */
+static void nuklear_console_demo_values_label(struct nk_console* tab, const char* values) {
+    nk_console_label(tab, values);
+}
+
+/**
  * A typical game settings screen: the kind of menu nuklear_console is built for.
  */
 static void nuklear_console_demo_options(struct nk_console* parent) {
@@ -285,12 +315,14 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
     nk_console_checkbox(video, "VSync", &options_vsync);
     nk_console_combobox(video, "Resolution", "1280x720;1920x1080;2560x1440;3840x2160", ';', &options_resolution);
     nk_console_slider_float(video, "Brightness", 0.5f, &options_brightness, 1.5f, 0.05f);
+    nuklear_console_demo_values_label(video, options_video_values);
 
     struct nk_console* audio = nk_console_tab(tabs, "Audio");
     nk_console_slider_int(audio, "Master Volume", 0, &options_master_volume, 100, 1);
     nk_console_slider_int(audio, "Music Volume", 0, &options_music_volume, 100, 1);
     nk_console_slider_int(audio, "Effects Volume", 0, &options_sfx_volume, 100, 1);
     nk_console_checkbox(audio, "Mute", &options_mute);
+    nuklear_console_demo_values_label(audio, options_audio_values);
 
     struct nk_console* controls = nk_console_tab(tabs, "Controls");
     nk_console_set_tooltip(
@@ -301,6 +333,7 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
         "Press a key or mouse button to rebind.");
     nk_console_checkbox(controls, "Invert Y Axis", &options_invert_y);
     nk_console_property_float(controls, "Sensitivity", 0.1f, &options_sensitivity, 5.0f, 0.1f, 0.05f);
+    nuklear_console_demo_values_label(controls, options_controls_values);
 
     struct nk_console* gameplay = nk_console_tab(tabs, "Gameplay");
     nk_console_radio(gameplay, "Easy", &options_difficulty);
@@ -313,6 +346,7 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
         nk_console_theme(gameplay, "Theme", themes, (int)(sizeof(themes) / sizeof(themes[0])), &theme),
         "Change the theme of the console!");
 #endif
+    nuklear_console_demo_values_label(gameplay, options_gameplay_values);
 
     nk_console_demo_back(options);
 }
@@ -831,6 +865,7 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
 }
 
 nk_bool nuklear_console_demo_render() {
+    nuklear_console_demo_update_values();
     nk_console_render(console);
 
     return shouldClose;
