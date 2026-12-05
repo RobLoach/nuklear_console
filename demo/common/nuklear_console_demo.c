@@ -277,7 +277,7 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
     struct nk_console* options = nk_console_button(parent, "Options");
     nk_console_set_tooltip(options, "A game settings screen, navigable with a gamepad, keyboard, or mouse.");
 
-    nk_console_label(options, "Press LB/RB to switch tabs");
+    nk_console_label(options, "Press LB/RB or Shift+Up/Down to switch tabs");
     struct nk_console* tabs = nk_console_tabs(options);
 
     struct nk_console* video = nk_console_tab(tabs, "Video");
@@ -826,6 +826,15 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
     #ifdef PLATFORM_WEB
     quit_button->visible = nk_false;
     #endif
+
+    // How to get around, with a gamepad or keyboard.
+    nk_console_spacing(console, 1);
+    struct nk_console* hint = nk_console_label(console, "D-pad/Arrows: Move   A/Enter: Select   B/Esc: Back");
+    hint->alignment = NK_TEXT_CENTERED;
+    hint->disabled = nk_true;
+    hint = nk_console_label(console, "LB/RB or Shift+Up/Down: Page and switch tabs");
+    hint->alignment = NK_TEXT_CENTERED;
+    hint->disabled = nk_true;
 
     return console;
 }
