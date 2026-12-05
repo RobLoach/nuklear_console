@@ -1,6 +1,6 @@
 # RAYLIB_VERSION
 if (NOT RAYLIB_VERSION)
-    set(RAYLIB_VERSION 6.0)
+    set(RAYLIB_VERSION 6.2)
 endif()
 
 include(FetchContent)
