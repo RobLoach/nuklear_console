@@ -4,6 +4,7 @@ CFLAGS += -std=c11 -Wall -Wextra -pedantic -O0 -g
 CFLAGS += $(shell pkg-config --cflags sdl3)
 
 SRC = main.c
+DEPS = $(SRC) ../common/nuklear_console_demo.c $(wildcard ../../*.h)
 
 ifeq ($(OS),Windows_NT)
 	LIBS = $(shell pkg-config --libs sdl3) -lm
@@ -16,11 +17,13 @@ else
 	endif
 endif
 
-$(BIN): clean
+$(BIN): $(DEPS)
 	$(CC) $(SRC) $(CFLAGS) -o $(BIN) $(LIBS)
 
 clean:
-	rm -rf $(BIN)
+	rm -f $(BIN)
 
 test: $(BIN)
 	./$(BIN)
+
+.PHONY: test clean
