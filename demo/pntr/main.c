@@ -14,7 +14,7 @@
 #define NK_CONSOLE_ENABLE_TINYDIR
 #include "../common/nuklear_console_demo.c"
 
-#ifdef PNTR_APP_SCRIPT
+#ifdef PNTR_APP_TCL
 /**
  * The focused widget, looking into rows, which keep their own focused widget, and tabs.
  */
@@ -103,8 +103,8 @@ bool Init(pntr_app* app) {
     // Initialize the Gamepads
     appData->console = nuklear_console_demo_init(appData->ctx, app, pntr_image_nk(appData->image));
 
-    #ifdef PNTR_APP_SCRIPT
-    demo_script_commands(pntr_app_script(app));
+    #ifdef PNTR_APP_TCL
+    demo_script_commands(pntr_app_tcl(app));
     #endif
 
     return true;
