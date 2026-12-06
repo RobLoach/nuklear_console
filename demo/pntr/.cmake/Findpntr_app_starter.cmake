@@ -62,9 +62,10 @@ endif()
 
 # Script: runs without a window, driven by Tcl scripts, for tests.
 if (TCL AND NOT EMSCRIPTEN)
+    find_package(pntr_tcl)
     set(project_name_tcl ${PROJECT_NAME}_tcl)
     add_executable(${project_name_tcl} ${SOURCES})
-    target_link_libraries(${project_name_tcl} PUBLIC ${LIBRARIES})
+    target_link_libraries(${project_name_tcl} PUBLIC ${LIBRARIES} pntr_tcl)
     target_compile_definitions(${project_name_tcl} PUBLIC PNTR_APP_TCL)
     set_property(TARGET ${project_name_tcl} PROPERTY C_STANDARD 99)
     if (UNIX)
