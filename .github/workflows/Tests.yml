@@ -75,12 +75,12 @@ jobs:
     - name: Build
       working-directory: demo/pntr
       run: |
-        cmake -B build-script -DRAYLIB=OFF -DSCRIPT=ON
-        cmake --build build-script
+        cmake -B build-tcl -DRAYLIB=OFF -DTCL=ON
+        cmake --build build-tcl
 
     - name: Test
       working-directory: demo/pntr
-      run: ctest --test-dir build-script --output-on-failure
+      run: ctest --test-dir build-tcl --output-on-failure
 
     # When an image doesn't match, the diffs show what changed in magenta.
     - name: Upload Diffs
