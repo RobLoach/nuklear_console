@@ -14,6 +14,56 @@
 #define NK_CONSOLE_ENABLE_TINYDIR
 #include "../common/nuklear_console_demo.c"
 
+#ifdef PNTR_APP_SCRIPT
+/**
+ * The focused widget, looking into rows, which keep their own focused widget, and tabs.
+ */
+static nk_console* demo_script_focused(void) {
+    nk_console* widget = nk_console_active_parent(console)->activeWidget;
+    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->activeWidget != NULL) {
+        widget = widget->activeWidget;
+    }
+
+    // With the tab headers focused, the selected tab.
+    if (widget != NULL && widget->type == NK_CONSOLE_TABS) {
+        widget = nk_console_tabs_get_selected_tab(widget);
+    }
+    return widget;
+}
+
+static const char* demo_script_label(pntr_script* script, nk_console* widget) {
+    const char* label = (widget != NULL) ? nk_console_get_label(widget) : NULL;
+    return pntr_script_format(script, "%s", (label != NULL) ? label : "");
+}
+
+static const char* demo_script_focus(pntr_script* script) {
+    return demo_script_label(script, demo_script_focused());
+}
+
+static const char* demo_script_page(pntr_script* script) {
+    nk_console* page = nk_console_active_parent(console);
+    return demo_script_label(script, (page == console) ? NULL : page);
+}
+
+static const char* demo_script_navigate(pntr_script* script, int argc, char** argv, const char* text) {
+    (void)argc;
+    (void)argv;
+    return nk_console_navigate_to_path(console, text) ? NULL : pntr_script_error(script, "there's no menu at %s", text);
+}
+
+/**
+ * Script commands for the demo's tests, which check where the focus is, and open menus.
+ */
+static void demo_script_commands(pntr_script* script) {
+    if (script == NULL) {
+        return;
+    }
+    pntr_script_add_value(script, "focus", "assert focus <label>", "The label of the focused widget.", demo_script_focus);
+    pntr_script_add_value(script, "page", "assert page [label]", "The label of the open menu, or nothing for the main menu.", demo_script_page);
+    pntr_script_add_command(script, "navigate <path>", "Open a menu, like Widget Gallery/Basics.", demo_script_navigate);
+}
+#endif
+
 typedef struct AppData {
     pntr_font* font;
     struct nk_context* ctx;
@@ -32,6 +82,10 @@ bool Init(pntr_app* app) {
 
     // Initialize the Gamepads
     appData->console = nuklear_console_demo_init(appData->ctx, app, pntr_image_nk(appData->image));
+
+    #ifdef PNTR_APP_SCRIPT
+    demo_script_commands(pntr_app_script(app));
+    #endif
 
     return true;
 }

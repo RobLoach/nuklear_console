@@ -31,3 +31,6 @@ wiki
 *.swo
 *~
 .DS_Store
+
+# Diffs from the pntr demo's script tests
+/demo/pntr/test/diff/
