@@ -33,15 +33,15 @@ find_package(pntr_app_starter)
 # saving what's different to test/diff. They run from this directory, where the demo's
 # resources are. Build with -DSCRIPT=ON, then run ctest. To update the images after a change on
 # purpose, run a script with --update, like:
-#     ./build/nuklear_console_demo_pntr_script --update --script=test/main_menu.txt
+#     ./build/nuklear_console_demo_pntr_script --update --script=test/main_menu.tcl
 if (SCRIPT AND NOT EMSCRIPTEN)
     enable_testing()
     file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/test/diff)
-    file(GLOB scripts ${PROJECT_SOURCE_DIR}/test/*.txt)
+    file(GLOB scripts ${PROJECT_SOURCE_DIR}/test/*.tcl)
     foreach(script ${scripts})
         get_filename_component(name ${script} NAME_WE)
         add_test(NAME ${name}
-            COMMAND ${PROJECT_NAME}_script --fail-fast --script=${script}
+            COMMAND ${PROJECT_NAME}_script --script=${script}
             WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
         )
     endforeach()
