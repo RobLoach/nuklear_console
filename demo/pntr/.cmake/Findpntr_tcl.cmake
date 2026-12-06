@@ -4,7 +4,7 @@ if (NOT TARGET pntr_tcl)
     FetchContent_Declare(
         pntr_tcl
         GIT_REPOSITORY https://github.com/robloach/pntr_tcl.git
-        GIT_TAG 144d40284d4c3c9ede95e45b18b98803802be93a
+        GIT_TAG 53e27832dfcad3ee3d99bf7acfa65ac44c7e53a8
     )
     FetchContent_MakeAvailable(pntr_tcl)
 endif()
