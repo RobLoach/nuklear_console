@@ -3,3 +3,21 @@
 See [nuklear_console_demo.c](common/nuklear_console_demo.c) for an example of how to use nuklear_console.
 
 ![nuklear_console_demo Screenshot](common/nuklear_console_demo.gif)
+
+## Tests
+
+The [pntr demo](pntr) can run without a window, driven by the scripts in [pntr/test](pntr/test), which compare it with the images in [pntr/test/expected](pntr/test/expected). It uses [pntr_app](https://github.com/RobLoach/pntr_app)'s script platform, and adds `assert focus <label>`, `assert page [label]`, and `navigate <path>`.
+
+``` bash
+cd demo/pntr
+cmake -B build-script -DRAYLIB=OFF -DSCRIPT=ON
+cmake --build build-script
+ctest --test-dir build-script --output-on-failure
+```
+
+When an image doesn't match, `test/diff` shows what changed in magenta. After changing the demo on purpose, update the images with `--update`:
+
+``` bash
+./build-script/nuklear_console_demo_pntr_script --update --script=test/options.txt
+```
+
