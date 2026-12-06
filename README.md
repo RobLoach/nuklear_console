@@ -156,6 +156,7 @@ void nk_console_check_up_down(nk_console* widget);
 ### Helpers
 
 - `nuklear_console_sdl.h`: Optional SDL2/SDL3 helper. Include it after SDL and `nuklear_console.h`, and call `nk_console_sdl_update_text_input(console, window)` once per frame to start SDL text input while a text-edit widget is active, and stop it otherwise.
+- `nuklear_console_tcl.h`: Optional [Tcl](https://www.tcl-lang.org/) commands, through [MicroTCL](https://github.com/RobLoach/MicroTCL), for tests that drive the console from a script. Include it after `MicroTCL.h` and `nuklear_console.h`, and call `nk_console_tcl_add_commands(console, tcl)` to add `focus` and `page`, which give the labels of the focused widget and open menu, and `navigate path`, which opens a menu.
 - `nuklear_console.hpp`: C++ helpers, included automatically when compiling as C++. Adds `nk_console_add_event_handler()` and `nk_console_button_onclick_handler()` overloads that accept lambdas or other callables.
 
 ## Dependencies
@@ -165,6 +166,7 @@ void nk_console_check_up_down(nk_console* widget);
 - [nuklear_gamepad](https://github.com/robloach/nuklear_gamepad)
 - [c-vector](https://github.com/eteran/c-vector/)
 - [nuklear_tinted](https://github.com/RobLoach/nuklear_tinted) (optional, for `nuklear_console_theme.h`)
+- [MicroTCL](https://github.com/RobLoach/MicroTCL) (optional, for `nuklear_console_tcl.h`)
 
 ## Configuration
 
