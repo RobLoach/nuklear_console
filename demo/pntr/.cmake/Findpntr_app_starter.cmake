@@ -59,3 +59,21 @@ if (RAYLIB)
         PNTR_APP_RAYLIB
     )
 endif()
+
+# Script: runs without a window, driven by pntr_script commands, for tests.
+if (SCRIPT AND NOT EMSCRIPTEN)
+    set(project_name_script ${PROJECT_NAME}_script)
+    add_executable(${project_name_script} ${SOURCES})
+    target_link_libraries(${project_name_script} PUBLIC ${LIBRARIES})
+    target_compile_definitions(${project_name_script} PUBLIC PNTR_APP_SCRIPT)
+    set_property(TARGET ${project_name_script} PROPERTY C_STANDARD 99)
+    if (UNIX)
+        target_link_libraries(${project_name_script} PUBLIC m)
+    endif()
+
+    # The same floating point math everywhere, so the test images match on every machine. Some,
+    # like ARM, fuse multiplies and adds by default, which can move a pixel.
+    if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${project_name_script} PRIVATE -ffp-contract=off)
+    endif()
+endif()
