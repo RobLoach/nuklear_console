@@ -31,36 +31,56 @@ static nk_console* demo_script_focused(void) {
     return widget;
 }
 
-static const char* demo_script_label(pntr_script* script, nk_console* widget) {
+/**
+ * Sets the result to a widget's label, or nothing.
+ */
+static TCL_Result demo_script_label(TCL* tcl, nk_console* widget) {
     const char* label = (widget != NULL) ? nk_console_get_label(widget) : NULL;
-    return pntr_script_format(script, "%s", (label != NULL) ? label : "");
+    return TCL_SetResult(tcl, (label != NULL) ? label : "");
 }
 
-static const char* demo_script_focus(pntr_script* script) {
-    return demo_script_label(script, demo_script_focused());
-}
-
-static const char* demo_script_page(pntr_script* script) {
-    nk_console* page = nk_console_active_parent(console);
-    return demo_script_label(script, (page == console) ? NULL : page);
-}
-
-static const char* demo_script_navigate(pntr_script* script, int argc, char** argv, const char* text) {
+/**
+ * focus: The label of the focused widget.
+ */
+static TCL_Result demo_script_focus(TCL* tcl, int argc, const char* argv[], void* userdata) {
     (void)argc;
     (void)argv;
-    return nk_console_navigate_to_path(console, text) ? NULL : pntr_script_error(script, "there's no menu at %s", text);
+    (void)userdata;
+    return demo_script_label(tcl, demo_script_focused());
+}
+
+/**
+ * page: The label of the open menu, or nothing for the main menu.
+ */
+static TCL_Result demo_script_page(TCL* tcl, int argc, const char* argv[], void* userdata) {
+    (void)argc;
+    (void)argv;
+    (void)userdata;
+    nk_console* page = nk_console_active_parent(console);
+    return demo_script_label(tcl, (page == console) ? NULL : page);
+}
+
+/**
+ * navigate path: Open a menu, like {Widget Gallery/Basics}.
+ */
+static TCL_Result demo_script_navigate(TCL* tcl, int argc, const char* argv[], void* userdata) {
+    (void)userdata;
+    if (argc != 2) {
+        return TCL_Error(tcl, "wrong # args: should be \"navigate path\"");
+    }
+    return nk_console_navigate_to_path(console, argv[1]) ? TCL_OK : TCL_Error(tcl, "there's no menu at %s", argv[1]);
 }
 
 /**
  * Script commands for the demo's tests, which check where the focus is, and open menus.
  */
-static void demo_script_commands(pntr_script* script) {
-    if (script == NULL) {
+static void demo_script_commands(pntr_tcl* tcl) {
+    if (tcl == NULL) {
         return;
     }
-    pntr_script_add_value(script, "focus", "assert focus <label>", "The label of the focused widget.", demo_script_focus);
-    pntr_script_add_value(script, "page", "assert page [label]", "The label of the open menu, or nothing for the main menu.", demo_script_page);
-    pntr_script_add_command(script, "navigate <path>", "Open a menu, like Widget Gallery/Basics.", demo_script_navigate);
+    TCL_CreateCommand(tcl->tcl, "focus", demo_script_focus, NULL, NULL);
+    TCL_CreateCommand(tcl->tcl, "page", demo_script_page, NULL, NULL);
+    TCL_CreateCommand(tcl->tcl, "navigate", demo_script_navigate, NULL, NULL);
 }
 #endif
 

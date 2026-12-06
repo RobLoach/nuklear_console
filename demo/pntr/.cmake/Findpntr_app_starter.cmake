@@ -60,7 +60,7 @@ if (RAYLIB)
     )
 endif()
 
-# Script: runs without a window, driven by pntr_script commands, for tests.
+# Script: runs without a window, driven by Tcl scripts, for tests.
 if (SCRIPT AND NOT EMSCRIPTEN)
     set(project_name_script ${PROJECT_NAME}_script)
     add_executable(${project_name_script} ${SOURCES})
