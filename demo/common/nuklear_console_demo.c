@@ -830,8 +830,8 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
     return console;
 }
 
-nk_bool nuklear_console_demo_render() {
-    nk_console_render(console);
+nk_bool nuklear_console_demo_render(const char* title, struct nk_rect bounds, nk_uint flags) {
+    nk_console_render_window(console, title, bounds, flags);
 
     return shouldClose;
 }
