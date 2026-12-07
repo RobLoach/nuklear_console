@@ -1603,12 +1603,15 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
 
     // After all elements have been rendered, update the layout flags.
     if ((flags & NK_WINDOW_SCROLL_AUTO_HIDE) != 0) {
-        top_data->scrollbar_required = (console->ctx->current->layout->at_y - console->ctx->current->layout->bounds.y) <= console->ctx->current->layout->bounds.h;
+        // Measure to the bottom of the last row, against the height available without the scrollbar's footer.
+        struct nk_panel* layout = console->ctx->current->layout;
+        float content_h = layout->at_y + layout->row.height - console->ctx->style.window.spacing.y - layout->bounds.y;
+        top_data->scrollbar_required = content_h <= layout->bounds.h + layout->footer_height;
         if (top_data->scrollbar_required) {
-            console->ctx->current->layout->flags |= (nk_uint)NK_WINDOW_NO_SCROLLBAR;
+            layout->flags |= (nk_uint)NK_WINDOW_NO_SCROLLBAR;
         }
         else {
-            console->ctx->current->layout->flags &= ~(nk_uint)NK_WINDOW_NO_SCROLLBAR;
+            layout->flags &= ~(nk_uint)NK_WINDOW_NO_SCROLLBAR;
         }
     }
 
