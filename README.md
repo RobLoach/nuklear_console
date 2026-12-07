@@ -33,7 +33,7 @@ int main() {
     nk_console_button(console, "Save Game");
 
     // Render the console in a window
-    nk_console_render_window(console, "nuklear_console", nk_rect(0, 0, 400, 300), NK_WINDOW_TITLE);
+    nk_console_render_window(console, "nuklear_console", nk_rect(0, 0, 400, 300), NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE);
 
     // Clean it up
     nk_console_free(console);

@@ -1571,6 +1571,7 @@ NK_API nk_console* nk_console_init(struct nk_context* context) {
  * Renders the given console to a new window with the given properties.
  *
  * By using this method, nuklear_console has the ability to determine whether or not the scrollbar should be active.
+ * Pass NK_WINDOW_SCROLL_AUTO_HIDE to only show the scrollbar, and reserve its space, when the content overflows.
  *
  * @param console The console to render.
  * @param title The title of the window.
