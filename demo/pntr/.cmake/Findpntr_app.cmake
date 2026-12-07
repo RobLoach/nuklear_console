@@ -4,6 +4,6 @@ FetchContent_Declare(
     pntr_app
     GIT_REPOSITORY https://github.com/robloach/pntr_app.git
     # TODO: Use a pntr_app release with the TCL platform, once RobLoach/pntr_app#178 is merged.
-    GIT_TAG 936cc9856a0c71904f1b7d54f47fc5aea46c8b52
+    GIT_TAG 30f48206f0e8bc4e2066bb172793fb32c7f0ffce
 )
 FetchContent_MakeAvailable(pntr_app)
