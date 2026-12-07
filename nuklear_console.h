@@ -1583,7 +1583,6 @@ NK_API nk_console* nk_console_init(struct nk_context* context) {
 NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags) {
     nk_console_top_data* top_data;
     struct nk_rect window_bounds;
-    nk_bool no_footer;
     NK_ASSERT(console != NULL);
 
     // Determine if the scrollbar is needed.
@@ -1597,12 +1596,8 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
         }
     }
 
-    // The console never scrolls sideways, so don't leave room at the bottom for a horizontal scrollbar. A scalable
-    // window still needs it for its scaler.
-    no_footer = (flags & NK_WINDOW_SCALABLE) == 0;
-    if (no_footer) {
-        nk_style_push_vec2(console->ctx, &console->ctx->style.window.scrollbar_size, nk_vec2(console->ctx->style.window.scrollbar_size.x, 0.0f));
-    }
+    // The console never scrolls sideways, so don't leave room at the bottom for a horizontal scrollbar.
+    flags |= (nk_uint)NK_WINDOW_NO_HORIZONTAL_SCROLLBAR;
 
     // Process the Nuklear window.
     if (nk_begin(console->ctx, title, bounds, flags)) {
@@ -1634,9 +1629,6 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
 
     // Finish the window processing.
     nk_end(console->ctx);
-    if (no_footer) {
-        nk_style_pop_vec2(console->ctx);
-    }
     return window_bounds;
 }
 
