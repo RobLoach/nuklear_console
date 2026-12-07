@@ -149,7 +149,7 @@ typedef struct nk_console {
 typedef struct nk_console_top_data {
     nk_console* active_parent; /** The parent that is currently being displayed. */
     nk_bool input_processed; /** Whether or not user input has been processed. */
-    nk_bool scrollbar_required; /** True when the scrollbar is needed to be rendered. @see nk_console_render_window() */
+    nk_bool scrollbar_hidden; /** True when the content fits, so the scrollbar is hidden. @see nk_console_render_window() */
     nk_console* scroll_to_widget; /** When set, the render loop scrolls the window to this widget's bounds. @see nk_console_set_active_parent() */
 
     /**
@@ -1588,7 +1588,7 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
     // Determine if the scrollbar is needed.
     top_data = (nk_console_top_data*)console->data;
     if ((flags & NK_WINDOW_SCROLL_AUTO_HIDE) != 0) {
-        if (top_data->scrollbar_required) {
+        if (top_data->scrollbar_hidden) {
             flags |= (nk_uint)NK_WINDOW_NO_SCROLLBAR;
         }
         else {
@@ -1606,8 +1606,8 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
         // Measure to the bottom of the last row, against the height available without the scrollbar's footer.
         struct nk_panel* layout = console->ctx->current->layout;
         float content_h = layout->at_y + layout->row.height - console->ctx->style.window.spacing.y - layout->bounds.y;
-        top_data->scrollbar_required = content_h <= layout->bounds.h + layout->footer_height;
-        if (top_data->scrollbar_required) {
+        top_data->scrollbar_hidden = content_h <= layout->bounds.h + layout->footer_height;
+        if (top_data->scrollbar_hidden) {
             layout->flags |= (nk_uint)NK_WINDOW_NO_SCROLLBAR;
         }
         else {

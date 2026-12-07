@@ -124,7 +124,7 @@ static void nk_console_tabs_apply_selected(nk_console* tabs) {
     // Force the scrollbar to update if needed.
     nk_console* top = nk_console_get_top(tabs);
     if (top != NULL && top->data != NULL) {
-        ((nk_console_top_data*)top->data)->scrollbar_required = nk_true;
+        ((nk_console_top_data*)top->data)->scrollbar_hidden = nk_true;
     }
 }
 
