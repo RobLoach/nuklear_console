@@ -1878,6 +1878,31 @@ int main() {
     }
     #endif
 
+    // An overflowing window scrolls without leaving room at the bottom for a horizontal scrollbar.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        struct nk_window* window;
+        int i;
+        for (i = 0; i < 50; i++) {
+            nk_console_button(nav, "Button");
+        }
+        for (i = 0; i < 2; i++) {
+            nk_console_render_window(nav, "footer_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE | NK_WINDOW_SCROLL_AUTO_HIDE);
+            window = nk_window_find(ctx, "footer_test");
+            assert((window->layout->flags & NK_WINDOW_NO_SCROLLBAR) == 0);
+            assert(window->layout->footer_height == 0.0f);
+            test_end_frame(ctx);
+        }
+        assert(ctx->style.window.scrollbar_size.y > 0.0f);
+
+        // A scalable window keeps it for its scaler.
+        nk_console_render_window(nav, "footer_scalable_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE | NK_WINDOW_SCALABLE);
+        window = nk_window_find(ctx, "footer_scalable_test");
+        assert(window->layout->footer_height == ctx->style.window.scrollbar_size.y);
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD
