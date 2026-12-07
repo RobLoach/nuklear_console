@@ -157,12 +157,7 @@ SDL_AppResult SDL_AppIterate(void *appstate) {
     float lw = (float)w / SDL_GetWindowDisplayScale(app->window);
     float lh = (float)h / SDL_GetWindowDisplayScale(app->window);
 
-    nk_bool quit = nk_false;
-    int flags = NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE;
-    if (nk_begin(ctx, "nuklear_console", nk_rect(0, 0, (float)lw, (float)lh), flags)) {
-        quit = nuklear_console_demo_render();
-    }
-    nk_end(ctx);
+    nk_bool quit = nuklear_console_demo_render("nuklear_console", nk_rect(0, 0, lw, lh), NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE);
 
     // Let SDL_AppQuit() handle the cleanup.
     if (quit) {

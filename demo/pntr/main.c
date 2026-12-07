@@ -50,15 +50,9 @@ bool Update(pntr_app* app, pntr_image* screen) {
     pntr_clear_background(screen, PNTR_BLACK);
 
     /* GUI */
-    int flags = NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE;
-    if (nk_begin(ctx, "nuklear_console", nk_rect(0, 0, screen->width, screen->height), flags)) {
-        /* Render it, and see if we're to stop running. */
-        if (nuklear_console_demo_render()) {
-            nk_end(ctx);
-            return false;
-        }
+    if (nuklear_console_demo_render("nuklear_console", nk_rect(0, 0, (float)screen->width, (float)screen->height), NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE)) {
+        return false;
     }
-    nk_end(ctx);
 
     // Draw it on the screen
     pntr_draw_nuklear(screen, ctx);
