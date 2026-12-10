@@ -140,6 +140,7 @@ void nk_console_set_active_parent(nk_console* new_parent);
 void nk_console_set_active_widget(nk_console* widget);
 nk_console* nk_console_active_parent(nk_console* console);
 nk_console* nk_console_get_active_widget(nk_console* widget);
+nk_console* nk_console_get_focused(nk_console* console);
 void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads);
 void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 void nk_console_set_user_data(nk_console* console, void* user_data);

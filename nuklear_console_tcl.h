@@ -45,15 +45,6 @@ extern "C" {
  */
 NK_API nk_bool nk_console_tcl_add_commands(nk_console* console, TCL* tcl);
 
-/**
- * Gets the focused widget, looking into rows, which keep their own focused widget, and tabs.
- *
- * @param console Any widget within the console.
- *
- * @return The focused widget, or NULL if there isn't one.
- */
-NK_API nk_console* nk_console_tcl_focused(nk_console* console);
-
 #if defined(__cplusplus)
 }
 #endif
@@ -67,22 +58,6 @@ NK_API nk_console* nk_console_tcl_focused(nk_console* console);
 #if defined(__cplusplus)
 extern "C" {
 #endif
-
-NK_API nk_console* nk_console_tcl_focused(nk_console* console) {
-    if (console == NULL) {
-        return NULL;
-    }
-    nk_console* widget = nk_console_active_parent(nk_console_get_top(console))->activeWidget;
-    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->activeWidget != NULL) {
-        widget = widget->activeWidget;
-    }
-
-    // With the tab headers focused, the selected tab.
-    if (widget != NULL && widget->type == NK_CONSOLE_TABS) {
-        widget = nk_console_tabs_get_selected_tab(widget);
-    }
-    return widget;
-}
 
 /**
  * Sets the result to a widget's label, or nothing.
@@ -100,7 +75,7 @@ static TCL_Result nk_console_tcl_focus(TCL* tcl, int argc, const char* argv[], v
     if (argc != 1) {
         return TCL_WrongArgs(tcl, "focus");
     }
-    return nk_console_tcl_label(tcl, nk_console_tcl_focused((nk_console*)userdata));
+    return nk_console_tcl_label(tcl, nk_console_get_focused((nk_console*)userdata));
 }
 
 /**
