@@ -1903,6 +1903,90 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Home/End/PageUp/PageDown move through a menu, skipping disabled widgets.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled First"), nk_true);
+        nk_console* items[40];
+        for (int i = 0; i < 40; i++) {
+            items[i] = nk_console_button(menu, "Item");
+        }
+        nk_console_set_disabled(items[3], nk_true);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled Last"), nk_true);
+        nk_console_set_active_widget(items[5]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
+        test_tap_key(menu, NK_KEY_SCROLL_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y == 0);
+
+        // Backends that only send the text keys for Home/End work too.
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // Pages are 5 selectable widgets, stopping at the ends.
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[6]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        nk_console_set_active_widget(items[37]);
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+
+        // Wrapping is off by default.
+        assert(nk_console_get_wrap(menu) == nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[0]);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // With wrapping, Up on the first goes to the last, and Down on the last goes to the first.
+        nk_console_set_wrap(items[0], nk_true);
+        assert(nk_console_get_wrap(menu) == nk_true);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[1]);
+
+        // Home/End/PageUp/PageDown are left to a focused text edit.
+        static char text_buffer[64] = "Hello";
+        nk_console* textedit = nk_console_textedit(menu, "Text", text_buffer, (int)sizeof(text_buffer));
+        nk_console_textedit_button_main_click(textedit, NULL);
+        nk_console* text = textedit->children[0];
+        assert(text->type == NK_CONSOLE_TEXTEDIT_TEXT);
+        nk_console_set_active_widget(text);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        enum nk_keys text_keys[] = {NK_KEY_SCROLL_START, NK_KEY_TEXT_START, NK_KEY_SCROLL_END, NK_KEY_TEXT_END, NK_KEY_SCROLL_UP, NK_KEY_SCROLL_DOWN};
+        for (size_t i = 0; i < sizeof(text_keys) / sizeof(text_keys[0]); i++) {
+            test_tap_key(menu, text_keys[i], nk_false);
+            assert(textedit->activeWidget == text);
+            assert(nk_console_active_parent(menu) == textedit);
+        }
+        assert(strcmp(text_buffer, "Hello") == 0);
+
+        // Once out of the text edit, Home moves again.
+        nk_console_set_active_widget(textedit->children[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(textedit->activeWidget == text);
+
+        nk_console_free(menu);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD

@@ -46,6 +46,18 @@ int main() {
 
 Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Previous / next widget | Up / Down | D-Pad Up / Down, Left Stick |
+| Move by 5 widgets | Page Up / Page Down, Shift+Up / Shift+Down | LB / RB |
+| First / last widget | Home / End | |
+| Select | Enter | A |
+| Back | Escape | B |
+
+Movement skips disabled and hidden widgets. Within Tabs, LB/RB (Shift+Up/Down) switch tabs instead, and a focused List View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
+
 ### Themes
 
 `nk_console_theme()` adds a combobox that applies [Base16 and Base24](https://github.com/tinted-theming/home) color schemes through [nuklear_tinted](https://github.com/RobLoach/nuklear_tinted). Include `nuklear_tinted.h` before `nuklear_console.h` to use it. Without nuklear_tinted, it adds nothing and returns `NULL`. With CMake, `NUKLEAR_CONSOLE_TINTED=ON` fetches nuklear_tinted.
@@ -141,6 +153,8 @@ void nk_console_set_active_widget(nk_console* widget);
 nk_console* nk_console_active_parent(nk_console* console);
 nk_console* nk_console_get_active_widget(nk_console* widget);
 void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads);
+void nk_console_set_wrap(nk_console* console, nk_bool wrap);
+nk_bool nk_console_get_wrap(nk_console* console);
 void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 void nk_console_set_user_data(nk_console* console, void* user_data);
 void* nk_console_user_data(nk_console* console);

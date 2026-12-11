@@ -203,6 +203,14 @@ typedef struct nk_console_top_data {
      */
     void* user_data;
 
+    /**
+     * When true, Up on the first selectable widget moves to the last, and Down on the last moves to the first. Defaults to false.
+     *
+     * @see nk_console_set_wrap()
+     * @see nk_console_get_wrap()
+     */
+    nk_bool wrap;
+
     float up_down_hold_timer; /** Total time up/down has been held continuously, used for acceleration. */
     float up_down_repeat_timer; /** Time accumulator since the last repeated up/down move. */
 
@@ -278,6 +286,10 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console);
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num);
 /** Return the number of gamepads polled each frame. */
 NK_API int nk_console_get_gamepad_num(nk_console* console);
+/** Set whether Up/Down wrap around from the first selectable widget to the last, and back. Defaults to nk_false. */
+NK_API void nk_console_set_wrap(nk_console* console, nk_bool wrap);
+/** Return whether Up/Down wrap around at the ends of a menu. */
+NK_API nk_bool nk_console_get_wrap(nk_console* console);
 /** Set the tooltip string shown when @p widget is focused. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 /** Replace the label of @p widget; pass -1 for @p label_length to auto-detect. */
@@ -993,7 +1005,39 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
 }
 
 /**
+ * Find a selectable sibling of the given widget, skipping widgets that aren't selectable, like disabled or hidden ones.
+ *
+ * @param widget The widget to start from.
+ * @param direction -1 to move up, or 1 to move down.
+ * @param steps How many selectable widgets to move by, stopping at the furthest one when there are fewer. -1 moves as far as possible.
+ *
+ * @return The selectable sibling, or NULL when there isn't one in that direction.
+ *
+ * @internal
+ */
+static nk_console* nk_console_find_selectable_sibling(nk_console* widget, int direction, int steps) {
+    if (widget->parent == NULL) {
+        return NULL;
+    }
+    nk_console* target = NULL;
+    int count = (int)cvector_size(widget->parent->children);
+    for (int i = nk_console_get_widget_index(widget) + direction; i >= 0 && i < count && steps != 0; i += direction) {
+        nk_console* t = widget->parent->children[i];
+        if (t != NULL && nk_console_selectable(t)) {
+            target = t;
+            steps--;
+        }
+    }
+    return target;
+}
+
+/**
  * Allow the user to move up and down between widgets.
+ *
+ * Up/Down move to the previous/next selectable widget, LB/RB (Shift+Up/Down) and PageUp/PageDown move by 5 selectable widgets, and Home/End move
+ * to the first/last selectable widget. Home/End/PageUp/PageDown are left alone while a text edit is active.
+ *
+ * @see nk_console_set_wrap()
  */
 NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_console* top = nk_console_get_top(widget);
@@ -1019,6 +1063,17 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         data->up_down_hold_timer = 0;
         data->up_down_repeat_timer = 0;
     }
+
+    struct nk_input* keys = &top->ctx->input;
+    nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP);
+    nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN);
+    nk_bool home_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_START) || nk_input_is_key_released(keys, NK_KEY_TEXT_START);
+    nk_bool end_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_END) || nk_input_is_key_released(keys, NK_KEY_TEXT_END);
+    nk_bool page_up_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_UP);
+    nk_bool page_down_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_DOWN);
+
+    // Home/End/PageUp/PageDown are left to an active text edit, like the textedit widget or a property being typed into.
+    nk_bool text_editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && top->ctx->current->edit.active);
 
     // Only process an active input once.
     if (data->input_processed == nk_false) {
@@ -1073,31 +1128,34 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
             }
             data->input_processed = nk_true;
         }
-        // Up
-        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            while (--widgetIndex >= 0) {
-                nk_console* target = widget->parent->children[widgetIndex];
-                if (target != NULL && nk_console_selectable(target)) {
-                    nk_console_set_active_widget(target);
-                    data->scroll_to_widget = target;
-                    break;
-                }
+        // Up/Down, which wrap around at the ends when enabled, but only on a fresh push rather than while held.
+        else if (up_pushed || down_pushed || (up_held && up_down_repeat_fire) || (down_held && up_down_repeat_fire)) {
+            int direction = (up_pushed || (up_held && up_down_repeat_fire)) ? -1 : 1;
+            nk_console* target = nk_console_find_selectable_sibling(widget, direction, 1);
+            if (target == NULL && data->wrap && (up_pushed || down_pushed)) {
+                target = nk_console_find_selectable_sibling(widget, -direction, -1);
+            }
+            if (target != NULL) {
+                nk_console_set_active_widget(target);
+                data->scroll_to_widget = target;
             }
             data->input_processed = nk_true;
         }
-        // Down
-        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            if (widget->parent != NULL) {
-                while (++widgetIndex < (int)cvector_size(widget->parent->children)) {
-                    nk_console* target = widget->parent->children[widgetIndex];
-                    if (target != NULL && nk_console_selectable(target)) {
-                        nk_console_set_active_widget(target);
-                        data->scroll_to_widget = target;
-                        break;
-                    }
-                }
+        // Home/End
+        else if (!text_editing && (home_pushed || end_pushed)) {
+            nk_console* target = nk_console_find_selectable_sibling(widget, home_pushed ? -1 : 1, -1);
+            if (target != NULL) {
+                nk_console_set_active_widget(target);
+                data->scroll_to_widget = target;
+            }
+            data->input_processed = nk_true;
+        }
+        // PageUp/PageDown move by the same 5 widgets as LB/RB, since widget heights vary too much to cheaply count those in view.
+        else if (!text_editing && (page_up_pushed || page_down_pushed)) {
+            nk_console* target = nk_console_find_selectable_sibling(widget, page_up_pushed ? -1 : 1, 5);
+            if (target != NULL) {
+                nk_console_set_active_widget(target);
+                data->scroll_to_widget = target;
             }
             data->input_processed = nk_true;
         }
@@ -1858,6 +1916,22 @@ NK_API int nk_console_get_gamepad_num(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)top->data;
     NK_ASSERT(data != NULL);
     return data->gamepad_num;
+}
+
+NK_API void nk_console_set_wrap(nk_console* console, nk_bool wrap) {
+    nk_console* top = nk_console_get_top(console);
+    NK_ASSERT(top != NULL);
+    nk_console_top_data* data = (nk_console_top_data*)top->data;
+    NK_ASSERT(data != NULL);
+    data->wrap = wrap;
+}
+
+NK_API nk_bool nk_console_get_wrap(nk_console* console) {
+    nk_console* top = nk_console_get_top(console);
+    NK_ASSERT(top != NULL);
+    nk_console_top_data* data = (nk_console_top_data*)top->data;
+    NK_ASSERT(data != NULL);
+    return data->wrap;
 }
 
 NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
