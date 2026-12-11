@@ -228,16 +228,6 @@ NK_API void nk_console_file_normalize_path(char* buf, int size);
 #ifndef NK_CONSOLE_FILE_IMPLEMENTATION_ONCE
 #define NK_CONSOLE_FILE_IMPLEMENTATION_ONCE
 
-#ifndef NK_STRCMP
-/**
- * Function used to compare two strings.
- *
- * @see strcmp()
- * @see nk_console_file_entry_compare()
- */
-#define NK_STRCMP(s1, s2) strcmp(s1, s2)
-#endif
-
 #ifndef NK_QSORT
 /**
  * Function that will be used to sort file entries.
@@ -245,6 +235,7 @@ NK_API void nk_console_file_normalize_path(char* buf, int size);
  * @see qsort()
  * @see nk_console_file_refresh()
  */
+#include <stdlib.h>
 #define NK_QSORT(arr, n, size, comp) qsort(arr, n, size, comp)
 #endif
 
@@ -306,7 +297,7 @@ static nk_bool nk_console_file_matches_filter(const char* basename, const char* 
             end++;
         }
         int token_len = (int)(end - p);
-        if (token_len == ext_len && strncmp(ext, p, (size_t)token_len) == 0) {
+        if (token_len == ext_len && NK_STRNCMP(ext, p, (size_t)token_len) == 0) {
             return nk_true;
         }
         p = (*end == ';') ? end + 1 : end;

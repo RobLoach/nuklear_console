@@ -331,7 +331,7 @@ NK_API void nk_console_textedit_key_click(nk_console* key, void* user_data) {
                                 for (int k = 0; !found && layout[r][k].normal != NULL; k++) {
                                     const char* normal = layout[r][k].normal;
                                     const char* shifted = layout[r][k].shifted != NULL ? layout[r][k].shifted : normal;
-                                    if (strcmp(lbl, normal) == 0 || strcmp(lbl, shifted) == 0) {
+                                    if (NK_STRCMP(lbl, normal) == 0 || NK_STRCMP(lbl, shifted) == 0) {
                                         const char* new_lbl = data->shift ? shifted : normal;
                                         nk_console_set_label(activeButton, new_lbl, nk_strlen(new_lbl));
                                         nk_console_set_disabled(activeButton, !nk_console_textedit_filter_text(textedit, new_lbl));

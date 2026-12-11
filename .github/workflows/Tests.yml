@@ -22,6 +22,16 @@ jobs:
         clang-format --version
         clang-format --dry-run --Werror *.h
 
+  includes:
+    name: includes
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+    - name: Compile without libc headers
+      run: clang -std=c99 -Wall -Wextra -Werror=implicit-function-declaration -I. -Ivendor/Nuklear test/nuklear_console_includes_test.c -o /dev/null
+
   build:
     name: ${{ matrix.platform.os }} ${{ matrix.config.name }} ${{ matrix.type.name }}
     runs-on: ${{ matrix.platform.os }}
