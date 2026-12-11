@@ -24,3 +24,14 @@ foreach {path page image} {
     assert {[page] eq $page}
     assert image test/expected/$image.png 0 test/diff/$image.png
 }
+
+# Rows give their focused child, moving across and between rows.
+navigate "Widget Gallery/Layout/Rows"
+frame
+assert {[focus] eq "sqrt"}
+key right
+assert {[focus] eq "pi"}
+key down
+assert {[focus] eq "%"}
+key left
+assert {[focus] eq "()"}
