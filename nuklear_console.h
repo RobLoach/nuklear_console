@@ -260,8 +260,18 @@ NK_API nk_console* nk_console_active_parent(nk_console* console);
 NK_API void nk_console_set_active_parent(nk_console* new_parent);
 /** Set the focused widget within the active parent. */
 NK_API void nk_console_set_active_widget(nk_console* widget);
-/** Return the currently focused widget, or NULL if none. */
+/**
+ * Return the focused widget among @p widget's siblings (its parent's active widget). See
+ * nk_console_get_focused() for the focused widget across the console.
+ */
 NK_API nk_console* nk_console_get_active_widget(nk_console* widget);
+/**
+ * Return the focused widget across the whole console: the active parent's active widget, looking
+ * into rows, which keep their own focused widget, and, with the tab headers focused, the selected
+ * tab. @p console may be any widget within the console. Returns NULL if there isn't one, or if
+ * @p console is NULL.
+ */
+NK_API nk_console* nk_console_get_focused(nk_console* console);
 /** Allocate memory using the console's allocator (compatible with nk_allocator). */
 NK_API void* nk_console_malloc(nk_handle unused, void* old, nk_size size);
 /** Free memory using the console's allocator (compatible with nk_allocator). */
@@ -822,12 +832,34 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the given widget's parent's active widget.
+ * Retrieves the focused widget among the given widget's siblings, its parent's active widget.
+ *
+ * @see nk_console_get_focused() for the focused widget across the console.
  */
 NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
     NK_ASSERT(widget != NULL);
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
     return parent->activeWidget;
+}
+
+/**
+ * Retrieves the focused widget across the console, looking into rows, which keep their own
+ * focused widget, and tabs.
+ */
+NK_API nk_console* nk_console_get_focused(nk_console* console) {
+    if (console == NULL) {
+        return NULL;
+    }
+    nk_console* widget = nk_console_active_parent(nk_console_get_top(console))->activeWidget;
+    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->activeWidget != NULL) {
+        widget = widget->activeWidget;
+    }
+
+    // With the tab headers focused, the selected tab.
+    if (widget != NULL && widget->type == NK_CONSOLE_TABS) {
+        widget = nk_console_tabs_get_selected_tab(widget);
+    }
+    return widget;
 }
 
 NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {
