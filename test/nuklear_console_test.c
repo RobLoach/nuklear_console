@@ -624,31 +624,57 @@ int main() {
         nk_console* leaf_b = nk_console_button(submenu, "Leaf B");
         assert(row_a != NULL && tab_a != NULL && leaf_a != NULL);
 
+        // Rendering a frame must not change what is focused, so check before and after one.
+        #define TEST_FOCUSED(expected) do { \
+            assert(nk_console_get_focused(nav) == (expected)); \
+            test_render_frame(nav, NULL, NK_KEY_NONE); \
+            assert(nk_console_get_focused(nav) == (expected)); \
+        } while (0)
+
         // A plain button.
         nk_console_set_active_widget(button);
-        assert(nk_console_get_focused(nav) == button);
+        TEST_FOCUSED(button);
 
         // A row gives its focused child, not the row.
         nk_console_set_active_widget(row);
         nk_console_set_active_widget(row_b);
         assert(nk_console_get_active_widget(nav) == row);
-        assert(nk_console_get_focused(nav) == row_b);
+        TEST_FOCUSED(row_b);
+        assert(nk_console_get_active_widget(nav) == row);
+        assert(((nk_console_row_data*)row->data)->activeChild == 1);
+
+        // Focusing a row child directly focuses its row too, and survives rendering.
+        int focus_row_a = 0, blur_row_a = 0, focus_row_b = 0;
+        nk_console_add_event_handler(row_a, NK_CONSOLE_EVENT_FOCUS, test_event_counter, &focus_row_a, NULL);
+        nk_console_add_event_handler(row_a, NK_CONSOLE_EVENT_BLUR, test_event_counter, &blur_row_a, NULL);
+        nk_console_add_event_handler(row_b, NK_CONSOLE_EVENT_FOCUS, test_event_counter, &focus_row_b, NULL);
+        nk_console_set_active_widget(button);
+        nk_console_set_active_widget(row_a);
+        assert(nk_console_get_active_widget(nav) == row);
+        assert(focus_row_a == 1);
+        TEST_FOCUSED(row_a);
+        nk_console_set_active_widget(row_a);
+        assert(focus_row_a == 1);
+        nk_console_set_active_widget(row_b);
+        assert(blur_row_a == 1 && focus_row_b == 1);
+        TEST_FOCUSED(row_b);
 
         // With the tab headers focused, the selected tab.
         nk_console_set_active_widget(tabs);
         nk_console_tabs_set_selected(tab_b);
-        assert(nk_console_get_focused(nav) == tab_b);
+        TEST_FOCUSED(tab_b);
 
         // Within a submenu, the submenu's focused widget.
         nk_console_set_active_parent(submenu);
         nk_console_set_active_widget(leaf_b);
-        assert(nk_console_get_focused(nav) == leaf_b);
+        TEST_FOCUSED(leaf_b);
 
         // Any widget within the console gives the same result.
         assert(nk_console_get_focused(leaf_a) == leaf_b);
         assert(nk_console_get_focused(row_a) == leaf_b);
         assert(nk_console_get_focused(tab_a) == leaf_b);
         assert(nk_console_get_focused(button) == leaf_b);
+        #undef TEST_FOCUSED
 
         nk_console_free(nav);
     }
