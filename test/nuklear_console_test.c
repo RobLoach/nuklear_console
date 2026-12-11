@@ -1903,6 +1903,107 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A submenu with only labels still lets Back leave it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sub = nk_console_button(nav, "Sub");
+        nk_console_label(sub, "Just a label");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_parent(sub);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_active_parent(nav) == sub);
+        assert(sub->activeWidget == NULL);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_active_parent(nav) == sub);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == sub);
+        nk_console_free(nav);
+    }
+
+    // A submenu with only disabled widgets still lets Back leave it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sub = nk_console_button(nav, "Sub");
+        nk_console* disabled = nk_console_button(sub, "Disabled");
+        nk_console_set_disabled(disabled, nk_true);
+        nk_console_set_active_parent(sub);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(sub->activeWidget == NULL);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == sub);
+        nk_console_free(nav);
+    }
+
+    // Tabs without any tabs don't take focus, so they don't trap Up/Down.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* tabs = nk_console_tabs(nav);
+        nk_console* after = nk_console_button(nav, "After");
+        assert(!nk_console_selectable(tabs));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == after);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == after);
+
+        // Adding a tab makes the headers focusable again.
+        nk_console_tab(tabs, "Tab");
+        assert(nk_console_selectable(tabs));
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == tabs);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == after);
+        nk_console_free(nav);
+    }
+
+    // Disabling the focused widget moves focus to the nearest selectable widget, preferring the next one.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* a = nk_console_button(nav, "A");
+        nk_console* b = nk_console_button(nav, "B");
+        nk_console* c = nk_console_button(nav, "C");
+        nk_console* d = nk_console_button(nav, "D");
+        nk_console_set_active_widget(c);
+        nk_console_set_disabled(c, nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == d);
+        nk_console_set_disabled(d, nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == b);
+        nk_console_set_disabled(a, nk_true);
+        nk_console_set_disabled(b, nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == NULL);
+        nk_console_free(nav);
+    }
+
+    // A row whose children are all disabled is skipped, and becomes focusable again when a child is enabled.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* top_button = nk_console_button(nav, "Top");
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* r1 = nk_console_button(row, "R1");
+        nk_console* r2 = nk_console_button(row, "R2");
+        nk_console_row_end(row);
+        nk_console* bottom = nk_console_button(nav, "Bottom");
+        nk_console_set_disabled(r1, nk_true);
+        nk_console_set_disabled(r2, nk_true);
+        assert(!nk_console_selectable(row));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == top_button);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == bottom);
+
+        nk_console_set_disabled(r2, nk_false);
+        assert(nk_console_selectable(row));
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == row);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_row_data*)row->data)->activeChild == 1);
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD

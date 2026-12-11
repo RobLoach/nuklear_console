@@ -1141,12 +1141,58 @@ static nk_console* nk_console_find_first_selectable(nk_console* parent) {
 }
 
 /**
+ * Retrieve the nearest selectable child of the given parent: the first one at or after @p next, otherwise the last
+ * one before @p previous.
+ *
+ * @internal
+ */
+static nk_console* nk_console_find_nearest_selectable(nk_console* parent, size_t next, size_t previous) {
+    NK_ASSERT(parent != NULL);
+    for (size_t i = next; i < cvector_size(parent->children); ++i) {
+        if (parent->children[i] != NULL && nk_console_selectable(parent->children[i])) {
+            return parent->children[i];
+        }
+    }
+    for (size_t i = NK_MIN(previous, cvector_size(parent->children)); i-- > 0;) {
+        if (parent->children[i] != NULL && nk_console_selectable(parent->children[i])) {
+            return parent->children[i];
+        }
+    }
+    return NULL;
+}
+
+/**
  * Gets whether or not the given widget can be selected.
  */
 NK_API nk_bool nk_console_selectable(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
-    return widget->selectable && !widget->disabled && nk_console_is_visible(widget);
+    if (!widget->selectable || widget->disabled || !nk_console_is_visible(widget)) {
+        return nk_false;
+    }
+
+    // A row is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW) {
+        for (size_t i = 0; i < cvector_size(widget->children); ++i) {
+            if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
+                return nk_true;
+            }
+        }
+        return nk_false;
+    }
+
+    // Tabs are only selectable when there is at least one visible tab header to focus.
+    if (widget->type == NK_CONSOLE_TABS) {
+        for (size_t i = 0; i < cvector_size(widget->children); ++i) {
+            nk_console* tab = widget->children[i];
+            if (tab != NULL && tab->type == NK_CONSOLE_TAB && tab->visible) {
+                return nk_true;
+            }
+        }
+        return nk_false;
+    }
+
+    return nk_true;
 }
 
 NK_API nk_bool nk_console_is_visible(nk_console* widget) {
@@ -1385,7 +1431,10 @@ static void nk_console_window_touch_drag(nk_console* console, nk_console_top_dat
 }
 
 /**
- * Ensures a selectable active widget exists in parent, picking the first selectable if needed.
+ * Ensures a selectable active widget exists in parent.
+ *
+ * When the active widget is no longer selectable (disabled or hidden), focus moves to the nearest selectable sibling,
+ * preferring the next one. Otherwise, the first selectable widget is picked.
  *
  * @param parent The parent console widget whose active widget should be validated.
  */
@@ -1399,10 +1448,41 @@ static void nk_console_ensure_active_widget(nk_console* parent) {
             if (nk_console_selectable(parent->activeWidget)) {
                 return;
             }
-            break;
+            nk_console* replacement = nk_console_find_nearest_selectable(parent, i + 1, i);
+            if (replacement != NULL) {
+                nk_console_set_active_widget(replacement);
+            }
+            else {
+                nk_console_trigger_event(parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
+                parent->activeWidget = NULL;
+            }
+            return;
         }
     }
     nk_console_set_active_widget(nk_console_find_first_selectable(parent));
+}
+
+/**
+ * Handles input on an active parent that has no selectable widget to receive it, so the user is never stuck.
+ *
+ * @param console The top-level console widget.
+ * @param data The top-level data associated with the console.
+ */
+static void nk_console_check_empty_parent(nk_console* console, nk_console_top_data* data) {
+    nk_console* active = data->active_parent->activeWidget;
+    if (data->input_processed || (active != NULL && nk_console_selectable(active))) {
+        return;
+    }
+
+    // There is nothing to move to, so consume Up/Down.
+    if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_UP) || nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_DOWN)) {
+        data->input_processed = nk_true;
+    }
+    // Back still leaves the parent.
+    else if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_B)) {
+        nk_console_navigate_back(data->active_parent);
+        data->input_processed = nk_true;
+    }
 }
 
 /**
@@ -1465,6 +1545,7 @@ static void nk_console_render_top(nk_console* console) {
             nk_console_render(data->active_parent->children[i]);
         }
     }
+    nk_console_check_empty_parent(console, data);
 
     nk_console_process_post_render_events(console);
     // Update drag scroll bounds so they're valid when called directly (e.g. SDL/GLFW) rather than via nk_console_render_window.
@@ -1669,18 +1750,7 @@ NK_API void nk_console_free(nk_console* console) {
             // Move focus to the nearest selectable sibling, preferring the one that took its place.
             if (parent->activeWidget == console) {
                 parent->activeWidget = NULL;
-                nk_console* replacement = NULL;
-                for (size_t j = i; j < cvector_size(parent->children) && replacement == NULL; ++j) {
-                    if (parent->children[j] != NULL && nk_console_selectable(parent->children[j])) {
-                        replacement = parent->children[j];
-                    }
-                }
-                for (size_t j = i; j-- > 0 && replacement == NULL;) {
-                    if (parent->children[j] != NULL && nk_console_selectable(parent->children[j])) {
-                        replacement = parent->children[j];
-                    }
-                }
-                nk_console_set_active_widget(replacement);
+                nk_console_set_active_widget(nk_console_find_nearest_selectable(parent, i, i));
             }
             break;
         }
