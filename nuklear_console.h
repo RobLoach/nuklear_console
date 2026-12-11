@@ -1025,10 +1025,16 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
+        // Ctrl+Tab and Ctrl+Shift+Tab switch to the next and previous tab.
+        struct nk_input* input = &top->ctx->input;
+        nk_bool ctrl_tab_pushed = nk_input_is_key_released(input, NK_KEY_TAB) && nk_input_is_key_down(input, NK_KEY_CTRL);
+        nk_bool shift_down = nk_input_is_key_down(input, NK_KEY_SHIFT);
+
         // When the tab headers or a widget within the tabs is focused, LB/RB switch tabs rather than paging.
-        nk_console* tabs = (lb_pushed || rb_pushed) ? nk_console_tabs_find_for(widget) : NULL;
+        nk_console* tabs = (lb_pushed || rb_pushed || ctrl_tab_pushed) ? nk_console_tabs_find_for(widget) : NULL;
         if (tabs != NULL) {
-            nk_console_tabs_step(tabs, lb_pushed ? -1 : 1);
+            nk_bool previous = ctrl_tab_pushed ? shift_down : lb_pushed;
+            nk_console_tabs_step(tabs, previous ? -1 : 1);
             data->input_processed = nk_true;
         }
         // Page Up
