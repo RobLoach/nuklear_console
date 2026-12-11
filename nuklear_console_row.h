@@ -202,7 +202,7 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     // Consume mouse movement before children have a chance to.
     struct nk_input* input = &console->ctx->input;
-    if (console->selectable && top_data->input_processed == nk_false &&
+    if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
         widget_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
         nk_input_is_mouse_hovering_rect(input, widget_bounds)) {
         // First, make sure that the active widget is the row.
@@ -233,6 +233,12 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     // Consume directional input before children have a chance to.
     if (nk_console_is_active_widget(console)) {
+        // Move off of a child that is no longer selectable, such as one that was disabled.
+        nk_console* active_child = nk_console_row_active_child(console);
+        if (active_child != NULL && !nk_console_selectable(active_child)) {
+            nk_console_row_pick_nearest_selectable_child(console);
+        }
+
         nk_console_row_check_left_right(console, top);
         nk_console_check_up_down(console);
         nk_console* active = nk_console_get_active_widget(console);
