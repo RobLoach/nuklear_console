@@ -59,3 +59,22 @@ if (RAYLIB)
         PNTR_APP_RAYLIB
     )
 endif()
+
+# Script: runs without a window, driven by Tcl scripts, for tests.
+if (TCL AND NOT EMSCRIPTEN)
+    find_package(pntr_tcl)
+    set(project_name_tcl ${PROJECT_NAME}_tcl)
+    add_executable(${project_name_tcl} ${SOURCES})
+    target_link_libraries(${project_name_tcl} PUBLIC ${LIBRARIES} pntr_tcl)
+    target_compile_definitions(${project_name_tcl} PUBLIC PNTR_APP_TCL)
+    set_property(TARGET ${project_name_tcl} PROPERTY C_STANDARD 99)
+    if (UNIX)
+        target_link_libraries(${project_name_tcl} PUBLIC m)
+    endif()
+
+    # The same floating point math everywhere, so the test images match on every machine. Some,
+    # like ARM, fuse multiplies and adds by default, which can move a pixel.
+    if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+        target_compile_options(${project_name_tcl} PRIVATE -ffp-contract=off)
+    endif()
+endif()

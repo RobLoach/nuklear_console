@@ -62,3 +62,30 @@ jobs:
 
     - name: Test
       run: ctest --verbose --test-dir build
+
+  demo-script:
+    name: Demo Script Tests
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    # The pntr demo, without a window, driven by the scripts in demo/pntr/test.
+    - name: Build
+      working-directory: demo/pntr
+      run: |
+        cmake -B build-tcl -DRAYLIB=OFF -DTCL=ON
+        cmake --build build-tcl
+
+    - name: Test
+      working-directory: demo/pntr
+      run: ctest --test-dir build-tcl --output-on-failure
+
+    # When an image doesn't match, the diffs show what changed in magenta.
+    - name: Upload Diffs
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: demo-script-diffs
+        path: demo/pntr/test/diff

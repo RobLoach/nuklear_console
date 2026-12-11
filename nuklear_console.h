@@ -260,8 +260,18 @@ NK_API nk_console* nk_console_active_parent(nk_console* console);
 NK_API void nk_console_set_active_parent(nk_console* new_parent);
 /** Set the focused widget within the active parent. */
 NK_API void nk_console_set_active_widget(nk_console* widget);
-/** Return the currently focused widget, or NULL if none. */
+/**
+ * Return the focused widget among @p widget's siblings (its parent's active widget). See
+ * nk_console_get_focused() for the focused widget across the console.
+ */
 NK_API nk_console* nk_console_get_active_widget(nk_console* widget);
+/**
+ * Return the focused widget across the whole console: the active parent's active widget, looking
+ * into rows, which keep their own focused widget, and, with the tab headers focused, the selected
+ * tab. @p console may be any widget within the console. Returns NULL if there isn't one, or if
+ * @p console is NULL.
+ */
+NK_API nk_console* nk_console_get_focused(nk_console* console);
 /** Allocate memory using the console's allocator (compatible with nk_allocator). */
 NK_API void* nk_console_malloc(nk_handle unused, void* old, nk_size size);
 /** Free memory using the console's allocator (compatible with nk_allocator). */
@@ -814,6 +824,29 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
     }
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
+
+    // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
+    if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+        nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
+        nk_console* previous = nk_console_is_active_widget(parent) ? nk_console_row_active_child(parent) : NULL;
+        int numChildren = (int)cvector_size(parent->children);
+        for (int i = 0; i < numChildren; i++) {
+            if (parent->children[i] == widget) {
+                row_data->activeChild = i;
+                break;
+            }
+        }
+
+        // Focus the row within its own parent, and then the child within the row.
+        nk_console_set_active_widget(parent);
+        parent->activeWidget = widget;
+        if (previous != widget) {
+            nk_console_trigger_event(previous, NK_CONSOLE_EVENT_BLUR);
+            nk_console_trigger_event(widget, NK_CONSOLE_EVENT_FOCUS);
+        }
+        return;
+    }
+
     if (parent->activeWidget != widget) {
         nk_console_trigger_event(parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
         parent->activeWidget = widget;
@@ -822,12 +855,38 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the given widget's parent's active widget.
+ * Retrieves the focused widget among the given widget's siblings, its parent's active widget.
+ *
+ * @see nk_console_get_focused() for the focused widget across the console.
  */
 NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
     NK_ASSERT(widget != NULL);
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
     return parent->activeWidget;
+}
+
+/**
+ * Retrieves the focused widget across the console, looking into rows, which keep their own
+ * focused widget, and tabs.
+ */
+NK_API nk_console* nk_console_get_focused(nk_console* console) {
+    if (console == NULL) {
+        return NULL;
+    }
+    nk_console* widget = nk_console_active_parent(nk_console_get_top(console))->activeWidget;
+    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->data != NULL) {
+        nk_console* child = nk_console_row_active_child(widget);
+        if (child == NULL) {
+            break;
+        }
+        widget = child;
+    }
+
+    // With the tab headers focused, the selected tab.
+    if (widget != NULL && widget->type == NK_CONSOLE_TABS) {
+        widget = nk_console_tabs_get_selected_tab(widget);
+    }
+    return widget;
 }
 
 NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {

@@ -14,6 +14,11 @@
 #define NK_CONSOLE_ENABLE_TINYDIR
 #include "../common/nuklear_console_demo.c"
 
+#ifdef PNTR_APP_TCL
+// focus, page and navigate, for the tests.
+#include "../../nuklear_console_tcl.h"
+#endif
+
 typedef struct AppData {
     pntr_font* font;
     struct nk_context* ctx;
@@ -32,6 +37,12 @@ bool Init(pntr_app* app) {
 
     // Initialize the Gamepads
     appData->console = nuklear_console_demo_init(appData->ctx, app, pntr_image_nk(appData->image));
+
+    #ifdef PNTR_APP_TCL
+    if (pntr_app_tcl(app) != NULL) {
+        nk_console_tcl_add_commands(appData->console, pntr_app_tcl(app)->tcl);
+    }
+    #endif
 
     return true;
 }
