@@ -17,7 +17,7 @@ extern "C" {
 /**
  * Create a Tabs widget, which displays a row of tab headers along with the widgets of the selected tab.
  *
- * Switch between tabs with LB/RB (Shift+Up/Down on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
+ * Switch between tabs with LB/RB (Shift+Up/Down or Ctrl+Tab/Ctrl+Shift+Tab on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
  * the tab headers are focused, or by clicking a header. Elsewhere, LB/RB page up and down as usual.
  *
  * @param parent The parent widget.
