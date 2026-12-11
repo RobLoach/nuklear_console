@@ -570,6 +570,38 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #endif
 #endif
 
+// NULL and size_t, used by the implementation and cvector.
+#include <stddef.h>
+
+// String functions, which can be overridden to avoid <string.h>.
+#if !defined(NK_STRCMP) || !defined(NK_STRNCMP) || !defined(NK_STRCHR)
+#include <string.h>
+#endif
+#ifndef NK_STRCMP
+/**
+ * Function used to compare two strings.
+ *
+ * @see strcmp()
+ */
+#define NK_STRCMP(s1, s2) strcmp(s1, s2)
+#endif
+#ifndef NK_STRNCMP
+/**
+ * Function used to compare up to n characters of two strings.
+ *
+ * @see strncmp()
+ */
+#define NK_STRNCMP(s1, s2, n) strncmp(s1, s2, n)
+#endif
+#ifndef NK_STRCHR
+/**
+ * Function used to find the first occurrence of a character in a string.
+ *
+ * @see strchr()
+ */
+#define NK_STRCHR(str, c) strchr(str, c)
+#endif
+
 // When none of malloc/free/realloc are user-overridden, use a fat-pointer
 // scheme so all three route through Nuklear's allocator without stdlib.
 // Each allocation is prefixed by an nk_size storing the requested size so
@@ -1547,7 +1579,7 @@ NK_API void nk_console_mfree(nk_handle unused, void* ptr) {
  * @param context The associated Nuklear context.
  */
 NK_API nk_console* nk_console_init(struct nk_context* context) {
-    nk_handle handle;
+    nk_handle handle = {0};
     nk_console* console = (nk_console*)nk_console_malloc(handle, NULL, sizeof(nk_console));
     nk_zero(console, sizeof(nk_console));
     console->type = NK_CONSOLE_PARENT;
@@ -1910,7 +1942,7 @@ NK_API nk_console* nk_console_find_by_path(nk_console* console, const char* path
 
     char segment[256];
     while (path[0] != '\0') {
-        const char* slash = strchr(path, '/');
+        const char* slash = NK_STRCHR(path, '/');
         int len = (slash != NULL) ? (int)(slash - path) : (int)nk_strlen(path);
         if (len == 0) {
             path++;
@@ -1932,7 +1964,7 @@ NK_API nk_console* nk_console_find_by_path(nk_console* console, const char* path
                                     ? child->label_length
                                     : (int)nk_strlen(child->label);
                 if (label_len == copy_len &&
-                    strncmp(child->label, segment, (size_t)copy_len) == 0) {
+                    NK_STRNCMP(child->label, segment, (size_t)copy_len) == 0) {
                     found = child;
                     break;
                 }
