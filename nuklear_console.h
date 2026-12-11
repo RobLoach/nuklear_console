@@ -146,6 +146,15 @@ typedef struct nk_console {
     nk_bool style_inherits; /** When true, the widget's children inherit its style. When false, the style applies to the widget only. Defaults to true. @see nk_console_set_style_inherits() */
 } nk_console;
 
+#ifndef NK_CONSOLE_STATUS_BAR_MAX_LENGTH
+/**
+ * The maximum length of the status bar text.
+ *
+ * @see nk_console_set_status_bar()
+ */
+#define NK_CONSOLE_STATUS_BAR_MAX_LENGTH 127
+#endif
+
 typedef struct nk_console_top_data {
     nk_console* active_parent; /** The parent that is currently being displayed. */
     nk_bool input_processed; /** Whether or not user input has been processed. */
@@ -227,6 +236,16 @@ typedef struct nk_console_top_data {
 
     float tooltip_scroll_x; /** Horizontal marquee offset for the active tooltip. */
     const char* tooltip_last; /** Pointer to the last tooltip shown; used to detect tooltip changes and reset scroll. */
+    nk_bool tooltip_shown; /** True when a widget's tooltip was displayed this frame, which hides the status bar. */
+
+    /**
+     * Whether or not to show the status bar, which displays the controls for the active widget. Defaults to false.
+     *
+     * @see nk_console_set_status_bar()
+     * @see nk_console_status_bar()
+     */
+    nk_bool status_bar;
+    char status_bar_text[NK_CONSOLE_STATUS_BAR_MAX_LENGTH + 1]; /** The controls text shown in the status bar. */
 } nk_console_top_data;
 
 #if defined(__cplusplus)
@@ -278,6 +297,26 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console);
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num);
 /** Return the number of gamepads polled each frame. */
 NK_API int nk_console_get_gamepad_num(nk_console* console);
+/**
+ * Show or hide the status bar, which displays the controls for the active widget at the bottom of the window.
+ *
+ * The status bar is drawn where the tooltip would be, and is only shown when the active widget has no tooltip. Defaults to off.
+ *
+ * @param console Any widget within the console family.
+ * @param enabled True to show the status bar, false to hide it.
+ *
+ * @see nk_console_status_bar()
+ */
+NK_API void nk_console_set_status_bar(nk_console* console, nk_bool enabled);
+/**
+ * Get whether or not the status bar is shown.
+ *
+ * @param console Any widget within the console family.
+ * @return True when the status bar is enabled, false otherwise (the default).
+ *
+ * @see nk_console_set_status_bar()
+ */
+NK_API nk_bool nk_console_status_bar(nk_console* console);
 /** Set the tooltip string shown when @p widget is focused. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 /** Replace the label of @p widget; pass -1 for @p label_length to auto-detect. */
@@ -1265,7 +1304,118 @@ NK_API void nk_console_check_tooltip(nk_console* console) {
 
     if (console->tooltip != NULL) {
         nk_console_tooltip_display(console, console->tooltip);
+        ((nk_console_top_data*)nk_console_get_top(console)->data)->tooltip_shown = nk_true;
     }
+}
+
+/**
+ * Get the controls hint for the given widget, shown in the status bar.
+ *
+ * @param widget The active widget.
+ * @return A static string describing the widget's controls, or NULL when it has none beyond navigation.
+ *
+ * @internal
+ */
+static const char* nk_console_status_bar_hint(nk_console* widget) {
+    if (widget->disabled) {
+        return NULL;
+    }
+
+    switch (widget->type) {
+        case NK_CONSOLE_BUTTON:
+        case NK_CONSOLE_RADIO: return "A/Enter: Select";
+        case NK_CONSOLE_CHECKBOX: return "A/Enter: Toggle  Left/Right: Off/On";
+        case NK_CONSOLE_COMBOBOX: return "Left/Right: Change  A/Enter: Open";
+        case NK_CONSOLE_PROGRESS:
+        case NK_CONSOLE_PROPERTY_INT:
+        case NK_CONSOLE_PROPERTY_FLOAT:
+        case NK_CONSOLE_SLIDER_INT:
+        case NK_CONSOLE_SLIDER_FLOAT:
+        case NK_CONSOLE_KNOB_INT:
+        case NK_CONSOLE_KNOB_FLOAT: return "Left/Right: Change";
+        case NK_CONSOLE_ROW: return "Left/Right: Switch  A/Enter: Select";
+        case NK_CONSOLE_TEXTEDIT:
+        case NK_CONSOLE_COLOR: return "A/Enter: Edit";
+        case NK_CONSOLE_TEXTEDIT_TEXT: return "A/Enter: Done";
+        case NK_CONSOLE_FILE: return "A/Enter: Browse";
+        case NK_CONSOLE_INPUT: return "A/Enter: Rebind";
+        case NK_CONSOLE_TREE: return "A/Enter: Toggle  Left/Right: Collapse/Expand";
+        case NK_CONSOLE_LIST_VIEW: return "LB/RB: Page  Left/Right: Switch  A/Enter: Select";
+        case NK_CONSOLE_TABS: return "Left/Right: Switch Tab";
+        default: return NULL;
+    }
+}
+
+/**
+ * Appends the given text to the buffer, truncating to fit.
+ *
+ * @return The new length of the text in the buffer.
+ *
+ * @internal
+ */
+static int nk_console_status_bar_append(char* buffer, int length, int max_length, const char* text) {
+    while (text != NULL && *text != '\0' && length < max_length) {
+        buffer[length++] = *text++;
+    }
+    buffer[length] = '\0';
+    return length;
+}
+
+/**
+ * Displays the status bar for the active widget, when enabled and no tooltip was shown this frame.
+ *
+ * @param console The top-level console.
+ *
+ * @internal
+ */
+static void nk_console_check_status_bar(nk_console* console) {
+    nk_console_top_data* data = (nk_console_top_data*)console->data;
+    if (!data->status_bar || data->tooltip_shown || data->active_parent == NULL) {
+        return;
+    }
+
+    nk_console* widget = data->active_parent->activeWidget;
+    if (widget == NULL || !nk_console_is_visible(widget)) {
+        return;
+    }
+
+    // Build the controls text: navigation, the widget's controls, and going back.
+    char text[NK_CONSOLE_STATUS_BAR_MAX_LENGTH + 1];
+    const char* hint = nk_console_status_bar_hint(widget);
+    int length = nk_console_status_bar_append(text, 0, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "Up/Down: Move");
+    if (hint != NULL) {
+        length = nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "  ");
+        length = nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, hint);
+    }
+    if (data->active_parent != console) {
+        nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "  B/Esc: Back");
+    }
+
+    // The buffer's pointer never changes, so reset the marquee scroll when its text does.
+    int i = 0;
+    while (text[i] != '\0' && text[i] == data->status_bar_text[i]) {
+        i++;
+    }
+    if (text[i] != data->status_bar_text[i]) {
+        NK_MEMCPY(data->status_bar_text, text, (nk_size)(nk_strlen(text) + 1));
+        data->tooltip_last = NULL;
+    }
+
+    nk_console_tooltip_display(console, data->status_bar_text);
+}
+
+NK_API void nk_console_set_status_bar(nk_console* console, nk_bool enabled) {
+    NK_ASSERT(console != NULL);
+    nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
+    NK_ASSERT(data != NULL);
+    data->status_bar = enabled;
+}
+
+NK_API nk_bool nk_console_status_bar(nk_console* console) {
+    NK_ASSERT(console != NULL);
+    nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
+    NK_ASSERT(data != NULL);
+    return data->status_bar;
 }
 
 /**
@@ -1454,6 +1604,7 @@ static void nk_console_update_drag_scroll(nk_console* console, nk_console_top_da
 static void nk_console_render_top(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)console->data;
     data->input_processed = nk_false;
+    data->tooltip_shown = nk_false;
     nk_console_axis_update(console);
     nk_console_window_touch_drag(console, data);
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
@@ -1465,6 +1616,9 @@ static void nk_console_render_top(nk_console* console) {
             nk_console_render(data->active_parent->children[i]);
         }
     }
+
+    // Show the controls for the active widget when it has no tooltip.
+    nk_console_check_status_bar(console);
 
     nk_console_process_post_render_events(console);
     // Update drag scroll bounds so they're valid when called directly (e.g. SDL/GLFW) rather than via nk_console_render_window.
