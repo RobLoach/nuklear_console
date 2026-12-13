@@ -122,6 +122,25 @@ static void test_render_frame(nk_console* console, const char* text, enum nk_key
 }
 
 /**
+ * Render one frame of the given console with Ctrl+Tab tapped, optionally while holding shift.
+ */
+static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_key(ctx, NK_KEY_CTRL, nk_true);
+    nk_input_key(ctx, NK_KEY_SHIFT, shift);
+    nk_input_key(ctx, NK_KEY_TAB, nk_true);
+    nk_input_key(ctx, NK_KEY_TAB, nk_false);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    test_end_frame(ctx);
+    nk_input_begin(ctx);
+    nk_input_key(ctx, NK_KEY_CTRL, nk_false);
+    nk_input_key(ctx, NK_KEY_SHIFT, nk_false);
+    nk_input_end(ctx);
+}
+
+/**
  * Render one frame of the given console with the key tapped, optionally while holding shift.
  */
 static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
@@ -1576,6 +1595,19 @@ int main() {
         test_tap_key(console, NK_KEY_UP, nk_true);
         assert(nk_console_tabs_selected_index(tabs) == 1);
 
+        // Ctrl+Tab and Ctrl+Shift+Tab switch tabs too.
+        nk_console_set_active_widget(b1);
+        test_tap_ctrl_tab(console, nk_false);
+        assert(nk_console_tabs_selected_index(tabs) == 2);
+        test_tap_ctrl_tab(console, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
+        nk_console_set_active_widget(tabs);
+        test_tap_ctrl_tab(console, nk_false);
+        assert(nk_console_tabs_selected_index(tabs) == 2);
+        assert(screen->activeWidget == tabs);
+        test_tap_ctrl_tab(console, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
+
         // Outside of the tabs, LB/RB page rather than switching tabs.
         nk_console_set_active_widget(above);
         test_tap_key(console, NK_KEY_DOWN, nk_true);
@@ -1584,6 +1616,10 @@ int main() {
         test_tap_key(console, NK_KEY_UP, nk_true);
         assert(nk_console_tabs_selected_index(tabs) == 1);
         assert(screen->activeWidget == above);
+
+        // Outside of the tabs, Ctrl+Tab doesn't switch tabs.
+        test_tap_ctrl_tab(console, nk_false);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
 
         // Without tabs, LB/RB still page.
         nk_console* no_tabs = nk_console_button(console, "No Tabs Screen");
