@@ -68,6 +68,7 @@ static nk_bool options_invert_y = nk_false;
 static float options_sensitivity = 1.0f;
 static int options_difficulty = 1;
 static nk_bool options_subtitles = nk_true;
+static nk_bool options_status_bar = nk_false;
 static int options_language = 0;
 
 // Progress
@@ -192,6 +193,11 @@ void exclude_other_checkbox(struct nk_console* unused, void* user_data) {
     other->disabled = !other->disabled;
 }
 
+void toggle_status_bar(struct nk_console* checkbox, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_set_status_bar(checkbox, options_status_bar);
+}
+
 void toggle_visibility(struct nk_console* unused, void* user_data) {
     NK_UNUSED(unused);
     struct nk_console* other = (nk_console*)user_data;
@@ -307,6 +313,7 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
     nk_console_radio(gameplay, "Normal", &options_difficulty);
     nk_console_radio(gameplay, "Hard", &options_difficulty);
     nk_console_checkbox(gameplay, "Subtitles", &options_subtitles);
+    nk_console_add_event(nk_console_checkbox(gameplay, "Show Controls", &options_status_bar), NK_CONSOLE_EVENT_CHANGED, &toggle_status_bar);
     nk_console_combobox(gameplay, "Language", "English;Spanish;French;German;Ukrainian", ';', &options_language);
 #ifdef NK_CONSOLE_TINTED
     nk_console_set_tooltip(
