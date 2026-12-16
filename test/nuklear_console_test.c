@@ -1756,6 +1756,26 @@ int main() {
         nk_console_free(tree);
     }
 
+    // Freeing a tree's child stops the tree from referencing it.
+    {
+        size_t before = cvector_size(console->children);
+        nk_console* tree = nk_console_tree(console, "Freed Child Tree", nk_true);
+        nk_console* kid = nk_console_label(tree, "Freed Kid");
+        nk_console* kept = nk_console_label(tree, "Kept Kid");
+        nk_console_free(kid);
+        assert(cvector_size(((nk_console_tree_data*)tree->data)->referenced_children) == 1);
+
+        // Collapsing and expanding the tree only touches the remaining child.
+        nk_console_tree_set_expanded(tree, nk_false);
+        assert(!nk_console_is_visible(kept));
+        nk_console_tree_set_expanded(tree, nk_true);
+        assert(nk_console_is_visible(kept));
+
+        // Freeing the tree frees the remaining child, without touching the freed one.
+        nk_console_free(tree);
+        assert(cvector_size(console->children) == before);
+    }
+
     // nk_console_remove_event_handler()
     {
         nk_console* label = nk_console_label(console, "Remove Event Handler");
