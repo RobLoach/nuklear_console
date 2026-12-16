@@ -276,8 +276,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
         console->activeWidget = nk_console_row_active_child(console);
     }
 
-    // Render all the children
-    for (int i = 0; i < numChildren; ++i) {
+    // Render all the children. A child may be freed while rendering, so check the size each time.
+    for (int i = 0; i < (int)cvector_size(console->children); ++i) {
         nk_console* child = console->children[i];
         if (child->render != NULL && nk_console_is_visible(child)) {
             // Children are rendered directly rather than through nk_console_render(),
