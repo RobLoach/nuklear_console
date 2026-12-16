@@ -284,7 +284,12 @@ NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 NK_API void nk_console_set_label(nk_console* widget, const char* label, int label_length);
 /** Return the current label of @p widget. */
 NK_API const char* nk_console_get_label(nk_console* widget);
-/** Destroy and free all child widgets of @p console. */
+/**
+ * Destroy and free all child widgets of @p console.
+ *
+ * For a Tree or a Tab, this also frees the widgets added to it, which live alongside it in its parent. The Tree or Tab itself stays.
+ * For a Tabs widget, this frees all of its tabs, along with the widgets added to them.
+ */
 NK_API void nk_console_free_children(nk_console* console);
 /** Emit the Nuklear row layout for @p widget (called internally before rendering). */
 NK_API void nk_console_layout_widget(nk_console* widget);
@@ -1876,6 +1881,15 @@ NK_API nk_bool nk_console_is_disabled(nk_console* widget) {
 
 NK_API void nk_console_free_children(nk_console* console) {
     NK_ASSERT(console != NULL);
+
+    // Trees and tabs show widgets that are siblings in their parent, so free those too.
+    if (console->data != NULL && console->type == NK_CONSOLE_TREE) {
+        nk_console_tree_free_referenced(console);
+    }
+    else if (console->data != NULL && console->type == NK_CONSOLE_TAB) {
+        nk_console_tab_free_referenced(console);
+    }
+
     if (console->children == NULL) {
         return;
     }

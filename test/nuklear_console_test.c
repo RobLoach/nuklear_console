@@ -1776,6 +1776,86 @@ int main() {
         assert(cvector_size(console->children) == before);
     }
 
+    // nk_console_free_children() on a tree frees the widgets it shows, keeping the tree and its siblings.
+    {
+        nk_console* screen = nk_console_button(console, "Free Tree Children Screen");
+        nk_console* above = nk_console_button(screen, "Above");
+        nk_console* tree = nk_console_tree(screen, "Tree", nk_true);
+        nk_console* first = nk_console_button(tree, "One");
+        nk_console_button(tree, "Two");
+        nk_console_button(tree, "Three");
+        nk_console* below = nk_console_button(screen, "Below");
+        assert(cvector_size(screen->children) == 6);
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(first);
+
+        nk_console_free_children(tree);
+        assert(cvector_size(screen->children) == 3);
+        assert(screen->children[0] == above && screen->children[1] == tree && screen->children[2] == below);
+        assert(cvector_size(((nk_console_tree_data*)tree->data)->referenced_children) == 0);
+        assert(screen->activeWidget == below);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // New children are added after the tree, and follow it.
+        nk_console* again = nk_console_button(tree, "Again");
+        assert(cvector_size(screen->children) == 4 && screen->children[2] == again);
+        nk_console_tree_set_expanded(tree, nk_false);
+        assert(!nk_console_is_visible(again));
+
+        // Freeing the tree afterwards is still safe.
+        nk_console_free(tree);
+        assert(cvector_size(screen->children) == 2);
+        assert(screen->children[0] == above && screen->children[1] == below);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
+    }
+
+    // nk_console_free_children() on a tab frees the widgets it shows, keeping the tab, its siblings and other tabs.
+    {
+        nk_console* screen = nk_console_button(console, "Free Tab Children Screen");
+        nk_console* tabs = nk_console_tabs(screen);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* tab_b = nk_console_tab(tabs, "B");
+        nk_console_button(tab_a, "A1");
+        nk_console* a2 = nk_console_button(tab_a, "A2");
+        nk_console_button(tab_a, "A3");
+        nk_console* b1 = nk_console_button(tab_b, "B1");
+        nk_console* below = nk_console_button(screen, "Below");
+        assert(cvector_size(screen->children) == 6);
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(a2);
+
+        nk_console_free_children(tab_a);
+        assert(cvector_size(screen->children) == 3);
+        assert(screen->children[0] == tabs && screen->children[1] == b1 && screen->children[2] == below);
+        assert(cvector_size(tabs->children) == 2 && nk_console_tabs_get_selected_tab(tabs) == tab_a);
+        assert(cvector_size(((nk_console_tab_data*)tab_a->data)->referenced_children) == 0);
+        assert(screen->activeWidget == below);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // New widgets are added to the tab, and follow its selection.
+        nk_console* again = nk_console_button(tab_a, "Again");
+        assert(cvector_size(screen->children) == 4 && again->container == tab_a);
+        assert(nk_console_is_visible(again) && !nk_console_is_visible(b1));
+        nk_console_tabs_set_selected(tab_b);
+        assert(!nk_console_is_visible(again) && nk_console_is_visible(b1));
+
+        // Freeing the tab afterwards is still safe.
+        nk_console_free(tab_a);
+        assert(cvector_size(screen->children) == 3);
+        assert(screen->children[0] == tabs && screen->children[1] == b1 && screen->children[2] == below);
+
+        // On the Tabs widget, it frees all the tabs along with their widgets.
+        nk_console_free_children(tabs);
+        assert(cvector_size(tabs->children) == 0 && nk_console_tabs_get_selected_tab(tabs) == NULL);
+        assert(cvector_size(screen->children) == 2);
+        assert(screen->children[0] == tabs && screen->children[1] == below);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
+    }
+
     // nk_console_remove_event_handler()
     {
         nk_console* label = nk_console_label(console, "Remove Event Handler");

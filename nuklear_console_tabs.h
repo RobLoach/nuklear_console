@@ -242,6 +242,29 @@ static void nk_console_tab_reference(nk_console* tab, nk_console* child) {
     child->hidden = (tabs_data->selected == tab) ? nk_false : nk_true;
 }
 
+/**
+ * Free all the widgets the tab references, removing them from the parent.
+ */
+static void nk_console_tab_free_referenced(nk_console* tab) {
+    nk_console_tab_data* data = (nk_console_tab_data*)tab->data;
+
+    // Freeing a tree also frees its children, which removes them from the list, so always take the first.
+    while (cvector_size(data->referenced_children) > 0) {
+        nk_console* child = data->referenced_children[0];
+        cvector_erase(data->referenced_children, 0);
+        child->container = NULL;
+
+        // The child is going away, so stop listening for it being destroyed.
+        nk_console_remove_event_handler(child, NK_CONSOLE_EVENT_DESTROYED, &nk_console_tab_child_destroyed, tab);
+
+        // When the parent is freeing all its children, they're already detached from it, and the parent frees them itself.
+        if (nk_console_get_widget_index(child) >= 0) {
+            nk_console_free(child);
+        }
+    }
+    data->last_active = NULL;
+}
+
 static void nk_console_tab_event_destroyed(nk_console* tab, void* user_data) {
     NK_UNUSED(user_data);
     nk_console_tab_data* data = (nk_console_tab_data*)tab->data;
@@ -261,22 +284,7 @@ static void nk_console_tab_event_destroyed(nk_console* tab, void* user_data) {
         nk_console_tabs_apply_selected(tabs);
     }
 
-    // Free all the referenced children, removing them from the parent. Freeing a tree also frees its
-    // children, which removes them from the list, so always take the first.
-    while (cvector_size(data->referenced_children) > 0) {
-        nk_console* child = data->referenced_children[0];
-        cvector_erase(data->referenced_children, 0);
-        child->container = NULL;
-
-        // The tab is going away, so stop listening for the child being destroyed.
-        nk_console_remove_event_handler(child, NK_CONSOLE_EVENT_DESTROYED, &nk_console_tab_child_destroyed, tab);
-
-        // When the parent is freeing all its children, they're already detached from it, and the parent frees them itself.
-        if (nk_console_get_widget_index(child) >= 0) {
-            nk_console_free(child);
-        }
-    }
-
+    nk_console_tab_free_referenced(tab);
     cvector_free(data->referenced_children);
     data->referenced_children = NULL;
 }
