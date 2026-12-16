@@ -159,6 +159,29 @@ static void nk_console_tree_reference(nk_console* tree, nk_console* child) {
     nk_console_add_event_handler(child, NK_CONSOLE_EVENT_DESTROYED, &nk_console_tree_child_destroyed, tree, NULL);
 }
 
+/**
+ * Free all the widgets the tree references, removing them from the parent.
+ */
+static void nk_console_tree_free_referenced(nk_console* tree) {
+    nk_console_tree_data* data = (nk_console_tree_data*)tree->data;
+
+    // Always take the first, as freeing a child may change the list.
+    while (cvector_size(data->referenced_children) > 0) {
+        nk_console* child = data->referenced_children[0];
+        cvector_erase(data->referenced_children, 0);
+        child->container = NULL;
+
+        // The child is going away, so stop listening for it being destroyed.
+        nk_console_remove_event_handler(child, NK_CONSOLE_EVENT_DESTROYED, &nk_console_tree_child_destroyed, tree);
+
+        // Free it up, which also removes it from the parent. When the parent is freeing all
+        // its children, they're already detached from it, and the parent frees them itself.
+        if (nk_console_get_widget_index(child) >= 0) {
+            nk_console_free(child);
+        }
+    }
+}
+
 static void nk_console_tree_event_destroyed(nk_console* tree, void* user_data) {
     NK_ASSERT(tree != NULL);
     NK_ASSERT(tree->data != NULL);
@@ -168,23 +191,7 @@ static void nk_console_tree_event_destroyed(nk_console* tree, void* user_data) {
         return;
     }
 
-    // Free up all the referenced children, removing them from the parent. Always take the first, as
-    // freeing a child may change the list.
-    while (cvector_size(data->referenced_children) > 0) {
-        nk_console* child = data->referenced_children[0];
-        cvector_erase(data->referenced_children, 0);
-        child->container = NULL;
-
-        // The tree is going away, so stop listening for the child being destroyed.
-        nk_console_remove_event_handler(child, NK_CONSOLE_EVENT_DESTROYED, &nk_console_tree_child_destroyed, tree);
-
-        // Free it up, which also removes it from the parent. When the parent is freeing all
-        // its children, they're already detached from it, and the parent frees them itself.
-        if (nk_console_get_widget_index(child) >= 0) {
-            nk_console_free(child);
-        }
-    }
-
+    nk_console_tree_free_referenced(tree);
     cvector_free(data->referenced_children);
     data->referenced_children = NULL;
 }
