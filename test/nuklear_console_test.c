@@ -1206,6 +1206,59 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Combobox clamps an out-of-range selected value written by the app after creation.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        assert(nav != NULL);
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        nk_console_set_gamepads(nav, &gamepads);
+        #endif
+        static int combo_selected = 0;
+        nk_console* combo = nk_console_combobox(nav, "Combo", "A|B|C", '|', &combo_selected);
+        nk_console_set_active_widget(combo);
+
+        // Rendering with no input clamps to the last item and shows its label.
+        combo_selected = 10;
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "combo_range_render", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        nk_clear(ctx);
+        assert(combo_selected == 2);
+        assert(combo->label_length == 1 && combo->label[0] == 'C');
+
+        // Pressing Left from out of range moves to the item before the last.
+        combo_selected = 10;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_LEFT, nk_true);
+        nk_input_key(ctx, NK_KEY_LEFT, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "combo_range_left", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        nk_clear(ctx);
+        assert(combo_selected == 1);
+        assert(combo->label_length == 1 && combo->label[0] == 'B');
+
+        // Pressing Right from out of range stays on the last item.
+        combo_selected = 10;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_true);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "combo_range_right", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        nk_clear(ctx);
+        assert(combo_selected == 2);
+        assert(combo->label_length == 1 && combo->label[0] == 'C');
+
+        // Clicking the main button with a negative value focuses the first item.
+        combo_selected = -5;
+        nk_console_combobox_button_main_click(combo, NULL);
+        assert(combo_selected == 0);
+        assert(combo->activeWidget == combo->children[1]);
+
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
     // nk_console_marquee_slice()
     {
         const char* text = "Hello, Marquee!";
