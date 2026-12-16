@@ -2139,8 +2139,6 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
 
     // If we are adding it to a TREE, insert child as a sibling so navigation works naturally.
     if (parent->type == NK_CONSOLE_TREE && parent->parent != NULL && parent->data != NULL) {
-        nk_console_tree_data* tree_data = (nk_console_tree_data*)parent->data;
-
         // The tree shows the child only while it is expanded.
         child->container = parent;
         child->hidden = !nk_console_tree_expanded(parent);
@@ -2150,7 +2148,7 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
         if (widget_index < 0) {
             child->parent = parent;
             cvector_push_back(parent->children, child);
-            cvector_push_back(tree_data->referenced_children, child);
+            nk_console_tree_reference(parent, child);
             return;
         }
 
@@ -2158,7 +2156,7 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
         size_t insert_pos = nk_console_container_end(parent);
         child->parent = parent->parent;
         cvector_insert(parent->parent->children, insert_pos, child);
-        cvector_push_back(tree_data->referenced_children, child);
+        nk_console_tree_reference(parent, child);
         return;
     }
 
