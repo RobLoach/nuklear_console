@@ -169,9 +169,9 @@ static void nk_console_textedit_text_edit_masked(struct nk_context* ctx, nk_cons
 NK_API struct nk_rect nk_console_textedit_text_render(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
-    struct nk_rect widget_bounds = nk_layout_widget_bounds(widget->ctx);
-
     nk_console_layout_widget(widget);
+
+    struct nk_rect widget_bounds = nk_layout_widget_bounds(widget->ctx);
 
     nk_console* textedit = widget->parent;
     nk_console_textedit_data* data = (nk_console_textedit_data*)textedit->data;

@@ -1459,6 +1459,35 @@ int main() {
         nk_console_free(masked_console);
     }
 
+    // nk_console_textedit_text_render() returns its own row's bounds, not the previous row's.
+    {
+        struct nk_console* bounds_console = nk_console_init(ctx);
+        assert(bounds_console != NULL);
+        static char bounds_buffer[32] = "bounds";
+        nk_console* edit = nk_console_textedit(bounds_console, "Bounds", bounds_buffer, (int)sizeof(bounds_buffer));
+        assert(edit != NULL);
+        nk_console_textedit_button_main_click(edit, NULL);
+        nk_console* text = edit->children[0];
+        assert(text->type == NK_CONSOLE_TEXTEDIT_TEXT);
+        nk_console_set_height(text, 40);
+
+        if (nk_begin(ctx, "bounds_test", nk_rect(0, 0, 300, 800), 0)) {
+            // A tall row above the text field.
+            nk_layout_row_dynamic(ctx, 100, 1);
+            struct nk_rect tall = nk_widget_bounds(ctx);
+            nk_label(ctx, "Tall", NK_TEXT_LEFT);
+
+            struct nk_rect bounds = nk_console_textedit_text_render(text);
+            // Nuklear's row height includes the item spacing below it.
+            assert(bounds.h == 40 + ctx->style.window.spacing.y);
+            assert(bounds.y >= tall.y + tall.h);
+        }
+        nk_end(ctx);
+        test_end_frame(ctx);
+
+        nk_console_free(bounds_console);
+    }
+
     // nk_console_widget_type_name()
     {
         // Known values map to their lowercase names.
