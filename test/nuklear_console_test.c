@@ -71,6 +71,28 @@ static void test_post_render_once_destructor(nk_console* widget, void* user_data
     data->destructor_count++;
 }
 
+static void test_free_self(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free(widget);
+}
+
+static void test_free_parent(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free(widget->parent);
+}
+
+static void test_free_self_then_parent(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console* parent = widget->parent;
+    nk_console_free(widget);
+    nk_console_free(parent);
+}
+
+static void test_combobox_update_on_change(nk_console* combobox, void* user_data) {
+    (*(int*)user_data)++;
+    nk_console_combobox_update(combobox, "Updated", "One;Two;Three;Four", ';', ((nk_console_combobox_data*)combobox->data)->selected);
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -2001,6 +2023,83 @@ int main() {
         assert(nav->activeWidget == row);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(((nk_console_row_data*)row->data)->activeChild == 1);
+        nk_console_free(nav);
+    }
+
+    // A button can free itself from its own click handler while rendering.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* first = nk_console_button(nav, "First");
+        nk_console* self_free = nk_console_button_onclick(nav, "Free Me", &test_free_self);
+        nk_console* last = nk_console_button(nav, "Last");
+        nk_console_set_active_widget(self_free);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav->children) == 2);
+        assert(nav->children[0] == first);
+        assert(nav->children[1] == last);
+        assert(nav->activeWidget == last);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // A button within a row can free itself, or the row, from its click handler while rendering.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* self_free = nk_console_button_onclick(row, "Free Me", &test_free_self);
+        nk_console_button(row, "Other");
+        nk_console_row_end(row);
+        nk_console* row_free = nk_console_row_begin(nav);
+        nk_console* parent_free = nk_console_button_onclick(row_free, "Free Row", &test_free_parent);
+        nk_console_row_end(row_free);
+        nk_console* both_free = nk_console_row_begin(nav);
+        nk_console* self_parent_free = nk_console_button_onclick(both_free, "Free Both", &test_free_self_then_parent);
+        nk_console_row_end(both_free);
+        nk_console* after = nk_console_button(nav, "After");
+
+        nk_console_set_active_widget(row);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_row_data*)row->data)->activeChild == nk_console_get_widget_index(self_free));
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(row->children) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_set_active_widget(row_free);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_row_data*)row_free->data)->activeChild == nk_console_get_widget_index(parent_free));
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav->children) == 3);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_set_active_widget(both_free);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_row_data*)both_free->data)->activeChild == nk_console_get_widget_index(self_parent_free));
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav->children) == 2);
+        assert(nav->children[1] == after);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // Updating a combobox from its change handler, after clicking one of its items, is safe.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        static int combobox_selected = 0;
+        int changed = 0;
+        nk_console* combobox = nk_console_combobox(nav, "Combo", "A;B;C", ';', &combobox_selected);
+        nk_console_add_event_handler(combobox, NK_CONSOLE_EVENT_CHANGED, &test_combobox_update_on_change, &changed, NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == combobox);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == combobox);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(changed == 1);
+        assert(combobox_selected == 1);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(combobox->children) == 5);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
         nk_console_free(nav);
     }
 
