@@ -283,7 +283,9 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
     struct nk_console* video = nk_console_tab(tabs, "Video");
     nk_console_checkbox(video, "Fullscreen", &options_fullscreen);
     nk_console_checkbox(video, "VSync", &options_vsync);
-    nk_console_combobox(video, "Resolution", "1280x720;1920x1080;2560x1440;3840x2160", ';', &options_resolution);
+    nk_console_set_tooltip(
+        nk_console_cycle(video, "Resolution", "1280x720;1920x1080;2560x1440;3840x2160", ';', &options_resolution),
+        "Press left/right to cycle through the resolutions.");
     nk_console_slider_float(video, "Brightness", 0.5f, &options_brightness, 1.5f, 0.05f);
 
     struct nk_console* audio = nk_console_tab(tabs, "Audio");
