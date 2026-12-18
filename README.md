@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Toggle Switches, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -121,6 +121,7 @@ nk_console* nk_console_textedit_action(nk_console* parent, const char* label, ch
 nk_console* nk_console_textedit_masked(nk_console* parent, const char* label, char* buffer, int buffer_size);
 nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
+nk_console* nk_console_toggle(nk_console* parent, const char* label, nk_bool* active);
 nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expanded);
 
 // Utilities
