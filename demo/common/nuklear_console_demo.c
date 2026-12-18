@@ -84,6 +84,12 @@ static float property_float_test = 0.4f;
 static int slider_int_test = 20;
 static float slider_float_test = 0.4f;
 
+// Range
+static int range_int_low = 20;
+static int range_int_high = 60;
+static float range_float_low = 0.5f;
+static float range_float_high = 1.5f;
+
 // Knob
 static int knob_int_test = 20;
 static float knob_float_test = 0.4f;
@@ -423,6 +429,8 @@ static void nuklear_console_demo_values(struct nk_console* gallery) {
         nk_console_slider_int(sliders, "Slider Int", 0, &slider_int_test, 20, 1);
         nk_console_slider_int(sliders, "Slider Disabled", 0, &slider_int_test, 20, 1)
             ->disabled = nk_true;
+        nk_console_range_int(sliders, "Range Int", 0, &range_int_low, &range_int_high, 100, 5)->tooltip = "Press A to switch between the low and high handles.";
+        nk_console_range_float(sliders, "Range Float", 0.0f, &range_float_low, &range_float_high, 2.0f, 0.1f);
         nk_console_demo_back(sliders);
     }
 
