@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Toggle Switches, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -151,6 +151,7 @@ nk_console* nk_console_textedit_masked(nk_console* parent, const char* label, ch
 nk_console* nk_console_theme(nk_console* parent, const char* label, const struct tinted_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_time(nk_console* parent, const char* label, int* hour, int* minute, int* second);
+nk_console* nk_console_toggle(nk_console* parent, const char* label, nk_bool* active);
 nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expanded);
 nk_bool nk_console_tree_get_accordion(nk_console* tree);
 void nk_console_tree_set_accordion(nk_console* tree, nk_bool accordion);
