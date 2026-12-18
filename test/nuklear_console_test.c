@@ -71,6 +71,16 @@ static void test_post_render_once_destructor(nk_console* widget, void* user_data
     data->destructor_count++;
 }
 
+static void test_confirm_yes(nk_console* widget, void* user_data) {
+    (void)widget;
+    ((int*)user_data)[0]++;
+}
+
+static void test_confirm_no(nk_console* widget, void* user_data) {
+    (void)widget;
+    ((int*)user_data)[1]++;
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -2001,6 +2011,83 @@ int main() {
         assert(window->layout->footer_height == ctx->style.window.scrollbar_size.y);
         test_end_frame(ctx);
         nk_console_free(nav);
+    }
+
+    // nk_console_confirm()
+    {
+        nk_console* dlg = nk_console_init(ctx);
+        nk_console* before = nk_console_button(dlg, "Before");
+        int counts[2] = {0, 0};
+        nk_console* confirm = nk_console_confirm(dlg, "Quit game?", NULL, "Cancel", test_confirm_yes, test_confirm_no, counts);
+        assert(confirm != NULL);
+        assert(confirm->type == NK_CONSOLE_CONFIRM);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CONFIRM), "confirm") == 0);
+        assert(!nk_console_selectable(confirm));
+        nk_console_confirm_data* confirm_data = (nk_console_confirm_data*)confirm->data;
+        assert(strcmp(nk_console_get_label(confirm_data->yes), "Yes") == 0);
+        assert(strcmp(nk_console_get_label(confirm_data->no), "Cancel") == 0);
+        nk_console* quit = nk_console_button_onclick_handler(dlg, "Quit", nk_console_confirm_onclick, confirm, NULL);
+
+        // The hidden dialog is skipped when navigating.
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        assert(dlg->activeWidget == before);
+        test_tap_key(dlg, NK_KEY_DOWN, nk_false);
+        assert(dlg->activeWidget == quit);
+
+        // Clicking the button shows the dialog, with No focused.
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(dlg) == confirm);
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        assert(nk_console_is_active_widget(confirm_data->no->parent));
+        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 1);
+
+        // No returns to the button that showed it.
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(counts[0] == 0 && counts[1] == 1);
+        assert(nk_console_active_parent(dlg) == dlg);
+        assert(dlg->activeWidget == quit);
+
+        // Moving left to Yes and choosing it.
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(dlg) == confirm);
+        test_tap_key(dlg, NK_KEY_LEFT, nk_false);
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(counts[0] == 1 && counts[1] == 1);
+        assert(nk_console_active_parent(dlg) == dlg);
+        assert(dlg->activeWidget == quit);
+
+        // Showing it again focuses No once more, and Back acts as No.
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(dlg) == confirm);
+        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 1);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(counts[0] == 1 && counts[1] == 2);
+        assert(nk_console_active_parent(dlg) == dlg);
+        assert(dlg->activeWidget == quit);
+
+        // Showing it directly, from another widget, returns there. Showing it twice is harmless.
+        nk_console_set_active_widget(before);
+        nk_console_confirm_show(confirm);
+        nk_console_confirm_show(confirm);
+        assert(nk_console_active_parent(dlg) == confirm);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(counts[1] == 3);
+        assert(dlg->activeWidget == before);
+
+        // Callbacks are optional, and freeing an open dialog returns to its parent.
+        nk_console* plain = nk_console_confirm(dlg, NULL, "OK", NULL, NULL, NULL, NULL);
+        assert(cvector_size(plain->children) == 1);
+        nk_console_confirm_show(plain);
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(dlg) == dlg);
+        nk_console_confirm_show(plain);
+        nk_console_free(plain);
+        assert(nk_console_active_parent(dlg) == dlg);
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        assert(counts[0] == 1 && counts[1] == 3);
+
+        nk_console_free(dlg);
     }
 
     // A submenu with only labels still lets Back leave it.
