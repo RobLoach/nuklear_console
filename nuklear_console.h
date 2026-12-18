@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_RADIAL,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -539,6 +540,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_message.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
+#include "nuklear_console_radial.h"
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
@@ -831,6 +833,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 #include "nuklear_console_message.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
+#include "nuklear_console_radial.h"
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
@@ -1472,6 +1475,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_RADIAL: return "radial";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -1778,7 +1782,11 @@ static void nk_console_render_top(nk_console* console) {
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
 
-    if (data->active_parent->children != NULL) {
+    // A radial menu displays its items as a wheel, rather than as a list.
+    if (data->active_parent->type == NK_CONSOLE_RADIAL) {
+        nk_console_radial_render_wheel(data->active_parent);
+    }
+    else if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);
         for (size_t i = 0; i < cvector_size(data->active_parent->children); ++i) {
             nk_console_render(data->active_parent->children[i]);
