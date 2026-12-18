@@ -503,11 +503,11 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
 }
 
 /**
- * Layout: rows, spacing, trees, and horizontal rules.
+ * Layout: rows, grids, spacing, trees, and horizontal rules.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
     struct nk_console* layout = nk_console_button(gallery, "Layout");
-    nk_console_set_tooltip(layout, "Rows, spacing, trees, and horizontal rules. See Options for tabs.");
+    nk_console_set_tooltip(layout, "Rows, grids, spacing, trees, and horizontal rules. See Options for tabs.");
 
     // Rows
     struct nk_console* calc = nk_console_button(layout, "Rows");
@@ -555,6 +555,25 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_row_end(row);
 
         nk_console_demo_back(calc);
+    }
+
+    // Grid
+    struct nk_console* grid_button = nk_console_button(layout, "Grid");
+    {
+        grid_button->tooltip = "Save slots in a grid, navigated with up, down, left and right.";
+
+        struct nk_console* grid = nk_console_grid(grid_button, 3);
+        nk_console_set_height(grid, 64);
+        nk_console_button(grid, "Slot 1");
+        nk_console_button(grid, "Slot 2");
+        nk_console_button(grid, "Slot 3");
+        nk_console_button(grid, "Slot 4");
+        nk_console_button(grid, "Slot 5")
+            ->disabled = nk_true;
+        nk_console_button(grid, "Slot 6");
+        nk_console_button(grid, "Slot 7");
+
+        nk_console_demo_back(grid_button);
     }
 
     // Spacing
