@@ -1468,12 +1468,133 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
-        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_TAB + 1)), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_BREADCRUMB + 1)), "unknown") == 0);
 
         // Every widget type has a non-NULL name.
-        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_TAB; type++) {
+        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_BREADCRUMB; type++) {
             assert(nk_console_widget_type_name((nk_console_widget_type)type) != NULL);
         }
+    }
+
+    // nk_console_get_active_path()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* options = nk_console_button(nav, "Options");
+        nk_console* video = nk_console_button(options, "Video");
+        nk_console* display = nk_console_button(video, "Display");
+        nk_console_button(display, "Resolution");
+        char path[64];
+
+        // The top-level screen has no path.
+        assert(nk_console_get_active_path(nav, path, (int)sizeof(path)) == 0);
+        assert(strcmp(path, "") == 0);
+
+        nk_console_set_active_parent(display);
+        assert(nk_console_get_active_path(nav, path, (int)sizeof(path)) == 25);
+        assert(strcmp(path, "Options > Video > Display") == 0);
+
+        // Measuring without a buffer.
+        assert(nk_console_get_active_path(nav, NULL, 0) == 25);
+
+        // A small buffer keeps the deepest labels.
+        char small[11];
+        assert(nk_console_get_active_path(nav, small, (int)sizeof(small)) == 25);
+        assert(strcmp(small, " > Display") == 0);
+
+        // Labels set with a length only use that length, and rows without labels are skipped.
+        nk_console_set_label(video, "Videos", 5);
+        nk_console* row = nk_console_row_begin(display);
+        nk_console* deep = nk_console_button(row, "Deep");
+        nk_console_button(deep, "Inside");
+        nk_console_row_end(row);
+        nk_console_set_active_parent(deep);
+        nk_console_get_active_path(nav, path, (int)sizeof(path));
+        assert(strcmp(path, "Options > Video > Display > Deep") == 0);
+
+        // The top label is included when set.
+        nk_console_set_label(nav, "Main", 0);
+        nk_console_set_active_parent(options);
+        nk_console_get_active_path(nav, path, (int)sizeof(path));
+        assert(strcmp(path, "Main > Options") == 0);
+        nk_console_free(nav);
+    }
+
+    // nk_console_breadcrumb()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* options = nk_console_button(nav, "Options");
+        nk_console* breadcrumb = nk_console_breadcrumb(options);
+        nk_console* video = nk_console_button(options, "Video");
+        nk_console_button(video, "Inside");
+        assert(breadcrumb != NULL);
+        assert(breadcrumb->type == NK_CONSOLE_BREADCRUMB);
+        assert(breadcrumb->parent == options);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_BREADCRUMB), "breadcrumb") == 0);
+
+        // It is never selected.
+        assert(!nk_console_selectable(breadcrumb));
+        nk_console_set_active_parent(options);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(options->activeWidget == video);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(options->activeWidget == video);
+        nk_console_free(nav);
+    }
+
+    // nk_console_set_breadcrumb()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* options = nk_console_button(nav, "Options");
+        nk_console* video = nk_console_button(options, "Video");
+        nk_console* display = nk_console_button(video, "Display");
+        nk_console_button(display, "Resolution");
+        nk_console_button(nav, "Quit");
+
+        nk_console* header = nk_console_set_breadcrumb(options, nk_true);
+        assert(header != NULL);
+        assert(header->type == NK_CONSOLE_BREADCRUMB);
+        assert(header->parent == nav);
+        assert(((nk_console_top_data*)nav->data)->breadcrumb == header);
+
+        // Enabling it again keeps the same header, which is not one of the console's children.
+        assert(nk_console_set_breadcrumb(nav, nk_true) == header);
+        assert(cvector_size(nav->children) == 2);
+
+        // Navigate into the submenus and back out, with the header displayed throughout.
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == options);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == options);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == video);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == display);
+        char path[64];
+        nk_console_get_active_path(nav, path, (int)sizeof(path));
+        assert(strcmp(path, "Options > Video > Display") == 0);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == video);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == options);
+
+        // A long path is truncated from the left to fit.
+        nk_console* longest = nk_console_button(display, "A submenu with a label far too long to fit in the window");
+        nk_console_button(longest, "Inside");
+        nk_console_set_active_parent(longest);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_active_parent(nav) == longest);
+
+        // Removing the header.
+        assert(nk_console_set_breadcrumb(nav, nk_false) == NULL);
+        assert(((nk_console_top_data*)nav->data)->breadcrumb == NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Freeing the console also frees the header.
+        nk_console_set_breadcrumb(nav, nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
     }
 
     // nk_console_tabs()
