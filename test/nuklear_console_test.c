@@ -1468,10 +1468,10 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
-        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_TAB + 1)), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_KEY_VALUE + 1)), "unknown") == 0);
 
         // Every widget type has a non-NULL name.
-        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_TAB; type++) {
+        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_KEY_VALUE; type++) {
             assert(nk_console_widget_type_name((nk_console_widget_type)type) != NULL);
         }
     }
@@ -2000,6 +2000,57 @@ int main() {
         window = nk_window_find(ctx, "footer_scalable_test");
         assert(window->layout->footer_height == ctx->style.window.scrollbar_size.y);
         test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
+    // nk_console_key_value()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* version = nk_console_key_value(nav, "Version", "1.2.0");
+        nk_console* below = nk_console_button(nav, "Below");
+        assert(version != NULL);
+        assert(version->type == NK_CONSOLE_KEY_VALUE);
+        assert(strcmp(nk_console_widget_type_name(version->type), "key_value") == 0);
+        assert(strcmp(nk_console_get_label(version), "Version") == 0);
+        assert(strcmp(nk_console_key_value_get_value(version), "1.2.0") == 0);
+        assert(version->alignment == NK_TEXT_RIGHT);
+
+        // Values are referenced, not copied.
+        static const char* playtime = "14h";
+        nk_console_key_value_set_value(version, playtime);
+        assert(nk_console_key_value_get_value(version) == playtime);
+
+        // The ratio is clamped, and the value column takes the rest.
+        nk_console_key_value_data* data = (nk_console_key_value_data*)version->data;
+        assert(data->ratio[0] == 0.5f && data->ratio[1] == 0.5f);
+        nk_console_key_value_set_ratio(version, 2.0f);
+        assert(data->ratio[0] == 1.0f && data->ratio[1] == 0.0f);
+        nk_console_key_value_set_ratio(version, 0.25f);
+        assert(data->ratio[0] == 0.25f && data->ratio[1] == 0.75f);
+
+        // NULL keys and values, left-aligned values, and rows all render.
+        nk_console* empty = nk_console_key_value(nav, NULL, NULL);
+        empty->alignment = NK_TEXT_LEFT;
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_key_value(row, "FPS", "60");
+        nk_console_button(row, "Reset");
+        nk_console_row_end(row);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Display only, so focus skips it.
+        assert(!nk_console_selectable(version));
+        assert(!nk_console_selectable(empty));
+        nk_console_set_active_widget(above);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+
+        // Freeing removes it from its parent.
+        nk_console_free(version);
+        assert(nk_console_get_widget_index(below) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
         nk_console_free(nav);
     }
 

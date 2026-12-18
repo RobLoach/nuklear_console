@@ -630,11 +630,21 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
 }
 
 /**
- * Data: charts, list views, and images.
+ * Data: charts, list views, images, and key/value stats.
  */
 static void nuklear_console_demo_data(struct nk_console* gallery, struct nk_image image) {
     struct nk_console* data = nk_console_button(gallery, "Data");
-    nk_console_set_tooltip(data, "Charts, list views, and images.");
+    nk_console_set_tooltip(data, "Charts, list views, images, and key/value stats.");
+
+    struct nk_console* stats = nk_console_button(data, "Stats");
+    {
+        nk_console_key_value(stats, "Version", "1.2.0");
+        nk_console_key_value(stats, "Playtime", "14h");
+        nk_console_key_value(stats, "Deaths", "1,337");
+        nk_console_key_value(stats, "Left Aligned", "Value")->alignment = NK_TEXT_LEFT;
+        nk_console_key_value_set_ratio(nk_console_key_value(stats, "Narrow Key", "Wide Value"), 0.25f);
+        nk_console_demo_back(stats);
+    }
 
     struct nk_console* chart_button = nk_console_button(data, "Chart");
     {
