@@ -44,7 +44,19 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+
+### Context Menus
+
+`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, Tab on the keyboard, or right-clicks. Choosing an action triggers it and closes the menu, while Back returns to the widget.
+
+``` c
+nk_console* menu = nk_console_context_menu(widget);
+nk_console_button_onclick(menu, "Rename", &on_rename);
+nk_console_button_onclick(menu, "Delete", &on_delete);
+```
+
+Use `nk_console_context_menu_get_target(action)` within a callback to get the widget the menu was opened from.
 
 ### Themes
 
@@ -88,6 +100,7 @@ nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_char
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
+nk_console* nk_console_context_menu(nk_console* widget);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
@@ -127,6 +140,9 @@ nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expan
 
 // Utilities
 void nk_console_button_back(nk_console* button, void* user_data);
+nk_console* nk_console_context_menu_get_target(nk_console* widget);
+nk_bool nk_console_context_menu_open(nk_console* widget);
+void nk_console_context_menu_close(nk_console* menu);
 nk_console* nk_console_get_top(nk_console* widget);
 int nk_console_get_widget_index(nk_console* widget);
 int nk_console_height(nk_console* widget);
@@ -172,6 +188,8 @@ void nk_console_check_up_down(nk_console* widget);
 
 - `NK_BUTTON_TRIGGER_ON_RELEASE`: Required in order to ensure Nuklear events are triggered in the correct order
 - `NK_CONSOLE_KEY_BACK`: The `nk_keys` enumeration that will be used to go back in the menu hierarchy. Defaults to ESC.
+- `NK_CONSOLE_KEY_CONTEXT_MENU`: The `nk_keys` enumeration that opens the focused widget's context menu. Defaults to `NK_KEY_TAB`.
+- `NK_CONSOLE_CONTEXT_MENU_BUTTON`: The `nk_gamepad_button` that opens the focused widget's context menu. Defaults to `NK_GAMEPAD_BUTTON_Y`.
 - `NK_CONSOLE_DRAG_THRESHOLD`: The amount of threshold mouse movement needed to consider it a scroll
 - `NK_CONSOLE_AXIS_DEADZONE`: The amount of movement the gamepad axis needs prior to moving the cursor
 - `NK_CONSOLE_AXIS_REPEAT_INTERVAL`: When using the gamepad axis to move, how frequently the cursor will move
