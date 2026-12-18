@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Range Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -108,6 +108,8 @@ nk_console* nk_console_progress(nk_console* parent, const char* text, nk_size* c
 nk_console* nk_console_property_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_property_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
 nk_console* nk_console_radio(nk_console* parent, const char* label, int* selected);
+nk_console* nk_console_range_int(nk_console* parent, const char* label, int min, int* low, int* high, int max, int step);
+nk_console* nk_console_range_float(nk_console* parent, const char* label, float min, float* low, float* high, float max, float step);
 nk_console* nk_console_row_begin(nk_console* parent);
 void nk_console_row_end(nk_console* row);
 nk_console* nk_console_rule_horizontal(nk_console* parent, struct nk_color color, nk_bool rounding);
