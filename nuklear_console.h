@@ -85,6 +85,7 @@ typedef enum {
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
     NK_CONSOLE_TEXT_VIEW,
+    NK_CONSOLE_CONTEXT_MENU,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -144,6 +145,7 @@ typedef struct nk_console {
     struct nk_context* ctx;
     struct nk_console** children;
     struct nk_console* activeWidget;
+    struct nk_console* context_menu; /** The context menu attached to the widget, if any. @see nk_console_context_menu() */
 
     // Events
     nk_console_event_handler* events; /** Events handled for the widget. */
@@ -539,6 +541,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
 #include "nuklear_console_combobox.h"
+#include "nuklear_console_context_menu.h"
 #include "nuklear_console_datetime.h"
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
@@ -835,6 +838,7 @@ static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool c
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
 #include "nuklear_console_combobox.h"
+#include "nuklear_console_context_menu.h"
 #include "nuklear_console_datetime.h"
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
@@ -1346,6 +1350,12 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
 
     // Only process an active input once.
     if (data->input_processed == nk_false) {
+        // Context Menu
+        if (nk_console_context_menu_check(widget)) {
+            data->input_processed = nk_true;
+            return;
+        }
+
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
@@ -1537,6 +1547,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
         case NK_CONSOLE_TEXT_VIEW: return "text_view";
+        case NK_CONSOLE_CONTEXT_MENU: return "context_menu";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -2145,6 +2156,11 @@ NK_API void nk_console_free(nk_console* console) {
         if (parent->activeWidget == console) {
             parent->activeWidget = NULL;
         }
+
+        // A context menu isn't one of its widget's children, so detach it from the widget.
+        if (parent->context_menu == console) {
+            parent->context_menu = NULL;
+        }
     }
 
     // Make sure the top doesn't keep dangling pointers to this widget.
@@ -2159,7 +2175,11 @@ NK_API void nk_console_free(nk_console* console) {
         // When the active parent is this widget or one of its descendants, switch to the closest navigable ancestor.
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
+                // A context menu's parent is the widget it was opened from, so leave to the widget's parent instead.
                 nk_console* destination = parent;
+                if (console->type == NK_CONSOLE_CONTEXT_MENU && parent->parent != NULL) {
+                    destination = parent->parent;
+                }
                 while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
@@ -2196,6 +2216,11 @@ NK_API void nk_console_free(nk_console* console) {
                 nk_console_event_handler_destroy(console, &handler);
             }
         }
+    }
+
+    // Free the context menu along with its widget.
+    if (console->context_menu != NULL) {
+        nk_console_free(console->context_menu);
     }
 
     // Clean up the events
@@ -2379,13 +2404,19 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
-    // active parents (their children render through the container, not directly),
-    // so keep skipping them and let target track the direct child of the
-    // destination, so focus lands on a navigable widget.
+    // Leaving a context menu returns focus to the widget it was opened from.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
-        target = (target->parent != NULL) ? target->parent : top;
+    if (leaving_parent->type == NK_CONSOLE_CONTEXT_MENU && leaving_parent->parent != NULL) {
+        target = leaving_parent->parent;
+    }
+    else {
+        // Traverse up until we're not on a row or tree. Rows and trees can't act as
+        // active parents (their children render through the container, not directly),
+        // so keep skipping them and let target track the direct child of the
+        // destination, so focus lands on a navigable widget.
+        while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+            target = (target->parent != NULL) ? target->parent : top;
+        }
     }
 
     // Verify the destination, and find the target.
