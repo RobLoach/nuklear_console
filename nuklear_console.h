@@ -82,6 +82,7 @@ typedef enum {
     NK_CONSOLE_CHART,
     NK_CONSOLE_TABS,
     NK_CONSOLE_TAB,
+    NK_CONSOLE_CARD,
 } nk_console_widget_type;
 
 #ifndef NK_CONSOLE_MESSAGE_MAX_LENGTH
@@ -480,6 +481,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 
 #define NK_CONSOLE_HEADER_ONLY
 #include "nuklear_console_button.h"
+#include "nuklear_console_card.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
@@ -726,6 +728,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 }
 
 #include "nuklear_console_button.h"
+#include "nuklear_console_card.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
@@ -1296,6 +1299,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_CHART: return "chart";
         case NK_CONSOLE_TABS: return "tabs";
         case NK_CONSOLE_TAB: return "tab";
+        case NK_CONSOLE_CARD: return "card";
         default: return "unknown";
     }
 }
