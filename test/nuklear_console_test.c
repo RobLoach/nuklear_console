@@ -71,6 +71,24 @@ static void test_post_render_once_destructor(nk_console* widget, void* user_data
     data->destructor_count++;
 }
 
+/**
+ * Free the given widget. Used as a NK_CONSOLE_EVENT_POST_RENDER_ONCE callback.
+ */
+static void test_context_menu_free_target(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free(widget);
+}
+
+/**
+ * A context menu action that deletes the widget the menu was opened from, once rendering is done.
+ */
+static void test_context_menu_delete(nk_console* action, void* user_data) {
+    (void)user_data;
+    nk_console* target = nk_console_context_menu_get_target(action);
+    assert(target != NULL);
+    nk_console_add_event(target, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &test_context_menu_free_target);
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -1466,12 +1484,13 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CONTEXT_MENU), "context_menu") == 0);
 
         // Out-of-range values fall back to "unknown".
-        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_TAB + 1)), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_CONTEXT_MENU + 1)), "unknown") == 0);
 
         // Every widget type has a non-NULL name.
-        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_TAB; type++) {
+        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_CONTEXT_MENU; type++) {
             assert(nk_console_widget_type_name((nk_console_widget_type)type) != NULL);
         }
     }
@@ -2101,6 +2120,132 @@ int main() {
         assert(nav->activeWidget == row);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(((nk_console_row_data*)row->data)->activeChild == 1);
+        nk_console_free(nav);
+    }
+
+    // nk_console_context_menu()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* first = nk_console_button(nav, "First");
+        nk_console* item = nk_console_button(nav, "Item");
+        int renamed = 0;
+
+        // The context menu is created on the first call, and isn't one of the widget's children.
+        assert(item->context_menu == NULL);
+        nk_console* menu = nk_console_context_menu(item);
+        assert(menu != NULL);
+        assert(item->context_menu == menu);
+        assert(nk_console_context_menu(item) == menu);
+        assert(menu->type == NK_CONSOLE_CONTEXT_MENU);
+        assert(item->children == NULL);
+        assert(nk_console_context_menu_get_target(menu) == item);
+        assert(nk_console_context_menu_get_target(item) == NULL);
+
+        // A context menu without actions doesn't open.
+        nk_console_set_active_widget(item);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+
+        nk_console* rename = nk_console_button_onclick_handler(menu, "Rename", &test_event_counter, &renamed, NULL);
+        nk_console* delete_action = nk_console_button_onclick(menu, "Delete", &test_context_menu_delete);
+        assert(nk_console_context_menu_get_target(rename) == item);
+
+        // A widget without a context menu ignores the key.
+        nk_console_set_active_widget(first);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // The key opens the focused widget's context menu, focusing its first action.
+        nk_console_set_active_widget(item);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        assert(menu->activeWidget == rename);
+
+        // Back closes the menu and returns focus to the widget.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Choosing an action triggers it and closes the menu.
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(renamed == 1);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Reopening focuses the first action again.
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == delete_action);
+        nk_console_context_menu_close(menu);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_context_menu_open(item) == nk_true);
+        assert(menu->activeWidget == rename);
+        nk_console_context_menu_close(menu);
+
+        // Right-clicking in the window opens the focused widget's context menu.
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 150, 700);
+        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 700, nk_true);
+        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 700, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "context_menu_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nk_console_active_parent(nav) == menu);
+
+        // An action may delete the widget once rendering is done, which frees the menu along with it.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == delete_action);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(nav->children) == 1);
+        assert(nav->activeWidget == first);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Freeing a widget while its context menu is open switches back to the widget's parent.
+        nk_console* other = nk_console_button(nav, "Other");
+        nk_console* other_menu = nk_console_context_menu(other);
+        nk_console_button(other_menu, "Copy");
+        nk_console_set_active_widget(other);
+        assert(nk_console_context_menu_open(other) == nk_true);
+        assert(nk_console_active_parent(nav) == other_menu);
+        nk_console_free(other);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // Freeing an open context menu directly switches back to the widget's parent, and detaches it.
+        nk_console* direct = nk_console_button(nav, "Direct");
+        nk_console* direct_menu = nk_console_context_menu(direct);
+        nk_console_button(direct_menu, "Copy");
+        assert(nk_console_context_menu_open(direct) == nk_true);
+        nk_console_free(direct_menu);
+        assert(direct->context_menu == NULL);
+        assert(nk_console_active_parent(nav) == nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Within a row, Back returns focus to the row, which keeps the widget as its active child.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        nk_console_button(nk_console_context_menu(right), "Copy");
+        nk_console_set_active_widget(row);
+        ((nk_console_row_data*)row->data)->activeChild = 1;
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == right->context_menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == row);
+        assert(((nk_console_row_data*)row->data)->activeChild == 1);
+
+        // Disabled widgets don't open their context menu.
+        nk_console_set_disabled(right, nk_true);
+        assert(nk_console_context_menu_check(right) == nk_false);
+
         nk_console_free(nav);
     }
 
