@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_TEXT_VIEW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
@@ -505,6 +506,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_rule_horizontal.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
+#include "nuklear_console_text_view.h"
 #include "nuklear_console_textedit.h"
 #include "nuklear_console_textedit_text.h"
 #include "nuklear_console_theme.h"
@@ -753,6 +755,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_rule_horizontal.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
+#include "nuklear_console_text_view.h"
 #include "nuklear_console_textedit.h"
 #include "nuklear_console_textedit_text.h"
 #include "nuklear_console_theme.h"
@@ -1304,6 +1307,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_TEXT_VIEW: return "text_view";
         default: return "unknown";
     }
 }

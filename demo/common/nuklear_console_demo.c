@@ -682,6 +682,23 @@ static void nuklear_console_demo_data(struct nk_console* gallery, struct nk_imag
         nk_console_list_view_set_searchable(list_view, nk_true);
     }
 
+    struct nk_console* text_view_button = nk_console_button(data, "Text View");
+    {
+        nk_console_label(text_view_button, "License");
+        nk_console_text_view(text_view_button,
+                             "The MIT License (MIT)\n"
+                             "\n"
+                             "Copyright (c) 2026 Rob Loach\n"
+                             "\n"
+                             "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n"
+                             "\n"
+                             "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n"
+                             "\n"
+                             "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n",
+                             6);
+        nk_console_demo_back(text_view_button);
+    }
+
     struct nk_console* images = nk_console_button(data, "Images");
     {
         struct nk_console* img = nk_console_image(images, image);

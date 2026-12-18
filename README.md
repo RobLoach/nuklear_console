@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -117,6 +117,8 @@ nk_console* nk_console_slider_float(nk_console* parent, const char* label, float
 nk_console* nk_console_spacing(nk_console* parent, int cols);
 nk_console* nk_console_tabs(nk_console* parent);
 nk_console* nk_console_tab(nk_console* tabs, const char* label);
+nk_console* nk_console_text_view(nk_console* parent, const char* text, int rows_visible);
+void nk_console_text_view_set_text(nk_console* text_view, const char* text);
 nk_console* nk_console_textedit(nk_console* parent, const char* label, char* buffer, int buffer_size);
 nk_console* nk_console_textedit_action(nk_console* parent, const char* label, char* buffer, int buffer_size);
 nk_console* nk_console_textedit_masked(nk_console* parent, const char* label, char* buffer, int buffer_size);
