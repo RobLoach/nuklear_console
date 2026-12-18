@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Sidebar, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -111,6 +111,8 @@ nk_console* nk_console_row_begin(nk_console* parent);
 void nk_console_row_end(nk_console* row);
 nk_console* nk_console_rule_horizontal(nk_console* parent, struct nk_color color, nk_bool rounding);
 void nk_console_show_message(nk_console* console, const char* text);
+nk_console* nk_console_sidebar(nk_console* parent);
+nk_console* nk_console_sidebar_item(nk_console* sidebar, const char* label);
 nk_console* nk_console_slider_int(nk_console* parent, const char* label, int min, int* val, int max, int step);
 nk_console* nk_console_slider_float(nk_console* parent, const char* label, float min, float* val, float max, float step);
 nk_console* nk_console_spacing(nk_console* parent, int cols);
@@ -185,6 +187,7 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
+- `NK_CONSOLE_SIDEBAR_RATIO`: The default width of a sidebar's list of items, as a ratio of the sidebar's width. Defaults to `0.3f`.
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.
