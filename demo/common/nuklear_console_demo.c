@@ -76,6 +76,14 @@ static nk_size progressValue = 50;
 // Combobox
 static int weapon = 1;
 
+// Date and Time
+static int date_year = 2026;
+static int date_month = 12;
+static int date_day = 18;
+static int time_hour = 14;
+static int time_minute = 5;
+static int time_second = 30;
+
 // Property
 static int property_int_test = 20;
 static float property_float_test = 0.4f;
@@ -411,11 +419,11 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
 }
 
 /**
- * Values: sliders, properties, knobs, progress bars, comboboxes, and colors.
+ * Values: sliders, properties, knobs, progress bars, comboboxes, dates, times, and colors.
  */
 static void nuklear_console_demo_values(struct nk_console* gallery) {
     struct nk_console* values = nk_console_button(gallery, "Values");
-    nk_console_set_tooltip(values, "Sliders, properties, knobs, progress bars, comboboxes, and colors.");
+    nk_console_set_tooltip(values, "Sliders, properties, knobs, progress bars, comboboxes, dates, times, and colors.");
 
     struct nk_console* sliders = nk_console_button(values, "Sliders");
     {
@@ -445,6 +453,15 @@ static void nuklear_console_demo_values(struct nk_console* gallery) {
 
     nk_console_combobox(values, "ComboBox", "Fists;Chainsaw;Pistol;Shotgun;Chaingun", ';', &weapon)
         ->tooltip = "Choose a weapon! The chainsaw is the best!";
+
+    struct nk_console* datetime = nk_console_button(values, "Date and Time");
+    {
+        nk_console_date(datetime, "Date", &date_year, &date_month, &date_day)
+            ->tooltip = "Press A to edit, Left/Right to pick a field, and Up/Down to change it.";
+        nk_console_time(datetime, "Time", &time_hour, &time_minute, NULL);
+        nk_console_time(datetime, "Time (Seconds)", &time_hour, &time_minute, &time_second);
+        nk_console_demo_back(datetime);
+    }
 
     nk_console_color(values, "Select Color", &color, NK_RGBA);
 
