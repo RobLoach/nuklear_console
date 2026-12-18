@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radial Menus, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -107,6 +107,9 @@ nk_console* nk_console_list_view(nk_console* parent, const char* id, int rows_vi
 nk_console* nk_console_progress(nk_console* parent, const char* text, nk_size* current, nk_size max);
 nk_console* nk_console_property_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_property_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
+nk_console* nk_console_radial(nk_console* parent, const char* label);
+int nk_console_radial_sector(float x, float y, int count);
+int nk_console_radial_selected_index(nk_console* radial);
 nk_console* nk_console_radio(nk_console* parent, const char* label, int* selected);
 nk_console* nk_console_row_begin(nk_console* parent);
 void nk_console_row_end(nk_console* row);
@@ -187,6 +190,8 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
+- `NK_CONSOLE_RADIAL_MAX_ITEMS`: Maximum number of items shown on a radial menu's wheel. Defaults to `8`.
+- `NK_CONSOLE_RADIAL_INNER_RADIUS`: Radius of a radial menu's centre, as a fraction of the wheel's radius, where pointing highlights nothing. Defaults to `0.35f`.
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.

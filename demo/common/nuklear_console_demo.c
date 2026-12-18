@@ -256,6 +256,13 @@ void nk_console_radio_changed(struct nk_console* radio, void* user_data) {
     nk_console_show_message(radio, radio->label);
 }
 
+void nk_console_demo_radial_clicked(struct nk_console* item, void* user_data) {
+    NK_UNUSED(user_data);
+    char message[64];
+    snprintf(message, sizeof(message), "Selected: %s", nk_console_get_label(item));
+    nk_console_show_message(item, message);
+}
+
 void nk_console_demo_list_view_item_clicked(struct nk_console* widget, void* user_data) {
     NK_UNUSED(user_data);
     char message[64];
@@ -326,11 +333,11 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
 }
 
 /**
- * Basics: labels, buttons, checkboxes, and radios.
+ * Basics: labels, buttons, radial menus, checkboxes, and radios.
  */
 static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_image image) {
     struct nk_console* basics = nk_console_button(gallery, "Basics");
-    nk_console_set_tooltip(basics, "Labels, buttons, checkboxes, and radios.");
+    nk_console_set_tooltip(basics, "Labels, buttons, radial menus, checkboxes, and radios.");
 
     struct nk_console* label_button = nk_console_button(basics, "Labels");
     {
@@ -369,6 +376,18 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
             ->tooltip = "This is a very long tooltip that will marquee scroll across the bottom of the screen because it is too wide to fit!";
 
         nk_console_demo_back(buttons);
+    }
+
+    // Radial menu: pick an item with the analog stick, d-pad, arrow keys or mouse.
+    struct nk_console* radial = nk_console_radial(basics, "Radial Menu");
+    {
+        nk_console_set_tooltip(radial, "A quick-select wheel. Point at an item and press A to choose it.");
+        nk_console_button_onclick(radial, "Quick Save", &nk_console_demo_radial_clicked);
+        nk_console_button_onclick(radial, "Quick Load", &nk_console_demo_radial_clicked);
+        nk_console_button_onclick(radial, "Wave", &nk_console_demo_radial_clicked);
+        nk_console_button_onclick(radial, "Cheer", &nk_console_demo_radial_clicked);
+        nk_console_button_onclick(radial, "Map", &nk_console_demo_radial_clicked);
+        nk_console_button_onclick(radial, "Inventory", &nk_console_demo_radial_clicked);
     }
 
     struct nk_console* checkbox_button = nk_console_button(basics, "Checkboxes");
