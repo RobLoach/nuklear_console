@@ -809,6 +809,9 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
     nk_gamepad_init(&gamepads, ctx, user_data);
     nk_console_set_gamepads(console, &gamepads);
 
+    // Show where the user is in the menus, like "Widget Gallery > Basics > Labels".
+    nk_console_set_breadcrumb(console, nk_true);
+
     // A game's main menu.
     struct nk_console* continue_button = nk_console_button(console, "Continue");
     continue_button->disabled = nk_true;
