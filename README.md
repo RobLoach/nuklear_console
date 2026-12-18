@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Cards, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -109,6 +109,10 @@ void nk_console_render_windows(nk_console* console);
 nk_console* nk_console_button(nk_console* parent, const char* text);
 nk_console* nk_console_button_onclick(nk_console* parent, const char* text, nk_console_event onclick);
 nk_console* nk_console_button_onclick_handler(nk_console* parent, const char* text, nk_console_event callback, void* data, nk_console_event destructor);
+nk_console* nk_console_card(nk_console* parent, const char* title, const char* subtitle);
+nk_console* nk_console_card_image(nk_console* parent, const char* title, const char* subtitle, struct nk_image image);
+void nk_console_card_set_subtitle(nk_console* card, const char* subtitle);
+const char* nk_console_card_get_subtitle(nk_console* card);
 nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_chart_type type, const float* values, int count, float min_value, float max_value);
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
