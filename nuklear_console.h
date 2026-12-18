@@ -82,6 +82,8 @@ typedef enum {
     NK_CONSOLE_CHART,
     NK_CONSOLE_TABS,
     NK_CONSOLE_TAB,
+    NK_CONSOLE_SIDEBAR,
+    NK_CONSOLE_SIDEBAR_ITEM,
 } nk_console_widget_type;
 
 #ifndef NK_CONSOLE_MESSAGE_MAX_LENGTH
@@ -498,6 +500,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_sidebar.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -725,6 +728,21 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
     return nk_false;
 }
 
+/**
+ * Whether or not the given widget renders its children itself, like a Row, Tree or Sidebar, so it can't be the active parent.
+ *
+ * @internal
+ */
+static nk_bool nk_console_renders_children(nk_console* widget) {
+    switch (widget->type) {
+        case NK_CONSOLE_ROW:
+        case NK_CONSOLE_TREE:
+        case NK_CONSOLE_SIDEBAR:
+        case NK_CONSOLE_SIDEBAR_ITEM: return nk_true;
+        default: return nk_false;
+    }
+}
+
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -745,6 +763,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_sidebar.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -1229,6 +1248,17 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         return nk_false;
     }
 
+    // Sidebars are only selectable when there is at least one visible item to focus.
+    if (widget->type == NK_CONSOLE_SIDEBAR) {
+        for (size_t i = 0; i < cvector_size(widget->children); ++i) {
+            nk_console* item = widget->children[i];
+            if (item != NULL && item->type == NK_CONSOLE_SIDEBAR_ITEM && item->visible) {
+                return nk_true;
+            }
+        }
+        return nk_false;
+    }
+
     return nk_true;
 }
 
@@ -1296,6 +1326,8 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_CHART: return "chart";
         case NK_CONSOLE_TABS: return "tabs";
         case NK_CONSOLE_TAB: return "tab";
+        case NK_CONSOLE_SIDEBAR: return "sidebar";
+        case NK_CONSOLE_SIDEBAR_ITEM: return "sidebar_item";
         default: return "unknown";
     }
 }
@@ -1811,7 +1843,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 nk_console* destination = parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && nk_console_renders_children(destination)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -1987,20 +2019,25 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // Traverse up until we're not on a row, tree or sidebar. They can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+    while (target != top && nk_console_renders_children(target)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && nk_console_renders_children(destination)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
+    }
+
+    // When leaving a widget within a sidebar, focus returns to that widget within the sidebar.
+    if (target->type == NK_CONSOLE_SIDEBAR) {
+        nk_console_sidebar_reveal(leaving_parent);
     }
 
     nk_console_set_active_parent(destination);

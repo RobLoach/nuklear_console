@@ -97,6 +97,13 @@ static int tree_option1 = 0;
 static int tree_option2 = 0;
 static int tree_option3 = 0;
 
+// Sidebar
+static nk_bool sidebar_vsync = nk_true;
+static int sidebar_resolution = 1;
+static int sidebar_volume = 80;
+static nk_bool sidebar_mute = nk_false;
+static int sidebar_difficulty = 1;
+
 // List View
 #define NK_CONSOLE_DEMO_LIST_VIEW_COUNT 200
 char list_view_labels[NK_CONSOLE_DEMO_LIST_VIEW_COUNT][32];
@@ -503,11 +510,11 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
 }
 
 /**
- * Layout: rows, spacing, trees, and horizontal rules.
+ * Layout: rows, spacing, trees, sidebars, and horizontal rules.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
     struct nk_console* layout = nk_console_button(gallery, "Layout");
-    nk_console_set_tooltip(layout, "Rows, spacing, trees, and horizontal rules. See Options for tabs.");
+    nk_console_set_tooltip(layout, "Rows, spacing, trees, sidebars, and horizontal rules. See Options for tabs.");
 
     // Rows
     struct nk_console* calc = nk_console_button(layout, "Rows");
@@ -612,6 +619,29 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_label(tree3, "A label inside the Language tree");
 
         nk_console_demo_back(tree_button);
+    }
+
+    // Sidebar
+    struct nk_console* sidebar_button = nk_console_button(layout, "Sidebar");
+    {
+        nk_console_set_tooltip(sidebar_button, "Up/Down select a category, Right/A enter it, and Left/Back return to the list.");
+        nk_console_demo_back(sidebar_button);
+
+        struct nk_console* sidebar = nk_console_sidebar(sidebar_button);
+        nk_console_sidebar_set_ratio(sidebar, 0.35f);
+
+        struct nk_console* video = nk_console_sidebar_item(sidebar, "Video");
+        nk_console_checkbox(video, "VSync", &sidebar_vsync);
+        nk_console_combobox(video, "Resolution", "1280x720;1920x1080;2560x1440", ';', &sidebar_resolution);
+
+        struct nk_console* audio = nk_console_sidebar_item(sidebar, "Audio");
+        nk_console_slider_int(audio, "Volume", 0, &sidebar_volume, 100, 1);
+        nk_console_checkbox(audio, "Mute", &sidebar_mute);
+
+        struct nk_console* gameplay = nk_console_sidebar_item(sidebar, "Gameplay");
+        nk_console_radio(gameplay, "Easy", &sidebar_difficulty);
+        nk_console_radio(gameplay, "Normal", &sidebar_difficulty);
+        nk_console_radio(gameplay, "Hard", &sidebar_difficulty);
     }
 
     // Horizontal Rule
