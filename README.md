@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Cycles, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -154,6 +154,8 @@ nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* a
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
 nk_console* nk_console_context_menu(nk_console* widget);
+nk_console* nk_console_cycle(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
+void nk_console_cycle_set_wrap(nk_console* cycle, nk_bool wrap);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
