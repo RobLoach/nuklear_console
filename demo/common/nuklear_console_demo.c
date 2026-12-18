@@ -261,6 +261,24 @@ void nk_console_demo_navigate_to_path(struct nk_console* button, void* user_data
     nk_console_navigate_to_path(button, (const char*)user_data);
 }
 
+void nk_console_demo_context_menu_action(struct nk_console* action, void* user_data) {
+    NK_UNUSED(user_data);
+    char message[128];
+    snprintf(message, sizeof(message), "%s: %s", nk_console_get_label(action), nk_console_get_label(nk_console_context_menu_get_target(action)));
+    nk_console_show_message(action, message);
+}
+
+static void nk_console_demo_context_menu_free_target(struct nk_console* target, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_free(target);
+}
+
+void nk_console_demo_context_menu_delete(struct nk_console* action, void* user_data) {
+    NK_UNUSED(user_data);
+    // Freeing the target also frees its context menu, so wait until rendering is done.
+    nk_console_add_event(nk_console_context_menu_get_target(action), NK_CONSOLE_EVENT_POST_RENDER_ONCE, &nk_console_demo_context_menu_free_target);
+}
+
 /**
  * Adds a Back button with a left arrow, to return to the parent menu.
  */
@@ -359,6 +377,14 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
         // Long tooltip
         nk_console_button_onclick(buttons, "Long Tooltip Button", NULL)
             ->tooltip = "This is a very long tooltip that will marquee scroll across the bottom of the screen because it is too wide to fit!";
+
+        // Context Menu
+        struct nk_console* context_button = nk_console_button(buttons, "Context Menu");
+        nk_console_set_tooltip(context_button, "Press Y, Tab or right-click for actions");
+        struct nk_console* context_menu = nk_console_context_menu(context_button);
+        nk_console_button_onclick(context_menu, "Rename", &nk_console_demo_context_menu_action);
+        nk_console_button_onclick(context_menu, "Copy", &nk_console_demo_context_menu_action);
+        nk_console_button_onclick(context_menu, "Delete", &nk_console_demo_context_menu_delete);
 
         nk_console_demo_back(buttons);
     }
