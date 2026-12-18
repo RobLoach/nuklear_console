@@ -318,11 +318,11 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
 }
 
 /**
- * Basics: labels, buttons, checkboxes, and radios.
+ * Basics: labels, buttons, cards, checkboxes, and radios.
  */
 static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_image image) {
     struct nk_console* basics = nk_console_button(gallery, "Basics");
-    nk_console_set_tooltip(basics, "Labels, buttons, checkboxes, and radios.");
+    nk_console_set_tooltip(basics, "Labels, buttons, cards, checkboxes, and radios.");
 
     struct nk_console* label_button = nk_console_button(basics, "Labels");
     {
@@ -361,6 +361,27 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
             ->tooltip = "This is a very long tooltip that will marquee scroll across the bottom of the screen because it is too wide to fit!";
 
         nk_console_demo_back(buttons);
+    }
+
+    // Cards: tall buttons with a title, a subtitle line, and an optional image.
+    struct nk_console* cards = nk_console_button(basics, "Cards");
+    {
+        struct nk_console* image_card = nk_console_card_image(cards, "Slot 1", "3h 12m - Forest", image);
+        nk_console_add_event(image_card, NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_set_height(image_card, 96);
+        nk_console_add_event(nk_console_card(cards, "Slot 2", "45m - Cave"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_card(cards, "Slot 3", "Locked")
+            ->disabled = nk_true;
+
+        // Like buttons, cards with children open them as a menu.
+        struct nk_console* card_menu = nk_console_card(cards, "New Game", "Choose a difficulty");
+        {
+            nk_console_button(card_menu, "Easy");
+            nk_console_button(card_menu, "Hard");
+            nk_console_demo_back(card_menu);
+        }
+
+        nk_console_demo_back(cards);
     }
 
     struct nk_console* checkbox_button = nk_console_button(basics, "Checkboxes");
