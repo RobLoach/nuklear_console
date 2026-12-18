@@ -2347,6 +2347,113 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_grid()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* top_button = nk_console_button(nav, "Top");
+        nk_console* grid = nk_console_grid(nav, 3);
+        assert(grid != NULL);
+        assert(grid->type == NK_CONSOLE_GRID);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_GRID), "grid") == 0);
+        assert(grid->columns == 3);
+        nk_console_grid_set_columns(grid, 0);
+        assert(grid->columns == 1);
+        nk_console_grid_set_columns(grid, 3);
+
+        // An empty grid can't be focused.
+        assert(!nk_console_selectable(grid));
+
+        // Lay out the cells as 0 1 2 / 3 4 5 / 6, with cell 4 disabled.
+        const char* names[] = {"0", "1", "2", "3", "4", "5", "6"};
+        nk_console* cells[7];
+        for (int i = 0; i < 7; i++) {
+            cells[i] = nk_console_button(grid, names[i]);
+            assert(cells[i]->parent == grid);
+        }
+        nk_console_set_disabled(cells[4], nk_true);
+        nk_console* bottom = nk_console_button(nav, "Bottom");
+        assert(nk_console_selectable(grid));
+
+        int focused = 0;
+        int clicked = 0;
+        nk_console_add_event_handler(grid, NK_CONSOLE_EVENT_FOCUS, test_event_counter, &focused, NULL);
+        nk_console_add_event_handler(cells[5], NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked, NULL);
+        nk_console_grid_data* grid_data = (nk_console_grid_data*)grid->data;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == top_button);
+
+        // Down enters the grid at its top line.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == grid);
+        assert(grid_data->activeChild == 0);
+        assert(focused == 1);
+
+        // Left and right move along the line, stopping at its edge.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(grid_data->activeChild == 1);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(grid_data->activeChild == 2);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(grid_data->activeChild == 2);
+
+        // Down moves to the same column in the next line.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == grid);
+        assert(grid_data->activeChild == 5);
+
+        // Enter clicks the focused cell.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicked == 1);
+
+        // Left skips the disabled cell.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(grid_data->activeChild == 3);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(grid_data->activeChild == 5);
+
+        // Down into the shorter last line picks the nearest cell.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(grid_data->activeChild == 6);
+
+        // Down from the bottom line leaves the grid.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == bottom);
+
+        // Up enters the grid at its bottom line, and leaves from its top line.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == grid);
+        assert(grid_data->activeChild == 6);
+        assert(focused == 2);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(grid_data->activeChild == 3);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(grid_data->activeChild == 0);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == top_button);
+
+        // Hidden cells keep their place, and are skipped.
+        cells[1]->visible = nk_false;
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == grid);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(grid_data->activeChild == 2);
+
+        // Focus moves off a cell that becomes disabled.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(grid_data->activeChild == 5);
+        nk_console_set_disabled(cells[5], nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(grid_data->activeChild == 6);
+
+        // Freeing a cell keeps the active child index pointing at the same widget.
+        nk_console_free(cells[0]);
+        assert(grid_data->activeChild == 5);
+        assert(grid->children[grid_data->activeChild] == cells[6]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD
