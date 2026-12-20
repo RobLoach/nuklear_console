@@ -342,14 +342,14 @@ static int nk_console_tab_key_direction(nk_console* top) {
 }
 
 /**
- * Switch tabs when the widget is a Tabs widget or within one, or switch windows otherwise.
+ * Switch tabs or pages when the widget is a Tabs or Pagination widget or within one, or switch windows otherwise.
  *
- * Moving past the first or last tab switches windows, or wraps around the tabs when there are no other windows.
+ * Moving past the first or last tab or page switches windows. Tabs wrap around when there are no other windows.
  *
  * @param widget The focused widget.
  * @param direction 1 for the next, -1 for the previous, or 0 to do nothing.
  *
- * @return True if the input was used, which is always the case within tabs.
+ * @return True if the input was used, which is always the case within tabs and pages.
  *
  * @internal
  */
@@ -358,6 +358,21 @@ static nk_bool nk_console_switch(nk_console* widget, int direction) {
         return nk_false;
     }
     nk_console* tabs = nk_console_tabs_find_for(widget);
+    nk_console* pagination = nk_console_pagination_find_for(widget);
+
+    // When both apply, the one closest to the widget wins.
+    if (tabs != NULL && pagination != NULL) {
+        if (nk_console_is_within(pagination, tabs)) {
+            tabs = NULL;
+        }
+        else {
+            pagination = NULL;
+        }
+    }
+
+    if (pagination != NULL && nk_console_pagination_step(pagination, direction)) {
+        return nk_true;
+    }
     if (tabs != NULL && nk_console_tabs_step(tabs, direction, nk_false)) {
         return nk_true;
     }
@@ -368,7 +383,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction) {
         nk_console_tabs_step(tabs, direction, nk_true);
         return nk_true;
     }
-    return nk_false;
+    return pagination != NULL;
 }
 
 /**

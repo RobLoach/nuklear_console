@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_PAGINATION,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -411,7 +412,7 @@ NK_API void nk_console_style_end(nk_console* widget, const struct nk_style* save
 NK_API nk_bool nk_console_selectable(nk_console* widget);
 /**
  * Get whether or not the widget is displayed. A widget is hidden when its own `visible` flag is false, or when its
- * container, like a collapsed Tree or an unselected Tab, hides it.
+ * container, like a collapsed Tree, an unselected Tab or another page of a Pagination, hides it.
  *
  * @param widget The widget to check.
  *
@@ -537,6 +538,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_list_view.h"
 #include "nuklear_console_marquee.h"
 #include "nuklear_console_message.h"
+#include "nuklear_console_pagination.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
 #include "nuklear_console_radio.h"
@@ -829,6 +831,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 #include "nuklear_console_list_view.h"
 #include "nuklear_console_marquee.h"
 #include "nuklear_console_message.h"
+#include "nuklear_console_pagination.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
 #include "nuklear_console_radio.h"
@@ -1237,7 +1240,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
-        // LB/RB and Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows. LB/RB page when there's nothing to switch.
+        // LB/RB and Ctrl+Tab/Ctrl+Shift+Tab switch tabs, pages or windows. LB/RB page when there's nothing to switch.
         int direction = lb_pushed ? -1 : (rb_pushed ? 1 : nk_console_tab_key_direction(top));
         if (nk_console_switch(widget, direction)) {
             data->input_processed = nk_true;
@@ -1472,6 +1475,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_PAGINATION: return "pagination";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -2095,7 +2099,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 nk_console* destination = parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_PAGINATION)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2198,12 +2202,15 @@ NK_API nk_bool nk_console_is_disabled(nk_console* widget) {
 NK_API void nk_console_free_children(nk_console* console) {
     NK_ASSERT(console != NULL);
 
-    // Trees and tabs show widgets that are siblings in their parent, so free those too.
+    // Trees, tabs and paginations show widgets that are siblings in their parent, so free those too.
     if (console->data != NULL && console->type == NK_CONSOLE_TREE) {
         nk_console_tree_free_referenced(console);
     }
     else if (console->data != NULL && console->type == NK_CONSOLE_TAB) {
         nk_console_tab_free_referenced(console);
+    }
+    else if (console->data != NULL && console->type == NK_CONSOLE_PAGINATION) {
+        nk_console_pagination_free_referenced(console);
     }
 
     if (console->children == NULL) {
@@ -2306,18 +2313,18 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // Traverse up until we're not on a row, tree or pagination. Those can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE || target->type == NK_CONSOLE_PAGINATION)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_PAGINATION)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
@@ -2508,6 +2515,19 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
             child->parent = tabs->parent;
             cvector_insert(tabs->parent->children, insert_pos, child);
             nk_console_tab_reference(parent, child);
+            return;
+        }
+    }
+
+    // If we are adding it to a PAGINATION, insert child as a sibling so navigation works naturally.
+    if (parent->type == NK_CONSOLE_PAGINATION && parent->data != NULL && parent->parent != NULL) {
+        int widget_index = nk_console_get_widget_index(parent);
+        if (widget_index >= 0) {
+            // Insert position: immediately after the pagination and all the widgets it shows.
+            size_t insert_pos = nk_console_container_end(parent);
+            child->parent = parent->parent;
+            cvector_insert(parent->parent->children, insert_pos, child);
+            nk_console_pagination_reference(parent, child);
             return;
         }
     }

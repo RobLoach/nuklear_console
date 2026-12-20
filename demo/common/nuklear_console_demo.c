@@ -549,11 +549,11 @@ static void nk_console_demo_window_open(struct nk_console* button, void* user_da
 }
 
 /**
- * Layout: rows, spacing, trees, and horizontal rules.
+ * Layout: rows, spacing, trees, horizontal rules, and pagination.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
     struct nk_console* layout = nk_console_button(gallery, "Layout");
-    nk_console_set_tooltip(layout, "Rows, spacing, trees, horizontal rules, and windows. See Options for tabs.");
+    nk_console_set_tooltip(layout, "Rows, spacing, trees, horizontal rules, pagination, and windows. See Options for tabs.");
 
     // Rows
     struct nk_console* calc = nk_console_button(layout, "Rows");
@@ -678,6 +678,24 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_label(rules, "Green, rounded");
         nk_console_rule_horizontal(rules, nk_rgb(0, 255, 0), nk_true);
         nk_console_demo_back(rules);
+    }
+
+    // Pagination
+    struct nk_console* pagination_button = nk_console_button(layout, "Pagination");
+    {
+        nk_console_label(pagination_button, "Press LB/RB to flip pages");
+        struct nk_console* pagination = nk_console_pagination(pagination_button, 4);
+        nk_console_button(pagination, "Level 1");
+        nk_console_button(pagination, "Level 2");
+        nk_console_button(pagination, "Level 3");
+        nk_console_button(pagination, "Level 4");
+        nk_console_button(pagination, "Level 5");
+        nk_console_button(pagination, "Level 6");
+        nk_console_button(pagination, "Level 7");
+        nk_console_button(pagination, "Level 8");
+        nk_console_button(pagination, "Level 9");
+        nk_console_button(pagination, "Level 10");
+        nk_console_demo_back(pagination_button);
     }
 
     // Windows
