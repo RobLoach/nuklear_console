@@ -156,6 +156,10 @@ static char textedit_action_buffer[256] = {0};
 static char textedit_pin_buffer[256] = "1234";
 static char textedit_hex_buffer[256] = "FF00FF";
 
+// Initials
+static char initials_buffer[4] = "AAA";
+static char initials_hex_buffer[5] = "C0DE";
+
 // Input
 static int gamepad_number = 0;
 static enum nk_gamepad_button gamepad_button = NK_GAMEPAD_BUTTON_A;
@@ -490,6 +494,15 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
         nk_console_textedit_set_filter(textedit_hex, nk_filter_hex);
         nk_console_set_tooltip(textedit_hex, "Hexadecimal digits only!");
         nk_console_demo_back(textedits);
+    }
+
+    struct nk_console* initials = nk_console_button(text_input, "Initials");
+    {
+        // Arcade-style high score entry: press A, then Up/Down to change a letter, Left/Right to move.
+        nk_console_set_tooltip(nk_console_initials(initials, "Name", initials_buffer, 3), "Enter your initials for the high score table!");
+        struct nk_console* initials_hex = nk_console_initials(initials, "Hex Code", initials_hex_buffer, 4);
+        nk_console_initials_set_charset(initials_hex, "0123456789ABCDEF");
+        nk_console_demo_back(initials);
     }
 
     struct nk_console* input = nk_console_button(text_input, "Input");
