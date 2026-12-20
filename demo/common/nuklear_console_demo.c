@@ -628,6 +628,14 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_radio(tree3, "Portuguese", &tree_option3);
         nk_console_label(tree3, "A label inside the Language tree");
 
+        // Accordion: expanding one of these trees collapses the others.
+        struct nk_console* accordion1 = nk_console_tree(tree_button, "Accordion: Audio", nk_false);
+        nk_console_tree_set_accordion(accordion1, nk_true);
+        nk_console_label(accordion1, "Expanding Audio collapses Controls");
+        struct nk_console* accordion2 = nk_console_tree(tree_button, "Accordion: Controls", nk_false);
+        nk_console_tree_set_accordion(accordion2, nk_true);
+        nk_console_label(accordion2, "Expanding Controls collapses Audio");
+
         nk_console_demo_back(tree_button);
     }
 

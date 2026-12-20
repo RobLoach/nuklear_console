@@ -1756,6 +1756,84 @@ int main() {
         nk_console_free(tree);
     }
 
+    // Accordion trees collapse their expanded accordion siblings.
+    {
+        nk_console* screen = nk_console_button(console, "Accordion Screen");
+        nk_console* first = nk_console_tree(screen, "First", nk_true);
+        nk_console* first_child = nk_console_button(first, "First Child");
+        nk_console* second = nk_console_tree(screen, "Second", nk_false);
+        nk_console* second_child = nk_console_button(second, "Second Child");
+        nk_console* third = nk_console_tree(screen, "Third", nk_true);
+        nk_console_label(third, "Third Child");
+        nk_console* plain = nk_console_tree(screen, "Plain", nk_true);
+        nk_console_label(plain, "Plain Child");
+
+        // Accordion is off by default, and can be toggled.
+        assert(!nk_console_tree_get_accordion(first));
+        nk_console_tree_set_accordion(first, nk_true);
+        nk_console_tree_set_accordion(second, nk_true);
+        nk_console_tree_set_accordion(third, nk_true);
+        assert(nk_console_tree_get_accordion(first) && !nk_console_tree_get_accordion(plain));
+
+        // Enabling accordion doesn't collapse anything by itself.
+        assert(nk_console_tree_expanded(first) && nk_console_tree_expanded(third));
+
+        // Expanding one collapses the accordion siblings, firing their change events, but leaves non-accordion trees alone.
+        int first_changed = 0, second_changed = 0;
+        nk_console_add_event_handler(first, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &first_changed, NULL);
+        nk_console_add_event_handler(second, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &second_changed, NULL);
+        nk_console_tree_set_expanded(second, nk_true);
+        assert(nk_console_tree_expanded(second) && nk_console_is_visible(second_child));
+        assert(!nk_console_tree_expanded(first) && !nk_console_is_visible(first_child));
+        assert(!nk_console_tree_expanded(third));
+        assert(nk_console_tree_expanded(plain));
+        assert(first_changed == 1 && second_changed == 1);
+
+        // Expanding a non-accordion tree leaves accordion trees alone.
+        nk_console_tree_set_expanded(plain, nk_false);
+        nk_console_tree_set_expanded(plain, nk_true);
+        assert(nk_console_tree_expanded(second));
+
+        // Collapsing a tree whose child has focus moves focus to the newly expanded tree.
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(second_child);
+        nk_console_tree_set_expanded(first, nk_true);
+        assert(!nk_console_tree_expanded(second) && screen->activeWidget == first);
+
+        // Pressing Right on a collapsed accordion tree expands it and collapses the others.
+        nk_console_set_active_widget(second);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_tree_expanded(second) && !nk_console_tree_expanded(first));
+        assert(screen->activeWidget == second);
+
+        // Clicking through the console (Enter) toggles with the accordion too.
+        nk_console_set_active_widget(first);
+        test_tap_key(console, NK_KEY_ENTER, nk_false);
+        assert(nk_console_tree_expanded(first) && !nk_console_tree_expanded(second));
+
+        // Collapsing a tree directly moves focus from its hidden child onto the tree.
+        nk_console_set_active_widget(first_child);
+        nk_console_tree_set_expanded(first, nk_false);
+        assert(screen->activeWidget == first);
+
+        // Trees in a different container aren't siblings.
+        nk_console* nested = nk_console_tree(second, "Nested", nk_false);
+        nk_console_tree_set_accordion(nested, nk_true);
+        nk_console_tree_set_expanded(second, nk_true);
+        nk_console_tree_set_expanded(nested, nk_true);
+        assert(nk_console_tree_expanded(second) && nk_console_tree_expanded(nested));
+
+        // Freeing accordion trees cleans up after them.
+        nk_console_free(second);
+        nk_console_tree_set_expanded(first, nk_true);
+        assert(nk_console_tree_expanded(first));
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+    }
+
     // Freeing a tree's child stops the tree from referencing it.
     {
         size_t before = cvector_size(console->children);
