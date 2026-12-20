@@ -1468,11 +1468,11 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
-        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_TIME + 1)), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
 
-        // Every widget type has a non-NULL name.
-        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_TIME; type++) {
-            assert(nk_console_widget_type_name((nk_console_widget_type)type) != NULL);
+        // Every widget type has its own name.
+        for (int type = NK_CONSOLE_UNKNOWN + 1; type < NK_CONSOLE_LAST; type++) {
+            assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)type), "unknown") != 0);
         }
     }
 

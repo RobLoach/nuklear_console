@@ -84,6 +84,8 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+
+    NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
 
 #ifndef NK_CONSOLE_MESSAGE_MAX_LENGTH
