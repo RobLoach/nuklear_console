@@ -138,6 +138,25 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Move the mouse to the given position and click there, rendering a frame for each step.
+ */
+static void test_click(nk_console* console, int x, int y) {
+    struct nk_context* ctx = console->ctx;
+    for (int step = 0; step < 3; step++) {
+        nk_input_begin(ctx);
+        if (step == 0) {
+            nk_input_motion(ctx, x, y);
+        }
+        else {
+            nk_input_button(ctx, NK_BUTTON_LEFT, x, y, step == 1 ? nk_true : nk_false);
+        }
+        nk_input_end(ctx);
+        nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+    }
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -1647,6 +1666,249 @@ int main() {
         nk_console_set_active_parent(console);
         nk_console_free(screen);
         nk_console_free(no_tabs);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+    }
+
+    // Clicking the pagination's arrows flips pages.
+    {
+        nk_console* screen = nk_console_button(console, "Pagination Click Screen");
+        nk_console* pagination = nk_console_pagination(screen, 1);
+        nk_console_button(pagination, "A");
+        nk_console_button(pagination, "B");
+        int changed = 0;
+        nk_console_add_event_handler(pagination, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        nk_console_set_active_parent(screen);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // ▶ sits on the right of the first row, and ◀ on the left.
+        test_click(console, 270, 40);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(screen->activeWidget == pagination);
+        test_click(console, 270, 40);
+        assert(nk_console_pagination_page(pagination) == 1);
+        test_click(console, 30, 40);
+        assert(nk_console_pagination_page(pagination) == 0);
+        test_click(console, 30, 40);
+        assert(nk_console_pagination_page(pagination) == 0);
+        assert(changed == 2);
+
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
+    }
+
+    // nk_console_pagination()
+    {
+        nk_console* screen = nk_console_button(console, "Pagination Screen");
+        nk_console* above = nk_console_button(screen, "Above");
+        nk_console* pagination = nk_console_pagination(screen, 3);
+        assert(pagination != NULL);
+        assert(pagination->type == NK_CONSOLE_PAGINATION);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_PAGINATION), "pagination") == 0);
+        assert(nk_console_pagination_page_count(pagination) == 1);
+        assert(nk_console_pagination_page(pagination) == 0);
+
+        // Widgets are siblings of the pagination widget, and only the current page's are visible.
+        static const char* names[8] = {"P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"};
+        nk_console* items[8];
+        for (int i = 0; i < 8; i++) {
+            items[i] = nk_console_button(pagination, names[i]);
+        }
+        nk_console* below = nk_console_button(screen, "Below");
+        assert(items[0]->parent == screen && items[0]->container == pagination);
+        assert(nk_console_get_widget_index(items[7]) == nk_console_get_widget_index(pagination) + 8);
+        assert(nk_console_get_widget_index(below) == nk_console_get_widget_index(pagination) + 9);
+        assert(nk_console_pagination_page_count(pagination) == 3);
+        assert(nk_console_is_visible(items[0]) && nk_console_is_visible(items[2]) && !nk_console_is_visible(items[3]) && !nk_console_is_visible(items[7]));
+        assert(items[3]->visible);
+
+        // Setting the page shows its widgets and triggers the changed event, clamping to the available pages.
+        int changed = 0;
+        nk_console_add_event_handler(pagination, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        nk_console_pagination_set_page(pagination, 1);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(!nk_console_is_visible(items[2]) && nk_console_is_visible(items[3]) && nk_console_is_visible(items[5]) && !nk_console_is_visible(items[6]));
+        assert(changed == 1);
+        nk_console_pagination_set_page(pagination, 1);
+        assert(changed == 1);
+        nk_console_pagination_set_page(pagination, 99);
+        assert(nk_console_pagination_page(pagination) == 2);
+        assert(nk_console_is_visible(items[6]) && nk_console_is_visible(items[7]) && !nk_console_is_visible(items[5]));
+        assert(changed == 2);
+        nk_console_pagination_set_page(pagination, -5);
+        assert(nk_console_pagination_page(pagination) == 0);
+        assert(changed == 3);
+
+        // Up/Down move within the page. Down from the last widget leaves the pagination, and Up from the first focuses the controls.
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(items[1]);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == items[2]);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == below);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == items[2]);
+        nk_console_set_active_widget(items[0]);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == pagination);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == above);
+        assert(nk_console_pagination_page(pagination) == 0);
+
+        // LB/RB (Shift+Up/Down) from a widget on the page flip pages without wrapping, focusing the first widget of the new page.
+        nk_console_set_active_widget(items[1]);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(screen->activeWidget == items[3]);
+        assert(changed == 4);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 2);
+        assert(screen->activeWidget == items[6]);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 2);
+        assert(screen->activeWidget == items[6]);
+        assert(changed == 5);
+        test_tap_key(console, NK_KEY_UP, nk_true);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(screen->activeWidget == items[3]);
+        assert(changed == 6);
+
+        // Left/Right and LB/RB flip pages while the controls are focused, keeping focus on the controls.
+        nk_console_set_active_widget(pagination);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_pagination_page(pagination) == 2);
+        assert(screen->activeWidget == pagination);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_pagination_page(pagination) == 2);
+        test_tap_key(console, NK_KEY_LEFT, nk_false);
+        assert(nk_console_pagination_page(pagination) == 1);
+        test_tap_key(console, NK_KEY_UP, nk_true);
+        assert(nk_console_pagination_page(pagination) == 0);
+        assert(screen->activeWidget == pagination);
+        test_tap_key(console, NK_KEY_UP, nk_true);
+        assert(nk_console_pagination_page(pagination) == 0);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(changed == 10);
+
+        // Down from the controls focuses the first widget of the page.
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == items[3]);
+
+        // Outside of the pagination, LB/RB page as usual.
+        nk_console_set_active_widget(above);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(screen->activeWidget == below);
+
+        // A disabled pagination doesn't flip pages, and LB/RB don't page either.
+        nk_console_set_active_widget(items[4]);
+        nk_console_set_disabled(pagination, nk_true);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(screen->activeWidget == items[4]);
+        nk_console_set_disabled(pagination, nk_false);
+
+        // Disabled widgets take up a spot on the page, but aren't focused.
+        nk_console_set_disabled(items[6], nk_true);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(pagination) == 2);
+        assert(nk_console_is_visible(items[6]) && screen->activeWidget == items[7]);
+        nk_console_set_disabled(items[6], nk_false);
+
+        // Widgets the user hides don't take up a spot, and the current page clamps without triggering the changed event.
+        assert(changed == 11);
+        items[0]->visible = nk_false;
+        assert(nk_console_pagination_page_count(pagination) == 3);
+        items[1]->visible = nk_false;
+        assert(nk_console_pagination_page_count(pagination) == 2);
+        assert(nk_console_pagination_page(pagination) == 1);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(!nk_console_is_visible(items[4]) && nk_console_is_visible(items[5]) && nk_console_is_visible(items[7]));
+        assert(screen->activeWidget == items[7]);
+        assert(changed == 11);
+        items[0]->visible = nk_true;
+        items[1]->visible = nk_true;
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(nk_console_pagination_page_count(pagination) == 3);
+        assert(nk_console_is_visible(items[3]) && !nk_console_is_visible(items[6]));
+
+        // Focus on a widget that moves to another page goes to the first widget of the current page.
+        assert(screen->activeWidget == items[3]);
+
+        // Freeing widgets updates the page count, and clamps the current page.
+        nk_console_pagination_set_page(pagination, 2);
+        nk_console_set_active_widget(items[6]);
+        nk_console_free(items[7]);
+        assert(nk_console_pagination_page_count(pagination) == 3);
+        nk_console_free(items[0]);
+        assert(nk_console_pagination_page_count(pagination) == 2);
+        assert(nk_console_pagination_page(pagination) == 1);
+        assert(nk_console_is_visible(items[4]) && nk_console_is_visible(items[6]) && !nk_console_is_visible(items[3]));
+        assert(screen->activeWidget == items[6]);
+        assert(cvector_size(((nk_console_pagination_data*)pagination->data)->referenced_children) == 6);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // nk_console_free_children() frees the widgets it shows, keeping the pagination and its siblings.
+        nk_console_free_children(pagination);
+        assert(cvector_size(screen->children) == 3);
+        assert(screen->children[0] == above && screen->children[1] == pagination && screen->children[2] == below);
+        assert(nk_console_pagination_page_count(pagination) == 1);
+        assert(nk_console_pagination_page(pagination) == 0);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // New widgets are added after the pagination.
+        nk_console* again = nk_console_button(pagination, "Again");
+        assert(nk_console_get_widget_index(again) == nk_console_get_widget_index(pagination) + 1);
+        assert(nk_console_is_visible(again));
+
+        // A Tree takes up a single spot, and its children follow it.
+        nk_console* tree_pages = nk_console_pagination(screen, 1);
+        nk_console* tree = nk_console_tree(tree_pages, "Tree", nk_true);
+        nk_console* leaf = nk_console_button(tree, "Leaf");
+        nk_console* after = nk_console_button(tree_pages, "After");
+        assert(nk_console_get_widget_index(after) == nk_console_get_widget_index(leaf) + 1);
+        assert(nk_console_pagination_page_count(tree_pages) == 2);
+        assert(nk_console_is_visible(leaf) && !nk_console_is_visible(after));
+        nk_console_pagination_set_page(tree_pages, 1);
+        assert(!nk_console_is_visible(tree) && !nk_console_is_visible(leaf) && nk_console_is_visible(after));
+
+        // Back from a widget on the page leaves the screen. Clear queued messages so they can't swallow the press.
+        cvector_clear(((nk_console_top_data*)console->data)->messages);
+        nk_console_set_active_widget(again);
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(console) == console);
+        assert(console->activeWidget == screen);
+        nk_console_set_active_parent(screen);
+
+        // Freeing a pagination frees its widgets.
+        nk_console_free(tree_pages);
+        nk_console_free(pagination);
+        assert(cvector_size(screen->children) == 2);
+        assert(screen->children[0] == above && screen->children[1] == below);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // Within a tab, LB/RB flip the closest one: the pagination from its widgets, and the tabs from the tab headers.
+        nk_console* tabs = nk_console_tabs(screen);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* tab_b = nk_console_tab(tabs, "B");
+        nk_console* inner = nk_console_pagination(tab_a, 1);
+        nk_console* i1 = nk_console_button(inner, "I1");
+        nk_console* i2 = nk_console_button(inner, "I2");
+        nk_console* b1 = nk_console_button(tab_b, "B1");
+        assert(nk_console_is_visible(i1) && !nk_console_is_visible(i2) && !nk_console_is_visible(b1));
+        nk_console_set_active_widget(i1);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_pagination_page(inner) == 1);
+        assert(nk_console_tabs_selected_index(tabs) == 0);
+        assert(screen->activeWidget == i2);
+        nk_console_set_active_widget(tabs);
+        test_tap_key(console, NK_KEY_DOWN, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
+        assert(!nk_console_is_visible(i2) && nk_console_is_visible(b1));
+
+        // Freeing a screen with a pagination frees everything.
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
