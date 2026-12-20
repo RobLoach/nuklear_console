@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Scroll Groups, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -139,6 +139,7 @@ nk_console* nk_console_radio(nk_console* parent, const char* label, int* selecte
 nk_console* nk_console_row_begin(nk_console* parent);
 void nk_console_row_end(nk_console* row);
 nk_console* nk_console_rule_horizontal(nk_console* parent, struct nk_color color, nk_bool rounding);
+nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible);
 void nk_console_show_message(nk_console* console, const char* text);
 nk_console* nk_console_slider_int(nk_console* parent, const char* label, int min, int* val, int max, int step);
 nk_console* nk_console_slider_float(nk_console* parent, const char* label, float min, float* val, float max, float step);

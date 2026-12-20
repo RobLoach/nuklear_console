@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_SCROLL_GROUP,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -542,6 +543,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_scroll_group.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -807,6 +809,15 @@ static nk_bool nk_console_string_set(char** string, const char* text, int length
     return nk_true;
 }
 
+/**
+ * Whether or not the given widget shows its children inline, like a Row, Tree or Scroll Group, so it can't be an active parent.
+ *
+ * @internal
+ */
+static nk_bool nk_console_is_inline_container(nk_console* widget) {
+    return widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_TREE || widget->type == NK_CONSOLE_SCROLL_GROUP;
+}
+
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
@@ -834,6 +845,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_scroll_group.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -989,8 +1001,19 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
     }
 
     if (parent->activeWidget != widget) {
-        nk_console_trigger_event(parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
+        nk_console* previous = parent->activeWidget;
+        nk_console_trigger_event(previous, NK_CONSOLE_EVENT_BLUR);
         parent->activeWidget = widget;
+
+        // Entering a scroll group from a sibling focuses its widget nearest to where focus came from.
+        if (widget->type == NK_CONSOLE_SCROLL_GROUP && widget->data != NULL && previous != NULL) {
+            int from = nk_console_get_widget_index(previous);
+            int to = nk_console_get_widget_index(widget);
+            if (from >= 0 && to >= 0) {
+                nk_console_scroll_group_enter(widget, from < to ? 1 : -1);
+            }
+        }
+
         nk_console_trigger_event(widget, NK_CONSOLE_EVENT_FOCUS);
     }
 }
@@ -1034,7 +1057,15 @@ NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
-    return parent->activeWidget == widget && nk_console_window_has_focus(nk_console_get_top(widget));
+    if (parent->activeWidget != widget) {
+        return nk_false;
+    }
+
+    // A scroll group remembers its focused widget, which is only focused while the group is.
+    if (parent->type == NK_CONSOLE_SCROLL_GROUP && parent->parent != NULL) {
+        return nk_console_is_active_widget(parent);
+    }
+    return nk_console_window_has_focus(nk_console_get_top(widget));
 }
 
 NK_API nk_console* nk_console_active_parent(nk_console* console) {
@@ -1382,8 +1413,8 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         return nk_false;
     }
 
-    // A row is only selectable when one of its children is.
-    if (widget->type == NK_CONSOLE_ROW) {
+    // A row or scroll group is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_SCROLL_GROUP) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
                 return nk_true;
@@ -1472,6 +1503,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_SCROLL_GROUP: return "scroll_group";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -2095,7 +2127,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 nk_console* destination = parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && nk_console_is_inline_container(destination)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2306,18 +2338,18 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // Traverse up until we're not on a row, tree or scroll group. They can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+    while (target != top && nk_console_is_inline_container(target)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && nk_console_is_inline_container(destination)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
