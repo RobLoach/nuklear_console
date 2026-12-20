@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_METER,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
@@ -498,6 +499,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_list_view.h"
 #include "nuklear_console_marquee.h"
 #include "nuklear_console_message.h"
+#include "nuklear_console_meter.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
 #include "nuklear_console_radio.h"
@@ -746,6 +748,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_list_view.h"
 #include "nuklear_console_marquee.h"
 #include "nuklear_console_message.h"
+#include "nuklear_console_meter.h"
 #include "nuklear_console_progress.h"
 #include "nuklear_console_property.h"
 #include "nuklear_console_radio.h"
@@ -1304,6 +1307,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_METER: return "meter";
         default: return "unknown";
     }
 }
