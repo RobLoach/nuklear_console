@@ -1468,11 +1468,11 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
-        assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)(NK_CONSOLE_TAB + 1)), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
 
-        // Every widget type has a non-NULL name.
-        for (int type = NK_CONSOLE_UNKNOWN; type <= NK_CONSOLE_TAB; type++) {
-            assert(nk_console_widget_type_name((nk_console_widget_type)type) != NULL);
+        // Every widget type has its own name.
+        for (int type = NK_CONSOLE_UNKNOWN + 1; type < NK_CONSOLE_LAST; type++) {
+            assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)type), "unknown") != 0);
         }
     }
 
@@ -2101,6 +2101,249 @@ int main() {
         assert(nav->activeWidget == row);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(((nk_console_row_data*)row->data)->activeChild == 1);
+        nk_console_free(nav);
+    }
+
+    // nk_console_date_is_leap_year(), nk_console_date_days_in_month() and nk_console_date_clamp()
+    {
+        assert(nk_console_date_is_leap_year(2024));
+        assert(!nk_console_date_is_leap_year(2026));
+        assert(!nk_console_date_is_leap_year(1900));
+        assert(nk_console_date_is_leap_year(2000));
+
+        assert(nk_console_date_days_in_month(2026, 1) == 31);
+        assert(nk_console_date_days_in_month(2026, 2) == 28);
+        assert(nk_console_date_days_in_month(2024, 2) == 29);
+        assert(nk_console_date_days_in_month(2026, 4) == 30);
+        assert(nk_console_date_days_in_month(2026, 12) == 31);
+        assert(nk_console_date_days_in_month(2026, 0) == 0);
+        assert(nk_console_date_days_in_month(2026, 13) == 0);
+
+        // The day is limited to the length of the month.
+        int year = 2026;
+        int month = 2;
+        int day = 31;
+        nk_console_date_clamp(&year, &month, &day);
+        assert(year == 2026 && month == 2 && day == 28);
+
+        // Out of range values are brought into range.
+        year = 0;
+        month = 13;
+        day = 0;
+        nk_console_date_clamp(&year, &month, &day);
+        assert(year == NK_CONSOLE_DATE_YEAR_MIN && month == 12 && day == 1);
+
+        // NULL fields are ignored.
+        nk_console_date_clamp(NULL, NULL, NULL);
+        day = 40;
+        nk_console_date_clamp(NULL, NULL, &day);
+        assert(day == 31);
+    }
+
+    // nk_console_date()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* screen = nk_console_button(nav, "Screen");
+        nk_console* above = nk_console_button(screen, "Above");
+        int year = 2024;
+        int month = 2;
+        int day = 30;
+        nk_console* date = nk_console_date(screen, "Date", &year, &month, &day);
+        nk_console* below = nk_console_button(screen, "Below");
+        assert(date != NULL);
+        assert(date->type == NK_CONSOLE_DATE);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_DATE), "date") == 0);
+        assert(nk_console_selectable(date));
+
+        // An invalid date is clamped on creation.
+        assert(year == 2024 && month == 2 && day == 29);
+
+        nk_console_datetime_data* data = (nk_console_datetime_data*)date->data;
+        assert(data->count == 3);
+        assert(!data->editing);
+
+        int changed = 0;
+        nk_console_add_event_handler(date, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(date);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Up/Down move focus while not editing.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == below);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == date);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == above);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == date);
+        assert(changed == 0);
+
+        // A enters edit mode, starting on the year.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(data->editing);
+        assert(data->selected == 0);
+
+        // Up/Down change the year rather than moving focus, and Feb 29 clamps to Feb 28.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == date);
+        assert(year == 2025 && month == 2 && day == 28);
+        assert(changed == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == date);
+        assert(year == 2024 && month == 2 && day == 28);
+        assert(changed == 2);
+
+        // Right selects the month, which wraps from January to December.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(month == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(year == 2024 && month == 12 && day == 28);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(year == 2024 && month == 1);
+        assert(changed == 5);
+
+        // Right selects the day, which wraps within the month's length.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 2);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(nav, NK_KEY_UP, nk_false);
+        }
+        assert(day == 31);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(day == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(day == 31);
+
+        // Field selection wraps around.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 0);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(data->selected == 2);
+
+        // Moving to a shorter month clamps the day.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(data->selected == 1);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(year == 2024 && month == 2 && day == 29);
+
+        // The year wraps around at its limits.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        year = NK_CONSOLE_DATE_YEAR_MAX;
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(year == NK_CONSOLE_DATE_YEAR_MIN);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(year == NK_CONSOLE_DATE_YEAR_MAX);
+        year = 2026;
+
+        // Back leaves edit mode without leaving the screen.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!data->editing);
+        assert(nk_console_active_parent(nav) == screen);
+        assert(screen->activeWidget == date);
+
+        // A enters and leaves edit mode, remembering the selected field.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(data->editing);
+        assert(data->selected == 0);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(!data->editing);
+
+        // Left/Right do nothing while not editing.
+        int changed_before = changed;
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 0);
+        assert(changed == changed_before);
+
+        // Losing focus leaves edit mode.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(data->editing);
+        nk_console_set_active_widget(below);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(!data->editing);
+
+        // A disabled date can't be edited.
+        nk_console_set_disabled(date, nk_true);
+        nk_console_set_active_widget(date);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(!data->editing);
+        nk_console_set_disabled(date, nk_false);
+
+        // Freeing the date removes it from its parent.
+        nk_console_free(date);
+        assert(cvector_size(screen->children) == 2);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // nk_console_time()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int hour = 23;
+        int minute = 75;
+        int second = 59;
+        nk_console* time_short = nk_console_time(nav, "Time", &hour, &minute, NULL);
+        nk_console* time_long = nk_console_time(nav, NULL, &hour, &minute, &second);
+        assert(time_short != NULL && time_long != NULL);
+        assert(time_short->type == NK_CONSOLE_TIME);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TIME), "time") == 0);
+        assert(time_short->columns == 2);
+        assert(time_long->columns == 1);
+
+        // Values are clamped on creation.
+        assert(hour == 23 && minute == 59);
+
+        nk_console_datetime_data* data = (nk_console_datetime_data*)time_short->data;
+        assert(data->count == 2);
+        assert(((nk_console_datetime_data*)time_long->data)->count == 3);
+
+        int changed = 0;
+        nk_console_add_event_handler(time_short, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+
+        nk_console_set_active_widget(time_short);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // The hour wraps from 23 to 0.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(data->editing);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(hour == 0);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(hour == 23);
+
+        // Without seconds, field selection wraps between the hour and minute.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 1);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(data->selected == 0);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(data->selected == 1);
+
+        // The minute wraps from 59 to 0.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(hour == 23 && minute == 0);
+        assert(nav->activeWidget == time_short);
+        assert(changed == 3);
+
+        // Leave edit mode, and move to the time with seconds.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(!data->editing);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == time_long);
+
+        // The seconds wrap from 0 to 59.
+        data = (nk_console_datetime_data*)time_long->data;
+        second = 0;
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(data->selected == 2);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(second == 59);
+        assert(changed == 3);
+
         nk_console_free(nav);
     }
 
