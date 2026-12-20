@@ -541,11 +541,11 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
 }
 
 /**
- * Layout: rows, spacing, trees, and horizontal rules.
+ * Layout: rows, carousels, spacing, trees, and horizontal rules.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
     struct nk_console* layout = nk_console_button(gallery, "Layout");
-    nk_console_set_tooltip(layout, "Rows, spacing, trees, and horizontal rules. See Options for tabs.");
+    nk_console_set_tooltip(layout, "Rows, carousels, spacing, trees, and horizontal rules. See Options for tabs.");
 
     // Rows
     struct nk_console* calc = nk_console_button(layout, "Rows");
@@ -593,6 +593,27 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_row_end(row);
 
         nk_console_demo_back(calc);
+    }
+
+    // Carousel: a row of tiles that scrolls sideways. Left/Right move between them, Up/Down leave.
+    struct nk_console* carousels = nk_console_button(layout, "Carousel");
+    {
+        struct nk_console* carousel = nk_console_carousel(carousels, "Recently Played", 160);
+        nk_console_add_event(nk_console_card(carousel, "Forest Quest", "2h ago"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_add_event(nk_console_card(carousel, "Cave Diver", "Yesterday"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_card(carousel, "Sky Racer", "Not installed")
+            ->disabled = nk_true;
+        nk_console_add_event(nk_console_card(carousel, "Puzzle Box", "Last week"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_add_event(nk_console_card(carousel, "Space Miner", "Last month"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+        nk_console_add_event(nk_console_card(carousel, "Kart Party", "Never played"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
+
+        // Any simple widget can be a tile, like a button.
+        struct nk_console* buttons = nk_console_carousel(carousels, "Buttons", 80);
+        for (int i = 0; i < 10; i++) {
+            nk_console_button(buttons, "Tile");
+        }
+
+        nk_console_demo_back(carousels);
     }
 
     // Spacing

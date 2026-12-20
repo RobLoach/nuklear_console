@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Cards, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Cards, Carousels, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -88,6 +88,10 @@ nk_console* nk_console_card(nk_console* parent, const char* title, const char* s
 nk_console* nk_console_card_image(nk_console* parent, const char* title, const char* subtitle, struct nk_image image);
 void nk_console_card_set_subtitle(nk_console* card, const char* subtitle);
 const char* nk_console_card_get_subtitle(nk_console* card);
+nk_console* nk_console_carousel(nk_console* parent, const char* label, int tile_width);
+int nk_console_carousel_selected_index(nk_console* carousel);
+void nk_console_carousel_set_selected_index(nk_console* carousel, int index);
+void nk_console_carousel_set_arrows(nk_console* carousel, nk_bool arrows);
 nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_chart_type type, const float* values, int count, float min_value, float max_value);
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
@@ -191,6 +195,7 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
+- `NK_CONSOLE_CAROUSEL_TILE_WIDTH`: Width in pixels of a carousel's tiles when `nk_console_carousel()` is given a width of 0 or less. Defaults to `160`.
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.

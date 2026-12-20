@@ -856,6 +856,234 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_carousel()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 0);
+        assert(carousel != NULL);
+        assert(carousel->type == NK_CONSOLE_CAROUSEL);
+        assert(strcmp(nk_console_widget_type_name(carousel->type), "carousel") == 0);
+        assert(((nk_console_carousel_data*)carousel->data)->tile_width == NK_CONSOLE_CAROUSEL_TILE_WIDTH);
+
+        // An empty carousel has nothing to focus.
+        assert(nk_console_carousel_selected_index(carousel) == -1);
+        assert(nk_console_selectable(carousel) == nk_false);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // The carousel is selectable once it has a selectable tile.
+        nk_console* tile = nk_console_card(carousel, "Game", "2h ago");
+        assert(tile->parent == carousel);
+        assert(nk_console_selectable(carousel) == nk_true);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+        nk_console_set_disabled(tile, nk_true);
+        assert(nk_console_selectable(carousel) == nk_false);
+        nk_console_free(nav);
+    }
+
+    // nk_console_carousel() navigation, scrolling and events.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* top_button = nk_console_button(nav, "Top");
+        nk_console* carousel = nk_console_carousel(nav, "Recently Played", 100);
+        nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
+        int changed = 0;
+        nk_console_add_event_handler(carousel, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &changed, NULL);
+        int clicked[5] = {0};
+        nk_console* tiles[5];
+        static const char* titles[] = {"Game 1", "Game 2", "Game 3", "Game 4", "Game 5"};
+        for (int i = 0; i < 5; i++) {
+            tiles[i] = nk_console_card(carousel, titles[i], "Played recently");
+            nk_console_add_event_handler(tiles[i], NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked[i], NULL);
+        }
+        nk_console_set_disabled(tiles[2], nk_true);
+        nk_console* bottom = nk_console_button(nav, "Bottom");
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_get_active_widget(nav) == top_button);
+        assert(data->scroll_x == 0);
+
+        // Down enters the carousel on its first tile.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_active_widget(nav) == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+
+        // Right moves between the tiles, skipping disabled ones, and scrolls the focused tile into view.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+        assert(changed == 1);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 3);
+        assert(changed == 2);
+        assert(data->scroll_x > 0);
+        nk_uint scroll_at_3 = data->scroll_x;
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 4);
+        assert(data->scroll_x > scroll_at_3);
+
+        // Right at the end stays on the last tile.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 4);
+        assert(changed == 3);
+        assert(nk_console_get_active_widget(nav) == carousel);
+
+        // Enter clicks the focused tile.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicked[4] == 1);
+        assert(clicked[0] + clicked[1] + clicked[3] == 0);
+
+        // Left goes back, scrolling to the start.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+        assert(data->scroll_x == 0);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+        assert(nk_console_get_active_widget(nav) == carousel);
+
+        // Up and down leave the carousel, which remembers its focused tile.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_active_widget(nav) == bottom);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nk_console_get_active_widget(nav) == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nk_console_get_active_widget(nav) == top_button);
+
+        // nk_console_carousel_set_selected_index() clamps, and scrolls the tile into view.
+        nk_console_carousel_set_selected_index(carousel, 100);
+        assert(nk_console_carousel_selected_index(carousel) == 4);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(data->scroll_x > 0);
+        nk_console_carousel_set_selected_index(carousel, -5);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(data->scroll_x == 0);
+
+        // A tile that becomes disabled loses focus to the nearest selectable tile.
+        nk_console_carousel_set_selected_index(carousel, 3);
+        nk_console_set_disabled(tiles[3], nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_carousel_selected_index(carousel) == 4);
+        nk_console_set_disabled(tiles[3], nk_false);
+
+        // Freeing a tile before the focused one keeps the same tile focused.
+        nk_console_free(tiles[0]);
+        assert(nk_console_carousel_selected_index(carousel) == 3);
+        assert(carousel->children[3] == tiles[4]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // A disabled carousel is skipped.
+        nk_console_set_disabled(carousel, nk_true);
+        assert(nk_console_selectable(carousel) == nk_false);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_active_widget(nav) == bottom);
+
+        nk_console_free(nav);
+    }
+
+    // nk_console_carousel() with the mouse: the wheel scrolls, hovering focuses, and clicking clicks.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
+        int clicked = 0;
+        for (int i = 0; i < 6; i++) {
+            nk_console* tile = nk_console_card(carousel, "Tile", NULL);
+            if (i == 1) {
+                nk_console_add_event_handler(tile, NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked, NULL);
+            }
+        }
+        nk_console_button(nav, "Below");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // A point within the second tile: below the window title, past the window and group padding.
+        float header = ctx->style.font->height + ctx->style.window.header.padding.y * 2.0f + ctx->style.window.header.label_padding.y * 2.0f;
+        float x = ctx->style.window.padding.x + ctx->style.window.group_padding.x + 150.0f;
+        float y = header + ctx->style.window.padding.y + ctx->style.window.group_padding.y + 10.0f;
+
+        // Hovering the tile focuses it.
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, (int)x, (int)y);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "carousel_mouse", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nk_console_get_active_widget(nav) == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+
+        // Clicking the tile clicks it.
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_true);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "carousel_mouse", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "carousel_mouse", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(clicked == 1);
+
+        // The mouse wheel scrolls the tiles sideways, without scrolling the window.
+        nk_input_begin(ctx);
+        nk_input_scroll(ctx, nk_vec2(0, -1));
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "carousel_mouse", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(data->scroll_x > 0);
+        nk_uint scroll_x = data->scroll_x;
+        nk_input_begin(ctx);
+        nk_input_scroll(ctx, nk_vec2(0, 1));
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "carousel_mouse", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(data->scroll_x < scroll_x);
+
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // nk_console_carousel() with a tile that opens a menu: Back returns to the carousel.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_button(nav, "Top");
+        nk_console* carousel = nk_console_carousel(nav, "Saves", 100);
+        nk_console_card(carousel, "Slot 1", NULL);
+        nk_console* menu = nk_console_card(carousel, "Slot 2", "Has a menu");
+        nk_console* child = nk_console_button(menu, "Load");
+        nk_console_button_onclick(menu, "Back", &nk_console_button_back);
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(menu->activeWidget == child);
+
+        // Back skips over the carousel to its parent, focusing the carousel.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_get_active_widget(nav) == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+
+        // Freeing the menu while it's open returns to the carousel's parent.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        nk_console_free(menu);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(carousel->children) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_free(nav);
+    }
+
     // nk_console_show_message()
     {
         nk_console_show_message(console, "This is an info message");
@@ -1577,6 +1805,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CARD), "card") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CAROUSEL), "carousel") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
