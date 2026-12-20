@@ -233,16 +233,20 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     struct nk_rect widget_bounds = nk_layout_widget_bounds(console->ctx);
 
-    // Consume mouse movement before children have a chance to.
-    struct nk_input* input = &console->ctx->input;
+    // The layout bounds don't account for the window's scroll, so offset them to where the row is shown.
+    struct nk_rect hover_bounds = widget_bounds;
     nk_uint scroll_x, scroll_y;
     nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
-    struct nk_rect hover_bounds = widget_bounds;
     hover_bounds.x -= (float)scroll_x;
     hover_bounds.y -= (float)scroll_y;
+
+    // Consume mouse movement before children have a chance to. Only within the content region, so a row scrolled
+    // behind an action bar doesn't take focus from it.
+    struct nk_input* input = &console->ctx->input;
     if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
         hover_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
-        nk_input_is_mouse_hovering_rect(input, hover_bounds)) {
+        nk_input_is_mouse_hovering_rect(input, hover_bounds) &&
+        nk_input_is_mouse_hovering_rect(input, nk_window_get_content_region(console->ctx))) {
         // First, make sure that the active widget is the row.
         nk_console_set_active_widget(console);
 
