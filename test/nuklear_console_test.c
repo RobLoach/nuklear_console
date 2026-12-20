@@ -2347,6 +2347,380 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_scroll_group()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* group = nk_console_scroll_group(nav, 3);
+        assert(group != NULL);
+        assert(group->type == NK_CONSOLE_SCROLL_GROUP);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_SCROLL_GROUP), "scroll_group") == 0);
+        nk_console_scroll_group_data* group_data = (nk_console_scroll_group_data*)group->data;
+        assert(group_data->rows_visible == 3);
+
+        // Without any selectable widgets, the group can't be focused.
+        assert(!nk_console_selectable(group));
+
+        // Widgets are added to the group itself.
+        nk_bool values[8] = {0};
+        nk_console* items[8];
+        for (int i = 0; i < 8; i++) {
+            items[i] = nk_console_checkbox(group, "Item", &values[i]);
+            assert(items[i]->parent == group);
+        }
+        nk_console* below = nk_console_button(nav, "Below");
+        assert(cvector_size(group->children) == 8);
+        assert(cvector_size(nav->children) == 3);
+        assert(nk_console_selectable(group));
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == above);
+        assert(!group_data->content_fits);
+
+        // Down enters the group on its first widget, without any enter step.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == items[0]);
+        assert(nk_console_is_active_widget(items[0]));
+        assert(group_data->scroll_y == 0);
+
+        // Moving down within the visible rows doesn't scroll.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == items[2]);
+        assert(group_data->scroll_y == 0);
+
+        // Moving past the visible rows scrolls the group to keep the focused widget in view.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == items[3]);
+        assert(group_data->scroll_y > 0);
+
+        // Activating a widget within the group works as usual.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(values[3] == nk_true);
+        assert(group->activeWidget == items[3]);
+
+        for (int i = 4; i < 8; i++) {
+            test_tap_key(nav, NK_KEY_DOWN, nk_false);
+            assert(group->activeWidget == items[i]);
+        }
+        nk_uint scrolled_to_bottom = group_data->scroll_y;
+        assert(scrolled_to_bottom > 0);
+
+        // Down from the last widget leaves the group.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        assert(!nk_console_is_active_widget(items[7]));
+
+        // Up enters the group again on its last widget.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == items[7]);
+        assert(group_data->scroll_y == scrolled_to_bottom);
+
+        // Coming from above enters on the first widget, scrolling back to the top.
+        nk_console_set_active_widget(above);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == items[0]);
+        assert(group_data->scroll_y == 0);
+
+        // Up from the first widget leaves the group.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+        nk_console_free(nav);
+    }
+
+    // A scroll group hides its scrollbar when its widgets fit, and nk_console_set_height() sets its height.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* group = nk_console_scroll_group(nav, 5);
+        nk_console_scroll_group_data* group_data = (nk_console_scroll_group_data*)group->data;
+        nk_console_button(group, "One");
+        nk_console_button(group, "Two");
+        nk_console_button(group, "Three");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(group_data->content_fits);
+        nk_console_set_height(group, 40);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(!group_data->content_fits);
+        nk_console_free(nav);
+    }
+
+    // A scroll group with 0 rows fills the window, and the mouse wheel scrolls it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* group = nk_console_scroll_group(nav, 0);
+        nk_console_scroll_group_data* group_data = (nk_console_scroll_group_data*)group->data;
+        for (int i = 0; i < 60; i++) {
+            nk_console_button(group, "Button");
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(!group_data->content_fits);
+        assert(group_data->scroll_y == 0);
+
+        // Scroll the wheel down over the bottom of the window, which the group fills.
+        for (int i = 0; i < 3; i++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 150, 700);
+            nk_input_scroll(ctx, nk_vec2(0, -1.0f));
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+        }
+        assert(group_data->scroll_y > 0);
+
+        // Hovering a widget within the group focuses it, along with the group.
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget != NULL);
+        assert(group->activeWidget != group->children[0]);
+        nk_console_free(nav);
+    }
+
+    // Scroll groups hold rows, and skip disabled and hidden widgets.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* group = nk_console_scroll_group(nav, 3);
+        nk_console* disabled_first = nk_console_button(group, "Disabled First");
+        nk_console* row = nk_console_row_begin(group);
+        nk_console* left = nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        nk_console* hidden = nk_console_button(group, "Hidden");
+        nk_console* middle = nk_console_button(group, "Middle");
+        nk_console* disabled_last = nk_console_button(group, "Disabled Last");
+        nk_console* below = nk_console_button(nav, "Below");
+        nk_console_set_disabled(disabled_first, nk_true);
+        nk_console_set_disabled(disabled_last, nk_true);
+        hidden->visible = nk_false;
+        assert(row->parent == group);
+        assert(left->parent == row);
+
+        // Entering from above lands on the row, the first selectable widget.
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == row);
+        assert(nk_console_is_active_widget(left) == nk_false);
+
+        // Left and right move within the row.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(row->children[((nk_console_row_data*)row->data)->activeChild] == right);
+
+        // Down skips the hidden widget, and then leaves the group, skipping the disabled one.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == middle);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+
+        // Up from the row leaves the group, skipping the disabled widget.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(group->activeWidget == middle);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(group->activeWidget == row);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+
+        // Disabling the focused widget moves focus to the nearest selectable widget in the group.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == middle);
+        nk_console_set_disabled(middle, nk_true);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == row);
+
+        // With nothing left to focus, the group is skipped.
+        nk_console_set_disabled(left, nk_true);
+        nk_console_set_disabled(right, nk_true);
+        assert(!nk_console_selectable(group));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == below);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+
+        // A disabled group is skipped too.
+        nk_console_set_disabled(middle, nk_false);
+        assert(nk_console_selectable(group));
+        nk_console_set_disabled(group, nk_true);
+        assert(!nk_console_selectable(group));
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        nk_console_free(nav);
+    }
+
+    // Scroll groups nest, moving through the inner group inline too.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* outer = nk_console_scroll_group(nav, 4);
+        nk_console* inner = nk_console_scroll_group(outer, 2);
+        nk_console* i1 = nk_console_button(inner, "I1");
+        nk_console* i2 = nk_console_button(inner, "I2");
+        nk_console* i3 = nk_console_button(inner, "I3");
+        nk_console* o1 = nk_console_button(outer, "O1");
+        nk_console* below = nk_console_button(nav, "Below");
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == outer);
+        assert(outer->activeWidget == inner);
+        assert(inner->activeWidget == i1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(inner->activeWidget == i2);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(inner->activeWidget == i3);
+        assert(((nk_console_scroll_group_data*)inner->data)->scroll_y > 0);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(outer->activeWidget == o1);
+        assert(!nk_console_is_active_widget(i3));
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+
+        // Coming back up enters both groups from the bottom.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(outer->activeWidget == o1);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(outer->activeWidget == inner);
+        assert(inner->activeWidget == i3);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(inner->activeWidget == i1);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+        nk_console_free(nav);
+    }
+
+    // Back from within a scroll group, and from a submenu within one.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sub = nk_console_button(nav, "Sub");
+        nk_console* group = nk_console_scroll_group(sub, 2);
+        nk_console* first = nk_console_button(group, "First");
+        nk_console* menu = nk_console_button(group, "Menu");
+        nk_console* deep = nk_console_button(menu, "Deep");
+        int back_count = 0;
+        nk_console_add_event_handler(sub, NK_CONSOLE_EVENT_BACK, &test_event_counter, &back_count, NULL);
+
+        nk_console_set_active_parent(sub);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(sub->activeWidget == group);
+        assert(group->activeWidget == first);
+
+        // Back leaves the submenu that holds the group.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == sub);
+        assert(back_count == 1);
+
+        // Entering a submenu within the group, and going back, returns to the group's widget.
+        nk_console_set_active_parent(sub);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(menu->activeWidget == deep);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == sub);
+        assert(sub->activeWidget == group);
+        assert(group->activeWidget == menu);
+
+        // Freeing the group while within its submenu goes back to the group's parent.
+        nk_console_set_active_parent(menu);
+        nk_console_free(group);
+        assert(nk_console_active_parent(nav) == sub);
+        assert(sub->activeWidget == NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // Freeing widgets within a scroll group.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* group = nk_console_scroll_group(nav, 3);
+        nk_console* a = nk_console_button(group, "A");
+        nk_console* b = nk_console_button(group, "B");
+        nk_console* c = nk_console_button(group, "C");
+        nk_console* after = nk_console_button(nav, "After");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == group);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(group->activeWidget == b);
+
+        // Freeing the focused widget moves focus to the next one.
+        nk_console_free(b);
+        assert(cvector_size(group->children) == 2);
+        assert(group->activeWidget == c);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == c);
+
+        // Freeing the remembered widget of an unfocused group forgets it.
+        nk_console_set_active_widget(after);
+        nk_console_free(c);
+        assert(group->activeWidget == a);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == after);
+        assert(!nk_console_is_active_widget(a));
+
+        // Freeing all its widgets leaves an empty group that is skipped.
+        nk_console_free_children(group);
+        assert(group->children == NULL);
+        assert(group->activeWidget == NULL);
+        assert(!nk_console_selectable(group));
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == after);
+        nk_console_free(nav);
+    }
+
+    // nk_console_scroll_group() with a date being edited
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* screen = nk_console_button(nav, "Screen");
+        nk_console* above = nk_console_button(screen, "Above");
+        nk_console* group = nk_console_scroll_group(screen, 3);
+        int year = 2024;
+        int month = 1;
+        int day = 1;
+        nk_console* date = nk_console_date(group, "Date", &year, &month, &day);
+        nk_console* below = nk_console_button(screen, "Below");
+        nk_console_datetime_data* data = (nk_console_datetime_data*)date->data;
+
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(above);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == group);
+        assert(group->activeWidget == date);
+
+        // While editing, Up/Down change the date rather than leaving the group.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(data->editing);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == group);
+        assert(year == 2025);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == group);
+        assert(year == 2024);
+
+        // Back leaves edit mode rather than the screen.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!data->editing);
+        assert(nk_console_active_parent(nav) == screen);
+        assert(screen->activeWidget == group);
+
+        // Once done editing, Down leaves the group.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == below);
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD
