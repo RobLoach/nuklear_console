@@ -138,6 +138,24 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Render two frames of the given console, pressing and then releasing the left mouse button at the point.
+ */
+static void test_click(nk_console* console, float x, float y) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_motion(ctx, (int)x, (int)y);
+    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_true);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), 0);
+    test_end_frame(ctx);
+    nk_input_begin(ctx);
+    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_false);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), 0);
+    test_end_frame(ctx);
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -222,6 +240,73 @@ int main() {
         static nk_bool checkbox_value = nk_true;
         nk_console* checkbox = nk_console_checkbox(console, "Checkbox", &checkbox_value);
         assert(checkbox != NULL);
+    }
+
+    // nk_console_toggle()
+    {
+        static nk_bool toggle_value = nk_true;
+        nk_console* toggle = nk_console_toggle(console, "Toggle", &toggle_value);
+        assert(toggle != NULL);
+        assert(toggle->type == NK_CONSOLE_TOGGLE);
+        assert(toggle->selectable == nk_true);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TOGGLE), "toggle") == 0);
+
+        nk_console* screen = nk_console_init(ctx);
+        nk_bool value = nk_false;
+        int changed = 0;
+        nk_console* widget = nk_console_toggle(screen, "Sound", &value);
+        nk_console* other = nk_console_button(screen, "Other");
+        assert(other != NULL);
+        nk_console_add_event_handler(widget, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &changed, NULL);
+        test_render_frame(screen, NULL, NK_KEY_NONE);
+        assert(screen->activeWidget == widget);
+
+        // A toggles the value.
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        assert(value == nk_true);
+        assert(changed == 1);
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        assert(value == nk_false);
+        assert(changed == 2);
+
+        // Right turns it on, and left turns it off.
+        test_tap_key(screen, NK_KEY_RIGHT, nk_false);
+        assert(value == nk_true);
+        assert(changed == 3);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        assert(value == nk_false);
+        assert(changed == 4);
+
+        // Clicking the switch toggles it.
+        test_click(screen, 150.0f, 10.0f);
+        assert(screen->activeWidget == widget);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // Clicking elsewhere leaves it alone.
+        test_click(screen, 150.0f, 700.0f);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // A disabled toggle ignores input.
+        nk_console_set_disabled(widget, nk_true);
+        nk_console_set_active_widget(widget);
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        test_click(screen, 150.0f, 10.0f);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // Enabled again, it can be navigated to and changed.
+        nk_console_set_disabled(widget, nk_false);
+        nk_console_set_active_widget(other);
+        test_tap_key(screen, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == widget);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        assert(value == nk_false);
+        assert(changed == 6);
+
+        nk_console_free(screen);
     }
 
     // nk_console_spacing()
