@@ -2489,6 +2489,34 @@ int main() {
         nk_console_set_disabled(right, nk_true);
         assert(nk_console_context_menu_check(right) == nk_false);
 
+        // Expanding a tree within the menu isn't an action, so the menu stays open.
+        nk_console* holder = nk_console_button(nav, "Holder");
+        nk_console* holder_menu = nk_console_context_menu(holder);
+        nk_console* tree = nk_console_tree(holder_menu, "More", nk_false);
+        nk_console_button(tree, "Nested");
+        nk_console_set_active_widget(holder);
+        assert(nk_console_context_menu_open(holder) == nk_true);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_tree_expanded(tree));
+        assert(nk_console_active_parent(nav) == holder_menu);
+
+        // Closing a menu that isn't open leaves the user where they are.
+        nk_console_context_menu_close(holder_menu);
+        assert(nk_console_active_parent(nav) == nav);
+        nk_console_set_active_widget(row);
+        nk_console_set_disabled(right, nk_false);
+        nk_console_context_menu_close(holder_menu);
+        assert(nav->activeWidget == row);
+
+        // List views handle their own input, but still open their context menu.
+        nk_console* list = nk_console_list_view(nav, "context_list", 3, 5, &list_view_get_label);
+        nk_console_button(nk_console_context_menu(list), "Copy");
+        nk_console_set_active_widget(list);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == list->context_menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nav->activeWidget == list);
+
         nk_console_free(nav);
     }
 
