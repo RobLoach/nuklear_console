@@ -122,6 +122,16 @@ static void test_render_frame(nk_console* console, const char* text, enum nk_key
 }
 
 /**
+ * Event handler that adds enough siblings to the widget to reallocate its parent's children.
+ */
+static void test_event_add_siblings(nk_console* widget, void* user_data) {
+    NK_UNUSED(user_data);
+    for (int i = 0; i < 32; i++) {
+        nk_console_label(widget->parent, "Added");
+    }
+}
+
+/**
  * Render one frame of the given console with the key tapped, optionally while holding shift.
  */
 static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
@@ -1832,6 +1842,21 @@ int main() {
         nk_console_set_active_parent(console);
         nk_console_free(screen);
         test_render_frame(console, NULL, NK_KEY_NONE);
+    }
+
+    // A sibling's change event can add widgets while the accordion collapses it.
+    {
+        nk_console* screen = nk_console_button(console, "Accordion Events");
+        nk_console* trees[3];
+        for (int i = 0; i < 3; i++) {
+            trees[i] = nk_console_tree(screen, "Tree", nk_true);
+            nk_console_tree_set_accordion(trees[i], nk_true);
+        }
+        nk_console_add_event(trees[0], NK_CONSOLE_EVENT_CHANGED, &test_event_add_siblings);
+        nk_console_tree_set_expanded(trees[2], nk_true);
+        assert(!nk_console_tree_expanded(trees[0]) && !nk_console_tree_expanded(trees[1]));
+        assert(nk_console_tree_expanded(trees[2]));
+        nk_console_free(screen);
     }
 
     // Freeing a tree's child stops the tree from referencing it.
