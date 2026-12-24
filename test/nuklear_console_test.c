@@ -813,6 +813,49 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_card() draws its text over its button when the window is scrolled, and within its column in a row.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        for (int i = 0; i < 10; i++) {
+            nk_console_card(nav, "Above", NULL);
+        }
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_card(row, "Left", NULL)->alignment = NK_TEXT_RIGHT;
+        nk_console_card(row, "Right", NULL);
+        nk_console_row_end(row);
+        nk_console_set_active_widget(row);
+        ((nk_console_top_data*)nav->data)->scroll_to_widget = row;
+
+        // The first frame scrolls to the row, and the second one draws it there.
+        const struct nk_command* cmd = NULL;
+        const struct nk_command_text* left = NULL;
+        const struct nk_command_text* right = NULL;
+        for (int frame = 0; frame < 2; frame++) {
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "card_scroll_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+            if (frame == 1) {
+                nk_foreach(cmd, ctx) {
+                    if (cmd->type == NK_COMMAND_TEXT) {
+                        const struct nk_command_text* text = (const struct nk_command_text*)cmd;
+                        if (strcmp(text->string, "Left") == 0) {
+                            left = text;
+                        }
+                        else if (strcmp(text->string, "Right") == 0) {
+                            right = text;
+                        }
+                    }
+                }
+                assert(left != NULL && right != NULL);
+                assert(left->y > 0 && left->y < 200);
+                assert(left->x < 145);
+                assert(right->x > 145);
+            }
+            test_end_frame(ctx);
+        }
+        nk_console_free(nav);
+    }
+
     // nk_console_show_message()
     {
         nk_console_show_message(console, "This is an info message");
