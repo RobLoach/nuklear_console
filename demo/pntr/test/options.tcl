@@ -8,7 +8,7 @@ key enter
 frame
 assert {[page] eq "Options"}
 assert {[focus] eq "Video"}
-assert image test/expected/options_video.png 0 test/diff/options_video.png
+assert image expected/options_video.png 0 diff/options_video.png
 
 # RB, or Shift+Down on a keyboard, switches tabs.
 gamepad rb
@@ -18,14 +18,14 @@ assert {[focus] eq "Controls"}
 gamepad lb
 assert {[focus] eq "Audio"}
 frame
-assert image test/expected/options_audio.png 0 test/diff/options_audio.png
+assert image expected/options_audio.png 0 diff/options_audio.png
 
 # Into the tab, and a slider down a step.
 key down
 assert {[focus] eq "Master Volume"}
 key left
 frame
-assert image test/expected/options_volume.png 0 test/diff/options_volume.png
+assert image expected/options_volume.png 0 diff/options_volume.png
 
 # B goes back to the main menu, onto Options.
 gamepad b
