@@ -43,6 +43,37 @@ extern "C" {
 #endif
 
 /**
+ * Clamp the caller-owned selected value to the available items, as nk_console_combobox_update() does.
+ *
+ * The application may write any value into the selected pointer after the combobox is created, so it is
+ * validated wherever it is read. When the value is changed, the combobox label is updated to match.
+ *
+ * @return The clamped selected index.
+ * @internal
+ */
+static int nk_console_combobox_clamp_selected(nk_console* combobox) {
+    nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
+    if (data->selected == NULL || combobox->children == NULL) {
+        return 0;
+    }
+
+    // Only the back button: no items to select.
+    int last = (int)cvector_size(combobox->children) - 2;
+    if (last < 0) {
+        *data->selected = 0;
+        return 0;
+    }
+
+    if (*data->selected < 0 || *data->selected > last) {
+        *data->selected = *data->selected < 0 ? 0 : last;
+        combobox->label = combobox->children[*data->selected + 1]->label;
+        combobox->label_length = combobox->children[*data->selected + 1]->label_length;
+    }
+
+    return *data->selected;
+}
+
+/**
  * Handle the click event for combobox's children items.
  */
 NK_API void nk_console_combobox_button_click(nk_console* button, void* user_data) {
@@ -81,8 +112,7 @@ NK_API void nk_console_combobox_button_click(nk_console* button, void* user_data
  */
 NK_API void nk_console_combobox_button_main_click(nk_console* button, void* user_data) {
     NK_UNUSED(user_data);
-    nk_console_combobox_data* data = (nk_console_combobox_data*)button->data;
-    int selected = data->selected == NULL ? 0 : *data->selected;
+    int selected = nk_console_combobox_clamp_selected(button);
     if (button->children != NULL) {
         if ((int)cvector_size(button->children) > selected + 1) {
             nk_console_set_active_widget(button->children[selected + 1]);
@@ -186,6 +216,9 @@ NK_API struct nk_rect nk_console_combobox_render(nk_console* console) {
     nk_console* top = nk_console_get_top(console);
 
     nk_console_layout_widget(console);
+
+    // The application may have changed the selected value since the last frame.
+    nk_console_combobox_clamp_selected(console);
 
     // Allow changing the value with left/right
     if (!console->disabled && nk_console_is_active_widget(console)) {
