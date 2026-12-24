@@ -241,6 +241,11 @@ NK_API void nk_console_meter_set_readonly(nk_console* meter, nk_bool readonly) {
     nk_console_meter_data* data = (nk_console_meter_data*)meter->data;
     data->readonly = readonly;
     meter->selectable = !readonly;
+
+    // A row only knows about the children that were selectable when it ended.
+    if (meter->selectable && meter->parent != NULL && meter->parent->type == NK_CONSOLE_ROW) {
+        meter->parent->selectable = nk_true;
+    }
 }
 
 #if defined(__cplusplus)

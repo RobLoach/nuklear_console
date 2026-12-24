@@ -2500,6 +2500,17 @@ int main() {
         assert(empty != NULL);
         test_render_frame(nav, NULL, NK_KEY_NONE);
 
+        // A row of read-only meters can be focused once one of them becomes editable.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* row_meter = nk_console_meter(row, "Row", &volume, 10);
+        nk_console_meter_set_readonly(row_meter, nk_true);
+        nk_console_row_end(row);
+        assert(!nk_console_selectable(row));
+        nk_console_meter_set_readonly(row_meter, nk_false);
+        assert(nk_console_selectable(row));
+        nk_console_meter_set_readonly(row_meter, nk_true);
+        assert(!nk_console_selectable(row));
+
         // Freeing a meter removes it from its parent.
         nk_console_free(labeled);
         test_render_frame(nav, NULL, NK_KEY_NONE);
