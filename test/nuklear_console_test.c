@@ -1912,6 +1912,37 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
+    // nk_console_pagination() with a huge page size shows everything on a single page.
+    {
+        nk_console* screen = nk_console_button(console, "Pagination Single Page Screen");
+        nk_console* pagination = nk_console_pagination(screen, 0x7fffffff);
+        nk_console_button(pagination, "A");
+        nk_console_button(pagination, "B");
+        nk_console* last = nk_console_button(pagination, "C");
+        assert(nk_console_pagination_page_count(pagination) == 1);
+        assert(nk_console_pagination_page(pagination) == 0);
+        assert(nk_console_is_visible(last));
+        nk_console_free(screen);
+    }
+
+    // Tabs forget the last active widget when it was within a pagination that freed its widgets.
+    {
+        nk_console* screen = nk_console_button(console, "Pagination Tabs Screen");
+        nk_console* tabs = nk_console_tabs(screen);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* tab_b = nk_console_tab(tabs, "B");
+        nk_console* pagination = nk_console_pagination(tab_a, 2);
+        nk_console* item = nk_console_button(pagination, "Item");
+        nk_console* b1 = nk_console_button(tab_b, "B1");
+        nk_console_set_active_widget(item);
+        nk_console_tabs_set_selected(tab_b);
+        assert(screen->activeWidget == b1);
+        nk_console_free_children(pagination);
+        nk_console_tabs_set_selected(tab_a);
+        assert(screen->activeWidget == pagination);
+        nk_console_free(screen);
+    }
+
     // Containers hide widgets without touching the user's visible flag.
     {
         nk_console* screen = nk_console_button(console, "Container Visibility Screen");

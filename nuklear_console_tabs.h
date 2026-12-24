@@ -153,7 +153,14 @@ static void nk_console_tabs_switch(nk_console* tabs, nk_console* tab) {
     // Move focus into the new tab, preferring the widget that was last active there.
     if (focus_within) {
         nk_console_tab_data* tab_data = (nk_console_tab_data*)tab->data;
-        nk_console* target = tab_data->last_active;
+        nk_console* target = NULL;
+
+        // The widget may have been freed from a container within the tab, so make sure that it's still there.
+        for (size_t i = 0; i < cvector_size(screen->children) && target == NULL; i++) {
+            if (screen->children[i] == tab_data->last_active && nk_console_is_within(screen->children[i], tab)) {
+                target = screen->children[i];
+            }
+        }
         if (target == NULL || !nk_console_selectable(target)) {
             target = NULL;
             for (size_t i = 0; i < cvector_size(tab_data->referenced_children) && target == NULL; i++) {
