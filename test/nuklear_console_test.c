@@ -2721,6 +2721,48 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A list view within a scroll group moves through its items before leaving the group.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* group = nk_console_scroll_group(nav, 8);
+        nk_console* list = nk_console_list_view(group, "List", 3, 3, &list_view_get_label);
+        nk_console* below = nk_console_button(nav, "Below");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == group);
+        assert(group->activeWidget == list);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == group);
+        assert(nk_console_list_view_selected(list) == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_list_view_selected(list) == 2);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+
+        // Moving up works the same way.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == group);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == group);
+        assert(nk_console_list_view_selected(list) == 0);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+
+        // Items that a search filters out don't keep focus in the group.
+        nk_console_list_view_set_searchable(list, nk_true);
+        nk_console_list_view_data* list_data = (nk_console_list_view_data*)list->data;
+        strcpy(list_data->search_buffer, "Banana");
+        nk_console_set_active_widget(group);
+        nk_console_set_active_widget(list);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_list_view_selected(list) == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD
