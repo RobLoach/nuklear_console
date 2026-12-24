@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Breadcrumbs, Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -81,6 +81,7 @@ void nk_console_render(nk_console* console);
 struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags);
 
 // Widgets
+nk_console* nk_console_breadcrumb(nk_console* parent);
 nk_console* nk_console_button(nk_console* parent, const char* text);
 nk_console* nk_console_button_onclick(nk_console* parent, const char* text, nk_console_event onclick);
 nk_console* nk_console_button_onclick_handler(nk_console* parent, const char* text, nk_console_event callback, void* data, nk_console_event destructor);
@@ -150,6 +151,8 @@ const char* nk_console_get_label(nk_console* widget);
 void nk_console_set_label(nk_console* widget, const char* label, int label_length);
 nk_bool nk_console_navigate_to_path(nk_console* console, const char* path);
 nk_console* nk_console_find_by_path(nk_console* console, const char* path);
+int nk_console_get_active_path(nk_console* console, char* buffer, int buffer_size);
+nk_console* nk_console_set_breadcrumb(nk_console* console, nk_bool show);
 nk_bool nk_console_trigger_event(nk_console* widget, nk_console_event_type type);
 void nk_console_check_tooltip(nk_console* console);
 void nk_console_check_up_down(nk_console* widget);
@@ -188,6 +191,7 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
+- `NK_CONSOLE_BREADCRUMB_SEPARATOR`: The text placed between each label of a breadcrumb path. Defaults to `" > "`.
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.
 - `NK_CONSOLE_MESSAGE_SCROLL_SPEED`: Pixels per second at which a long message scrolls horizontally. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_SPEED`.

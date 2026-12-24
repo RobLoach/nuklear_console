@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_BREADCRUMB,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
@@ -155,6 +156,7 @@ typedef struct nk_console_top_data {
     nk_bool input_processed; /** Whether or not user input has been processed. */
     nk_bool scrollbar_hidden; /** True when the content fits, so the scrollbar is hidden. @see nk_console_render_window() */
     nk_console* scroll_to_widget; /** When set, the render loop scrolls the window to this widget's bounds. @see nk_console_set_active_parent() */
+    nk_console* breadcrumb; /** When set, the breadcrumb header rendered above the active parent's widgets. @see nk_console_set_breadcrumb() */
 
     /**
      * Message queue that is to be shown.
@@ -483,6 +485,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #endif
 
 #define NK_CONSOLE_HEADER_ONLY
+#include "nuklear_console_breadcrumb.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -730,6 +733,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
     return nk_false;
 }
 
+#include "nuklear_console_breadcrumb.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -1304,6 +1308,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_BREADCRUMB: return "breadcrumb";
         default: return "unknown";
     }
 }
@@ -1584,6 +1589,11 @@ static void nk_console_render_top(nk_console* console) {
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
 
+    // Display the breadcrumb header above the active parent's widgets.
+    if (data->breadcrumb != NULL) {
+        nk_console_render(data->breadcrumb);
+    }
+
     if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);
         for (size_t i = 0; i < cvector_size(data->active_parent->children); ++i) {
@@ -1811,6 +1821,9 @@ NK_API void nk_console_free(nk_console* console) {
         if (top_data->scroll_to_widget == console) {
             top_data->scroll_to_widget = NULL;
         }
+        if (top_data->breadcrumb == console) {
+            top_data->breadcrumb = NULL;
+        }
         if (top_data->tooltip_last != NULL && top_data->tooltip_last == console->tooltip) {
             top_data->tooltip_last = NULL;
         }
@@ -1846,6 +1859,11 @@ NK_API void nk_console_free(nk_console* console) {
         // Free the top data.
         if (console->type == NK_CONSOLE_PARENT) {
             nk_console_top_data* data = (nk_console_top_data*)console->data;
+            if (data->breadcrumb != NULL) {
+                nk_console* breadcrumb = data->breadcrumb;
+                data->breadcrumb = NULL;
+                nk_console_free(breadcrumb);
+            }
             if (data->messages != NULL) {
                 cvector_free(data->messages);
                 data->messages = NULL;
