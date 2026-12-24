@@ -81,12 +81,12 @@ extern "C" {
 #endif
 
 /**
- * Get the given handle's value as a float.
+ * Get the given handle's value, as a double so that every integer is represented exactly.
  */
-static float nk_console_range_get(nk_console* console, nk_bool high) {
+static double nk_console_range_get(nk_console* console, nk_bool high) {
     nk_console_range_data* data = (nk_console_range_data*)console->data;
     if (console->type == NK_CONSOLE_RANGE_INT) {
-        return (float)(high ? *data->high_int : *data->low_int);
+        return (double)(high ? *data->high_int : *data->low_int);
     }
     return high ? *data->high_float : *data->low_float;
 }
@@ -96,14 +96,14 @@ static float nk_console_range_get(nk_console* console, nk_bool high) {
  *
  * @return nk_true if the value changed.
  */
-static nk_bool nk_console_range_set(nk_console* console, nk_bool high, float value) {
+static nk_bool nk_console_range_set(nk_console* console, nk_bool high, double value) {
     nk_console_range_data* data = (nk_console_range_data*)console->data;
     if (console->type == NK_CONSOLE_RANGE_INT) {
         int* target = high ? data->high_int : data->low_int;
         int lower = high ? *data->low_int : data->min_int;
         int upper = high ? data->max_int : *data->high_int;
-        int new_value = (int)(value < 0 ? value - 0.5f : value + 0.5f);
-        new_value = NK_CLAMP(lower, new_value, upper);
+        value = NK_CLAMP((double)lower, value, (double)upper);
+        int new_value = (int)(value < 0 ? value - 0.5 : value + 0.5);
         if (*target == new_value) {
             return nk_false;
         }
@@ -114,11 +114,11 @@ static nk_bool nk_console_range_set(nk_console* console, nk_bool high, float val
     float* target = high ? data->high_float : data->low_float;
     float lower = high ? *data->low_float : data->min_float;
     float upper = high ? data->max_float : *data->high_float;
-    value = NK_CLAMP(lower, value, upper);
-    if (*target == value) {
+    float new_value = NK_CLAMP(lower, (float)value, upper);
+    if (*target == new_value) {
         return nk_false;
     }
-    *target = value;
+    *target = new_value;
     return nk_true;
 }
 
@@ -231,8 +231,8 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
         if (state != NK_WIDGET_DISABLED && !console->disabled) {
             // Start dragging when pressed on the widget, then keep dragging even when the mouse leaves it.
             if (state == NK_WIDGET_VALID && nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, bounds, nk_true)) {
-                float low_x = range > 0 ? bar.x + (nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
-                float high_x = range > 0 ? bar.x + (nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
+                float low_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
+                float high_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
                 float low_distance = NK_ABS(in->mouse.pos.x - low_x);
                 float high_distance = NK_ABS(in->mouse.pos.x - high_x);
                 if (low_distance == high_distance) {
@@ -267,8 +267,8 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
 
         // Find where the handles sit, after any changes.
         active = nk_console_is_active_widget(console);
-        float low_x = range > 0 ? bar.x + (nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
-        float high_x = range > 0 ? bar.x + (nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
+        float low_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
+        float high_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
 
         // Draw with the slider style, so themes apply.
         struct nk_command_buffer* out = nk_window_get_canvas(console->ctx);

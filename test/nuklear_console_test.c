@@ -926,6 +926,21 @@ int main() {
         nk_console_set_disabled(range, nk_false);
         nk_console_set_active_widget(above);
 
+        // Large integers step exactly, without being rounded to the nearest float or overflowing.
+        static int large_low = 16777217;
+        static int large_high = 2147483647;
+        nk_console* large = nk_console_range_int(ranges, "Large", 0, &large_low, &large_high, 2147483647, 1);
+        nk_console_set_active_widget(large);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_low == 16777218);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_low == 16777219);
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_high == 2147483647);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(large_high == 2147483647 - 1);
+
         // Float ranges step by float increments.
         static float low_float = 0.2f;
         static float high_float = 0.8f;
