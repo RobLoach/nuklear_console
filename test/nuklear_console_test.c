@@ -1476,6 +1476,220 @@ int main() {
         }
     }
 
+    // nk_console_initials()
+    {
+        // Use a fresh console so queued messages can't swallow the Back presses.
+        nk_console* initials_console = nk_console_init(ctx);
+        nk_console* above = nk_console_button(initials_console, "Above");
+        char name[4] = "ab";
+        nk_console* initials = nk_console_initials(initials_console, "Name", name, 3);
+        nk_console* below = nk_console_button(initials_console, "Below");
+        assert(initials != NULL);
+        assert(initials->type == NK_CONSOLE_INITIALS);
+        assert(initials->selectable == nk_true);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_INITIALS), "initials") == 0);
+        nk_console_initials_data* data = (nk_console_initials_data*)initials->data;
+        assert(data->length == 3);
+        assert(data->editing == nk_false);
+
+        // Lowercase letters are uppercased, and the buffer is padded with the first charset character.
+        assert(strcmp(name, "ABA") == 0);
+
+        // Characters outside the charset are replaced.
+        char odd[3] = {'?', 'z', '\0'};
+        nk_console* odd_initials = nk_console_initials(initials_console, NULL, odd, 2);
+        assert(odd_initials != NULL);
+        assert(strcmp(odd, "AZ") == 0);
+
+        // Zero or less slots uses the default length.
+        char empty[NK_CONSOLE_INITIALS_LENGTH + 1] = {0};
+        nk_console* default_initials = nk_console_initials(initials_console, "Default", empty, 0);
+        assert(((nk_console_initials_data*)default_initials->data)->length == NK_CONSOLE_INITIALS_LENGTH);
+        assert(strlen(empty) == NK_CONSOLE_INITIALS_LENGTH);
+        assert(empty[0] == 'A' && empty[NK_CONSOLE_INITIALS_LENGTH - 1] == 'A');
+
+        int changed = 0;
+        nk_console_add_event_handler(initials, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+
+        // Without editing, Up/Down move focus as usual.
+        nk_console_set_active_widget(initials);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(initials_console->activeWidget == above);
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        assert(initials_console->activeWidget == initials);
+
+        // Left/Right and typing do nothing without editing.
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        test_render_frame(initials_console, "Q", NK_KEY_NONE);
+        assert(strcmp(name, "ABA") == 0);
+        assert(changed == 0);
+
+        // A enters edit mode on the first slot.
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_true);
+        assert(data->cursor == 0);
+
+        // Up cycles to the next character, without moving focus.
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(name[0] == 'B');
+        assert(changed == 1);
+        assert(initials_console->activeWidget == initials);
+
+        // Down cycles back, wrapping around to the end of the charset.
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        assert(name[0] == 'A');
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        assert(name[0] == '.');
+        assert(changed == 3);
+        assert(initials_console->activeWidget == initials);
+
+        // Up wraps around to the start of the charset.
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(name[0] == 'A');
+        assert(changed == 4);
+
+        // Left/Right move between the slots, stopping at the ends.
+        test_tap_key(initials_console, NK_KEY_LEFT, nk_false);
+        assert(data->cursor == 0);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(data->cursor == 1);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(data->cursor == 2);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(strcmp(name, "ABB") == 0);
+        test_tap_key(initials_console, NK_KEY_BACKSPACE, nk_false);
+        assert(data->cursor == 1);
+        test_tap_key(initials_console, NK_KEY_LEFT, nk_false);
+        assert(data->cursor == 0);
+        changed = 0;
+
+        // Typing sets the slot and advances, uppercasing letters.
+        test_render_frame(initials_console, "r", NK_KEY_NONE);
+        assert(strcmp(name, "RBB") == 0);
+        assert(data->cursor == 1);
+        assert(changed == 1);
+
+        // Multiple characters typed in one frame fill the slots, stopping on the last one.
+        test_render_frame(initials_console, "o9", NK_KEY_NONE);
+        assert(strcmp(name, "RO9") == 0);
+        assert(data->cursor == 2);
+        assert(changed == 3);
+
+        // Typing on the last slot replaces it.
+        test_render_frame(initials_console, "x", NK_KEY_NONE);
+        assert(strcmp(name, "ROX") == 0);
+        assert(data->cursor == 2);
+        assert(changed == 4);
+        test_render_frame(initials_console, "9", NK_KEY_NONE);
+        assert(strcmp(name, "RO9") == 0);
+        assert(changed == 5);
+
+        // Characters outside the charset are ignored.
+        test_render_frame(initials_console, "!", NK_KEY_NONE);
+        assert(strcmp(name, "RO9") == 0);
+        assert(data->cursor == 2);
+        assert(changed == 5);
+
+        // Typing the same character doesn't trigger a change.
+        test_render_frame(initials_console, "9", NK_KEY_NONE);
+        assert(changed == 5);
+
+        // A on the last slot leaves edit mode, keeping focus.
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_false);
+        assert(initials_console->activeWidget == initials);
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        assert(initials_console->activeWidget == below);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(initials_console->activeWidget == initials);
+
+        // A on any other slot moves to the next one.
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_true);
+        assert(data->cursor == 0);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_true);
+        assert(data->cursor == 1);
+
+        // Back leaves edit mode without leaving the parent.
+        nk_console_top_data* initials_top = (nk_console_top_data*)initials_console->data;
+        cvector_clear(initials_top->messages);
+        test_tap_key(initials_console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(data->editing == nk_false);
+        assert(initials_top->active_parent == initials_console);
+        assert(initials_console->activeWidget == initials);
+
+        // Losing focus stops editing.
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_true);
+        nk_console_set_active_widget(below);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        assert(data->editing == nk_false);
+
+        // A custom charset re-maps the buffer, swapping the letter case when needed.
+        changed = 0;
+        nk_console_initials_set_charset(initials, "xyzo");
+        assert(strcmp(name, "xox") == 0);
+        nk_console_set_active_widget(initials);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(name[0] == 'y');
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
+        assert(name[0] == 'o');
+        test_render_frame(initials_console, "ZA", NK_KEY_NONE);
+        assert(strcmp(name, "zox") == 0);
+        assert(data->cursor == 1);
+        assert(changed == 4);
+
+        // A NULL charset restores the default.
+        nk_console_initials_set_charset(initials, NULL);
+        assert(strcmp(name, "ZOX") == 0);
+        assert(data->charset_length == (int)strlen(NK_CONSOLE_INITIALS_CHARSET));
+
+        // Disabling the widget stops editing and ignores input.
+        assert(data->editing == nk_true);
+        nk_console_set_disabled(initials, nk_true);
+        assert(!nk_console_selectable(initials));
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        assert(data->editing == nk_false);
+        nk_console_set_active_widget(initials);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(data->editing == nk_false);
+        assert(strcmp(name, "ZOX") == 0);
+        nk_console_set_disabled(initials, nk_false);
+
+        // Within a row, the slots take the directional input while editing, rather than the row.
+        nk_console* initials_row = nk_console_row_begin(initials_console);
+        char row_name[3] = "AA";
+        nk_console* row_initials = nk_console_initials(initials_row, NULL, row_name, 2);
+        nk_console_button(initials_row, "Next");
+        nk_console_row_end(initials_row);
+        nk_console_row_data* row_data = (nk_console_row_data*)initials_row->data;
+        nk_console_initials_data* row_initials_data = (nk_console_initials_data*)row_initials->data;
+        nk_console_set_active_widget(initials_row);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(row_initials_data->editing == nk_true);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(strcmp(row_name, "BA") == 0);
+        assert(initials_console->activeWidget == initials_row);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(row_initials_data->cursor == 1);
+        assert(row_data->activeChild == 0);
+        test_tap_key(initials_console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(row_initials_data->editing == nk_false);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(row_data->activeChild == 1);
+
+        // Freeing the widget releases its data, leaving the buffer intact.
+        nk_console_free(initials);
+        assert(strcmp(name, "ZOX") == 0);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        nk_console_free(initials_console);
+    }
+
     // nk_console_tabs()
     {
         nk_console* screen = nk_console_button(console, "Tabs Screen");
