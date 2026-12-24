@@ -670,9 +670,10 @@ NK_API void nk_console_list_view_set_searchable(nk_console* list_view, nk_bool s
             nk_console* search = nk_console_textedit(list_view->parent, "Search", data->search_buffer, NK_CONSOLE_LIST_VIEW_SEARCH_BUFFER_SIZE);
             if (search != NULL) {
                 int lv_idx = nk_console_get_widget_index(list_view);
-                int last = (int)cvector_size(list_view->parent->children) - 1;
-                if (lv_idx >= 0 && last > lv_idx) {
-                    cvector_erase(list_view->parent->children, (size_t)last);
+                // The search field isn't always the last child, as an action bar stays below it.
+                int search_idx = nk_console_get_widget_index(search);
+                if (lv_idx >= 0 && search_idx > lv_idx) {
+                    cvector_erase(list_view->parent->children, (size_t)search_idx);
                     cvector_insert(list_view->parent->children, (size_t)lv_idx, search);
                 }
                 data->search = search;

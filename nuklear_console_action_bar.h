@@ -158,8 +158,11 @@ static nk_bool nk_console_action_bar_begin(nk_console* parent, struct nk_rect* c
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     nk_console_action_bar_data* data = (nk_console_action_bar_data*)bar->data;
 
-    // Update the bar's columns and height from its buttons, which may have changed after they were added.
+    // Update the bar's columns from its buttons, which may have changed after they were added. Keep the height, as it may
+    // have been set with nk_console_set_height(), and the row already grows to fit its tallest button when it's rendered.
+    int height = bar->height;
     nk_console_row_end(bar);
+    bar->height = height;
 
     // Remember the focused widget, so that Up from the bar can return to it.
     if (parent->activeWidget != NULL && parent->activeWidget != bar) {

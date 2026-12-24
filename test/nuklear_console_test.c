@@ -2489,6 +2489,27 @@ int main() {
         nk_console_free(nav);
     }
 
+    // An action bar keeps the height it's given, and stays the last child when a list view adds its search field.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* bar = nk_console_action_bar(nav);
+        nk_console_button(bar, "OK");
+        nk_console_set_height(bar, 60);
+        nk_console* list_view = nk_console_list_view(nav, "action_bar_lv", 3, 5, list_view_get_label);
+        nk_console_button(nav, "After");
+        nk_console_list_view_set_searchable(list_view, nk_true);
+        assert(cvector_size(nav->children) == 4);
+        assert(nav->children[0]->type == NK_CONSOLE_TEXTEDIT);
+        assert(nav->children[1] == list_view);
+        assert(nav->children[3] == bar);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_height(bar) == 60);
+        nk_console_list_view_set_searchable(list_view, nk_false);
+        assert(cvector_size(nav->children) == 3);
+        assert(nav->children[2] == bar);
+        nk_console_free(nav);
+    }
+
     // An action bar's Back button, and the Back key, leave its parent.
     {
         nk_console* nav = nk_console_init(ctx);
