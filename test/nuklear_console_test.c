@@ -447,6 +447,19 @@ int main() {
         assert(value_low == 0);
         assert(nk_console_cycle(cycles, "Unbound", "A|B|C", '|', NULL) != NULL);
 
+        // A selection changed to be out of range afterwards can still be stepped back into range.
+        nk_console_cycle_set_wrap(cycle, nk_false);
+        nk_console_set_active_widget(cycle);
+        value_cycle = 10;
+        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
+        assert(value_cycle == 1);
+        value_cycle = -10;
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 1);
+        value_cycle = 10;
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 2);
+
         // NULL items and NULL labels render without crashing.
         static int value_empty = 4;
         nk_console* empty = nk_console_cycle(cycles, "Empty", NULL, ';', &value_empty);
