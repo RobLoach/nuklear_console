@@ -231,6 +231,11 @@ void nk_console_demo_show_message_from(struct nk_console* button, void* user_dat
     nk_console_show_message(button, nk_console_get_label(button));
 }
 
+void nk_console_demo_options_save(struct nk_console* button, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_show_message(button, "Settings saved!");
+}
+
 void nk_console_quit_button_focused(struct nk_console* widget, void* user_data) {
     NK_UNUSED(user_data);
     nk_console_show_message(widget, "Are you sure you want to quit?");
@@ -322,7 +327,10 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
         "Change the theme of the console!");
 #endif
 
-    nk_console_demo_back(options);
+    // Save and Back stay pinned to the bottom of the window. Press Start to jump to them.
+    struct nk_console* actions = nk_console_action_bar(options);
+    nk_console_button_onclick(actions, "Save", &nk_console_demo_options_save);
+    nk_console_demo_back(actions);
 }
 
 /**

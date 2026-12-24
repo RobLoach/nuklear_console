@@ -138,6 +138,27 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Render one frame of the given console in the same window as test_tap_key(), with the mouse at the given position.
+ *
+ * @param button -1 to only move the mouse, otherwise whether the left mouse button is down.
+ *
+ * @return The window's content region.
+ */
+static struct nk_rect test_mouse_frame(nk_console* console, float x, float y, int button) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_motion(ctx, (int)x, (int)y);
+    if (button >= 0) {
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, button ? nk_true : nk_false);
+    }
+    nk_input_end(ctx);
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    struct nk_rect clip = nk_window_find(ctx, "tap_test")->layout->clip;
+    test_end_frame(ctx);
+    return clip;
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -1466,6 +1487,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_ACTION_BAR), "action_bar") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
@@ -2344,6 +2366,171 @@ int main() {
         assert(second == 59);
         assert(changed == 3);
 
+    nk_console_free(nav);
+    }
+    // nk_console_action_bar()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* first = nk_console_button(nav, "First");
+        nk_console* bar = nk_console_action_bar(nav);
+        assert(bar != NULL);
+        assert(bar->type == NK_CONSOLE_ACTION_BAR);
+        assert(bar->parent == nav);
+
+        // Each parent has one action bar, which isn't focusable until it has buttons.
+        assert(nk_console_action_bar(nav) == bar);
+        assert(!nk_console_selectable(bar));
+        int save_count = 0;
+        int cancel_count = 0;
+        nk_console* save = nk_console_button_onclick_handler(bar, "Save", &test_event_counter, &save_count, NULL);
+        nk_console_button_onclick_handler(bar, "Cancel", &test_event_counter, &cancel_count, NULL);
+        nk_console_button(bar, "Reset");
+        assert(save->parent == bar);
+        assert(bar->columns == 3);
+        assert(nk_console_selectable(bar));
+
+        // Widgets added after the bar stay above it, overflowing the window.
+        nk_console* last = NULL;
+        for (int i = 0; i < 80; i++) {
+            last = nk_console_button(nav, "Content");
+        }
+        assert(nav->children[cvector_size(nav->children) - 1] == bar);
+        nk_console_action_bar_data* bar_data = (nk_console_action_bar_data*)bar->data;
+
+        // Down from the last widget moves into the bar.
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == first);
+        nk_console_set_active_widget(last);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == bar);
+        assert(bar_data->row.activeChild == 0);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == bar);
+
+        // Left and Right move between the bar's buttons.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(bar_data->row.activeChild == 1);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(bar_data->row.activeChild == 2);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(bar_data->row.activeChild == 1);
+
+        // Clicking a bar button.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cancel_count == 1);
+        assert(save_count == 0);
+
+        // Up returns to the widget focused before the bar, even when it's not the last one.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == last);
+        nk_console_set_active_widget(first);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(bar);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == first);
+
+        // The bar stays pinned at the bottom of the window while the content is scrolled to the top.
+        struct nk_rect clip = test_mouse_frame(nav, 0, 0, -1);
+        float bar_y = clip.y + clip.h - ctx->style.window.spacing.y - 4.0f;
+        test_mouse_frame(nav, clip.x + clip.w * 0.1f, bar_y, -1);
+        assert(nav->activeWidget == bar);
+        assert(bar_data->row.activeChild == 0);
+
+        // Clicking a bar button with the mouse, rather than the content scrolled behind it.
+        test_mouse_frame(nav, clip.x + clip.w * 0.1f, bar_y, 1);
+        test_mouse_frame(nav, clip.x + clip.w * 0.1f, bar_y, 0);
+        assert(save_count == 1);
+        assert(nav->activeWidget == bar);
+
+        // ... and while the content is scrolled to the bottom.
+        nk_console_set_active_widget(last);
+        nk_console_set_active_parent(nav);
+        test_mouse_frame(nav, 0, 0, -1);
+        assert(nav->activeWidget == last);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_mouse_frame(nav, clip.x + clip.w * 0.9f, bar_y, -1);
+        assert(nav->activeWidget == bar);
+        assert(bar_data->row.activeChild == 2);
+
+        // Mouse focus over the content still works.
+        test_mouse_frame(nav, clip.x + clip.w * 0.5f, clip.y + 10.0f, -1);
+        assert(nav->activeWidget != bar);
+
+        // A gamepad button jumps straight to the bar.
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        nk_console_set_gamepads(nav, &gamepads);
+        nk_gamepad_set_available(&gamepads, 0, nk_true);
+        nk_console_set_active_widget(first);
+        nk_gamepad_button(&gamepads, 0, NK_CONSOLE_ACTION_BAR_BUTTON, nk_true);
+        nk_gamepad_update(&gamepads);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == bar);
+        nk_gamepad_update(&gamepads);
+        nk_gamepad_set_available(&gamepads, 0, nk_false);
+        #endif
+
+        // A hidden bar isn't pinned or focusable.
+        nk_console_set_active_widget(last);
+        bar->visible = nk_false;
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == last);
+        bar->visible = nk_true;
+
+        // Freeing a bar button keeps the bar's focus on the same button, and freeing the bar lets a new one be made.
+        bar_data->row.activeChild = 2;
+        nk_console_free(save);
+        assert(bar_data->row.activeChild == 1);
+        nk_console_free(bar);
+        assert(nav->children[cvector_size(nav->children) - 1] == last);
+        nk_console* new_bar = nk_console_action_bar(nav);
+        nk_console_button(new_bar, "OK");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // An action bar keeps the height it's given, and stays the last child when a list view adds its search field.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* bar = nk_console_action_bar(nav);
+        nk_console_button(bar, "OK");
+        nk_console_set_height(bar, 60);
+        nk_console* list_view = nk_console_list_view(nav, "action_bar_lv", 3, 5, list_view_get_label);
+        nk_console_button(nav, "After");
+        nk_console_list_view_set_searchable(list_view, nk_true);
+        assert(cvector_size(nav->children) == 4);
+        assert(nav->children[0]->type == NK_CONSOLE_TEXTEDIT);
+        assert(nav->children[1] == list_view);
+        assert(nav->children[3] == bar);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_height(bar) == 60);
+        nk_console_list_view_set_searchable(list_view, nk_false);
+        assert(cvector_size(nav->children) == 3);
+        assert(nav->children[2] == bar);
+        nk_console_free(nav);
+    }
+
+    // An action bar's Back button, and the Back key, leave its parent.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sub = nk_console_button(nav, "Sub");
+        nk_console_button(sub, "Content");
+        nk_console* bar = nk_console_action_bar(sub);
+        nk_console_button_onclick(bar, "Back", &nk_console_button_back);
+        nk_console_set_active_parent(sub);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(sub->activeWidget == bar);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == sub);
+
+        nk_console_set_active_parent(sub);
+        nk_console_set_active_widget(bar);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == sub);
         nk_console_free(nav);
     }
 

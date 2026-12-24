@@ -44,7 +44,17 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Action Bars, Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+
+### Action Bars
+
+`nk_console_action_bar()` pins a row of buttons to the bottom of the window, while the rest of the menu scrolls above it. Down from the last widget moves into the bar, Left and Right move between its buttons, Up returns to where you were, and Start (`NK_CONSOLE_ACTION_BAR_BUTTON`) jumps straight to it.
+
+``` c
+nk_console* bar = nk_console_action_bar(settings);
+nk_console_button_onclick(bar, "Save", &save_settings);
+nk_console_button_onclick(bar, "Cancel", &nk_console_button_back);
+```
 
 ### Themes
 
@@ -81,6 +91,7 @@ void nk_console_render(nk_console* console);
 struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags);
 
 // Widgets
+nk_console* nk_console_action_bar(nk_console* parent);
 nk_console* nk_console_button(nk_console* parent, const char* text);
 nk_console* nk_console_button_onclick(nk_console* parent, const char* text, nk_console_event onclick);
 nk_console* nk_console_button_onclick_handler(nk_console* parent, const char* text, nk_console_event callback, void* data, nk_console_event destructor);
@@ -172,6 +183,7 @@ void nk_console_check_up_down(nk_console* widget);
 
 - `NK_BUTTON_TRIGGER_ON_RELEASE`: Required in order to ensure Nuklear events are triggered in the correct order
 - `NK_CONSOLE_KEY_BACK`: The `nk_keys` enumeration that will be used to go back in the menu hierarchy. Defaults to ESC.
+- `NK_CONSOLE_ACTION_BAR_BUTTON`: The `nk_gamepad_button` that moves focus to the action bar pinned at the bottom of the window. Defaults to `NK_GAMEPAD_BUTTON_START`.
 - `NK_CONSOLE_DRAG_THRESHOLD`: The amount of threshold mouse movement needed to consider it a scroll
 - `NK_CONSOLE_AXIS_DEADZONE`: The amount of movement the gamepad axis needs prior to moving the cursor
 - `NK_CONSOLE_AXIS_REPEAT_INTERVAL`: When using the gamepad axis to move, how frequently the cursor will move
