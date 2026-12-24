@@ -92,18 +92,13 @@ static nk_bool nk_console_cycle_step(nk_console* cycle, int direction) {
         return nk_false;
     }
 
-    int next = *data->selected + direction;
+    // The selected item may have been changed to be out of range since the last step.
+    int next = NK_CLAMP(0, *data->selected, data->count - 1) + direction;
     if (next < 0) {
-        if (!data->wrap) {
-            return nk_false;
-        }
-        next = data->count - 1;
+        next = data->wrap ? data->count - 1 : 0;
     }
     else if (next >= data->count) {
-        if (!data->wrap) {
-            return nk_false;
-        }
-        next = 0;
+        next = data->wrap ? 0 : data->count - 1;
     }
 
     if (next == *data->selected) {
