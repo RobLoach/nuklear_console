@@ -139,9 +139,9 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
- * Render one frame of the given console, and count the filled circles drawn in the given color.
+ * Render one frame of the given console, and count the filled circles at least as wide as given drawn in the given color.
  */
-static int test_count_filled_circles(nk_console* console, struct nk_color color) {
+static int test_count_filled_circles(nk_console* console, struct nk_color color, int min_width) {
     struct nk_context* ctx = console->ctx;
     nk_input_begin(ctx);
     nk_input_end(ctx);
@@ -151,7 +151,7 @@ static int test_count_filled_circles(nk_console* console, struct nk_color color)
     nk_foreach(cmd, ctx) {
         if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
             const struct nk_command_circle_filled* circle = (const struct nk_command_circle_filled*)cmd;
-            if (circle->color.r == color.r && circle->color.g == color.g && circle->color.b == color.b && circle->color.a == color.a) {
+            if (circle->w >= min_width && circle->color.r == color.r && circle->color.g == color.g && circle->color.b == color.b && circle->color.a == color.a) {
                 count++;
             }
         }
@@ -982,7 +982,7 @@ int main() {
         }
 
         // Render with no gamepads: only the two stick dots of each tester use the text color.
-        int unlit = test_count_filled_circles(nav, ctx->style.text.color);
+        int unlit = test_count_filled_circles(nav, ctx->style.text.color, 0);
         #ifndef NK_CONSOLE_NO_GAMEPAD
         assert(unlit == 4);
         #else
@@ -1023,13 +1023,26 @@ int main() {
         assert(nk_console_gamepad_tester_axis(tester, NK_GAMEPAD_AXIS_RIGHT_TRIGGER) == 0.75f);
 
         // The held A button lights up in both testers.
-        assert(test_count_filled_circles(nav, ctx->style.text.color) == unlit + 2);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit + 2);
+
+        // Holding a stick down lights up its ring, which is wider than any other circle.
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 0);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_true);
+        gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 2);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_false);
+        gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
+
+        // A disabled tester is dimmed.
+        nk_console_set_disabled(tester_one, nk_true);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit / 2 + 1);
+        nk_console_set_disabled(tester_one, nk_false);
 
         // A tester for another gamepad doesn't see gamepad 1's state.
         nk_console_gamepad_tester_set_gamepad(tester_one, 0);
         assert(nk_console_gamepad_tester_button_down(tester_one, NK_GAMEPAD_BUTTON_A) == nk_false);
         assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_LEFT_X) == 0.0f);
-        assert(test_count_filled_circles(nav, ctx->style.text.color) == unlit + 1);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit + 1);
 
         // Release everything.
         nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_A, nk_false);
@@ -1046,7 +1059,14 @@ int main() {
         // Without gamepads attached, the tester still renders.
         nk_console_set_gamepads(nav, NULL);
         assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_A) == nk_false);
-        assert(test_count_filled_circles(nav, ctx->style.text.color) == 0);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == 0);
+
+        // Focus can move off of a tester that was made selectable, even without gamepads attached.
+        nk_console* below = nk_console_button(nav, "Below");
+        tester->selectable = nk_true;
+        nk_console_set_active_widget(tester);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
 
         // Freeing the console frees the testers.
         nk_console_free(nav);
