@@ -2087,6 +2087,41 @@ int main() {
         test_render_frame(dlg, NULL, NK_KEY_NONE);
         assert(counts[0] == 1 && counts[1] == 3);
 
+        // Freeing the screen the dialog was shown from returns to the dialog's parent instead.
+        nk_console* screen = nk_console_button(dlg, "Screen");
+        nk_console_button(screen, "Inside");
+        nk_console_set_active_parent(screen);
+        nk_console_confirm_show(confirm);
+        nk_console_free(screen);
+        assert(nk_console_active_parent(dlg) == confirm);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(counts[1] == 4);
+        assert(nk_console_active_parent(dlg) == dlg);
+
+        nk_console_free(dlg);
+    }
+
+    // Showing a confirm dialog from a scrolled screen scrolls up to its question.
+    {
+        nk_console* dlg = nk_console_init(ctx);
+        nk_console* confirm = nk_console_confirm(dlg, "Quit game?", NULL, NULL, NULL, NULL, NULL);
+        nk_console* last = NULL;
+        for (int i = 0; i < 30; i++) {
+            last = nk_console_button(dlg, "Item");
+        }
+        nk_console_set_active_widget(last);
+        ((nk_console_top_data*)dlg->data)->scroll_to_widget = last;
+        nk_uint scroll_y = 0;
+        for (int frame = 0; frame < 6; frame++) {
+            if (frame == 3) {
+                assert(scroll_y > 0);
+                nk_console_confirm_show(confirm);
+            }
+            nk_console_render_window(dlg, "confirm_scroll_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE | NK_WINDOW_SCROLL_AUTO_HIDE);
+            scroll_y = nk_window_find(ctx, "confirm_scroll_test")->scrollbar.y;
+            test_end_frame(ctx);
+        }
+        assert(scroll_y <= (nk_uint)ctx->style.window.padding.y);
         nk_console_free(dlg);
     }
 

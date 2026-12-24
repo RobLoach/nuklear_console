@@ -72,6 +72,23 @@ extern "C" {
 #endif
 
 /**
+ * Whether or not @p widget is @p root or one of its descendants. Only compares pointers, so @p widget may be freed.
+ *
+ * @internal
+ */
+static nk_bool nk_console_confirm_exists(nk_console* root, const nk_console* widget) {
+    if (root == widget) {
+        return nk_true;
+    }
+    for (size_t i = 0; i < cvector_size(root->children); ++i) {
+        if (root->children[i] != NULL && nk_console_confirm_exists(root->children[i], widget)) {
+            return nk_true;
+        }
+    }
+    return nk_false;
+}
+
+/**
  * Close the Confirm dialog, returning to the parent and widget that were active when it was shown.
  *
  * @internal
@@ -80,13 +97,17 @@ static void nk_console_confirm_close(nk_console* confirm) {
     nk_console_confirm_data* data = (nk_console_confirm_data*)confirm->data;
     NK_ASSERT(data != NULL);
 
-    // Fall back to the dialog's parent when it was made active without nk_console_confirm_show().
-    nk_console* return_parent = data->return_parent != NULL ? data->return_parent : confirm->parent;
+    // Fall back to the dialog's parent when it was made active without nk_console_confirm_show(), or when the parent
+    // to return to was freed while the dialog was shown.
+    nk_console* top = nk_console_get_top(confirm);
+    nk_console* return_parent = data->return_parent;
+    if (return_parent == NULL || !nk_console_confirm_exists(top, return_parent)) {
+        return_parent = confirm->parent;
+    }
     nk_console* return_widget = data->return_widget;
     data->return_parent = NULL;
     data->return_widget = NULL;
 
-    nk_console* top = nk_console_get_top(confirm);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     nk_console_set_active_parent(return_parent);
     top_data->input_processed = nk_true;
@@ -145,7 +166,11 @@ NK_API void nk_console_confirm_show(nk_console* confirm) {
 
     // Switch to the dialog, consuming the input that showed it.
     nk_console_set_active_parent(confirm);
-    ((nk_console_top_data*)nk_console_get_top(confirm)->data)->input_processed = nk_true;
+    nk_console_top_data* top_data = (nk_console_top_data*)nk_console_get_top(confirm)->data;
+    top_data->input_processed = nk_true;
+
+    // Scroll up to the question, rather than to the buttons below it.
+    top_data->scroll_to_widget = confirm->children[0];
 }
 
 NK_API void nk_console_confirm_onclick(nk_console* widget, void* confirm) {
@@ -169,7 +194,7 @@ NK_API nk_console* nk_console_confirm(nk_console* parent, const char* text, cons
     nk_console_add_event(confirm, NK_CONSOLE_EVENT_BACK, &nk_console_confirm_back);
 
     // The question.
-    if (text != NULL) {
+    if (text != NULL && text[0] != '\0') {
         nk_console_label(confirm, text);
     }
 
