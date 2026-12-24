@@ -7,12 +7,12 @@ navigate "Widget Gallery"
 frame
 assert {[page] eq "Widget Gallery"}
 assert {[focus] eq "Basics"}
-assert image test/expected/gallery.png 0 test/diff/gallery.png
+assert image expected/gallery.png 0 diff/gallery.png
 
 key enter
 frame
 assert {[page] eq "Basics"}
-assert image test/expected/gallery_basics.png 0 test/diff/gallery_basics.png
+assert image expected/gallery_basics.png 0 diff/gallery_basics.png
 
 # Each page, opened by its path.
 foreach {path page image} {
@@ -22,7 +22,7 @@ foreach {path page image} {
     navigate $path
     frame
     assert {[page] eq $page}
-    assert image test/expected/$image.png 0 test/diff/$image.png
+    assert image expected/$image.png 0 diff/$image.png
 }
 
 # Rows give their focused child, moving across and between rows.
