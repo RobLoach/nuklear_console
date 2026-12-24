@@ -813,6 +813,67 @@ int main() {
         assert(nk_console_get_message_position(console) == NK_CONSOLE_MESSAGE_POSITION_BOTTOM);
     }
 
+    // nk_console_set_status_bar() / nk_console_status_bar()
+    {
+        assert(nk_console_status_bar(console) == nk_false);
+        nk_console_set_status_bar(console, nk_true);
+        assert(nk_console_status_bar(console) == nk_true);
+        nk_console* child = nk_console_label(console, "Status Bar Child");
+        assert(nk_console_status_bar(child) == nk_true);
+        nk_console_set_status_bar(child, nk_false);
+        assert(nk_console_status_bar(console) == nk_false);
+    }
+
+    // The status bar shows the active widget's controls, only when it has no tooltip.
+    {
+        nk_console* status = nk_console_init(ctx);
+        nk_console* submenu = nk_console_button(status, "Submenu");
+        nk_console* leaf = nk_console_button(submenu, "Leaf");
+        nk_console_set_tooltip(nk_console_button(status, "With Tooltip"), "Tooltip");
+        nk_console_top_data* top_data = (nk_console_top_data*)status->data;
+
+        // Disabled by default, so nothing is shown.
+        test_end_frame(ctx);
+        nk_console_render_window(status, "status_bar_test", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(top_data->status_bar_text[0] == '\0');
+
+        // Enabled, with a button active that has no tooltip.
+        nk_console_set_status_bar(status, nk_true);
+        nk_console_render_window(status, "status_bar_test", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(top_data->tooltip_shown == nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Select") == 0);
+        assert(top_data->tooltip_last == top_data->status_bar_text);
+
+        // A widget's tooltip replaces the status bar.
+        nk_console_set_active_widget(status->children[1]);
+        nk_console_render_window(status, "status_bar_test", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(top_data->tooltip_shown == nk_true);
+        assert(strcmp(top_data->tooltip_last, "Tooltip") == 0);
+
+        // Within a submenu, going back is shown too.
+        assert(nk_console_navigate_to_path(status, "Submenu/Leaf") == nk_true);
+        assert(nk_console_get_active_widget(leaf) == leaf);
+        nk_console_render_window(status, "status_bar_test", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Select  B/Esc: Back") == 0);
+
+        // A time shows how to edit it, then its controls while editing.
+        int hour = 1, minute = 2;
+        nk_console_set_active_parent(status);
+        nk_console_set_active_widget(nk_console_time(status, "Time", &hour, &minute, NULL));
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Edit") == 0);
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Change  Left/Right: Switch  A/Enter: Done") == 0);
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Edit") == 0);
+
+        nk_console_free(status);
+    }
+
     // nk_console_row()
     {
         nk_console* row = nk_console_row_begin(console);
