@@ -2442,6 +2442,11 @@ int main() {
         assert(clicks[3] == 0);
         assert(nk_console_active_parent(nav) == radial);
 
+        // Freeing the highlighted item clears the highlight when no other item takes its place.
+        nk_console_free(disabled);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == -1);
+
         // Freeing the open radial returns to its parent.
         nk_console_free(radial);
         assert(nk_console_active_parent(nav) == nav);
