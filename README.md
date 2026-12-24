@@ -124,6 +124,8 @@ nk_console* nk_console_theme(nk_console* parent, const char* label, const struct
 nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_time(nk_console* parent, const char* label, int* hour, int* minute, int* second);
 nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expanded);
+nk_bool nk_console_tree_get_accordion(nk_console* tree);
+void nk_console_tree_set_accordion(nk_console* tree, nk_bool accordion);
 
 // Utilities
 void nk_console_button_back(nk_console* button, void* user_data);

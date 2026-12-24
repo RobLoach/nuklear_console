@@ -4,6 +4,7 @@
 typedef struct nk_console_tree_data {
     struct nk_console_button_data button; /** Inherited from button */
     struct nk_console** referenced_children; /** A list of the children this tree holds. */
+    nk_bool accordion; /** When expanded, collapse sibling trees that also have accordion set. */
 } nk_console_tree_data;
 
 #if defined(__cplusplus)
@@ -37,6 +38,26 @@ NK_API nk_bool nk_console_tree_expanded(nk_console* tree);
  * @return True if the tree is now opened, false otherwise.
  */
 NK_API nk_bool nk_console_tree_set_expanded(nk_console* tree, nk_bool expanded);
+
+/**
+ * Set whether or not the tree acts as part of an accordion.
+ *
+ * When an accordion tree is expanded, its sibling accordion trees collapse. Siblings are the trees sharing the
+ * same parent and container, so trees within a row, tab or another tree only collapse their own neighbours.
+ * Enabling accordion doesn't collapse anything by itself, it applies the next time the tree is expanded.
+ *
+ * @param tree The tree widget.
+ * @param accordion True to collapse sibling accordion trees when this tree expands.
+ */
+NK_API void nk_console_tree_set_accordion(nk_console* tree, nk_bool accordion);
+
+/**
+ * Retrieves whether or not the tree acts as part of an accordion.
+ *
+ * @param tree The tree widget.
+ * @return True if the tree collapses its sibling accordion trees when expanded, false otherwise.
+ */
+NK_API nk_bool nk_console_tree_get_accordion(nk_console* tree);
 
 #if defined(__cplusplus)
 }
@@ -78,6 +99,11 @@ static void nk_console_tree_apply_expanded(nk_console* tree, nk_bool expanded) {
         }
     }
 
+    // When collapsing, move focus off of any hidden child onto the tree itself.
+    if (!expanded && tree->parent != NULL && tree->parent->activeWidget != NULL && nk_console_is_within(tree->parent->activeWidget, tree)) {
+        nk_console_set_active_widget(tree);
+    }
+
     // Force the scrollbar to update if needed.
     nk_console* top = nk_console_get_top(tree);
     if (top != NULL && top->data != NULL) {
@@ -87,12 +113,47 @@ static void nk_console_tree_apply_expanded(nk_console* tree, nk_bool expanded) {
     }
 }
 
+/**
+ * When the given accordion tree expands, collapse its sibling accordion trees.
+ *
+ * @param tree The tree that is expanding.
+ */
+static void nk_console_tree_collapse_siblings(nk_console* tree) {
+    nk_console_tree_data* data = (nk_console_tree_data*)tree->data;
+    if (!data->accordion || tree->parent == NULL) {
+        return;
+    }
+
+    // The change events may add or remove widgets, so always go through the parent's current children.
+    for (size_t i = 0; i < cvector_size(tree->parent->children); i++) {
+        nk_console* sibling = tree->parent->children[i];
+        if (sibling == tree || sibling->type != NK_CONSOLE_TREE || sibling->data == NULL || sibling->container != tree->container) {
+            continue;
+        }
+        if (!((nk_console_tree_data*)sibling->data)->accordion || !nk_console_tree_expanded(sibling)) {
+            continue;
+        }
+
+        // Focus moves to the expanding tree rather than the header of the collapsing one.
+        nk_console* active = tree->parent->activeWidget;
+        if (active != NULL && nk_console_is_within(active, sibling)) {
+            nk_console_set_active_widget(tree);
+        }
+
+        nk_console_tree_apply_expanded(sibling, nk_false);
+        nk_console_trigger_event(sibling, NK_CONSOLE_EVENT_CHANGED);
+    }
+}
+
 NK_API nk_bool nk_console_tree_set_expanded(nk_console* tree, nk_bool expanded) {
     NK_ASSERT(tree != NULL);
     NK_ASSERT(tree->data != NULL);
     NK_ASSERT(tree->type == NK_CONSOLE_TREE);
 
     nk_bool current = nk_console_tree_expanded(tree);
+    if (expanded) {
+        nk_console_tree_collapse_siblings(tree);
+    }
     nk_console_tree_apply_expanded(tree, expanded);
     if (current != expanded) {
         nk_console_trigger_event(tree, NK_CONSOLE_EVENT_CHANGED);
@@ -104,8 +165,21 @@ static void nk_console_tree_event_clicked(nk_console* tree, void* user_data) {
     NK_ASSERT(tree != NULL);
     NK_ASSERT(tree->data != NULL);
     NK_UNUSED(user_data);
-    nk_console_tree_apply_expanded(tree, !nk_console_tree_expanded(tree));
-    nk_console_trigger_event(tree, NK_CONSOLE_EVENT_CHANGED);
+    nk_console_tree_set_expanded(tree, !nk_console_tree_expanded(tree));
+}
+
+NK_API void nk_console_tree_set_accordion(nk_console* tree, nk_bool accordion) {
+    NK_ASSERT(tree != NULL);
+    NK_ASSERT(tree->data != NULL);
+    NK_ASSERT(tree->type == NK_CONSOLE_TREE);
+    ((nk_console_tree_data*)tree->data)->accordion = accordion;
+}
+
+NK_API nk_bool nk_console_tree_get_accordion(nk_console* tree) {
+    NK_ASSERT(tree != NULL);
+    NK_ASSERT(tree->data != NULL);
+    NK_ASSERT(tree->type == NK_CONSOLE_TREE);
+    return ((nk_console_tree_data*)tree->data)->accordion;
 }
 
 static struct nk_rect nk_console_tree_render(nk_console* tree) {
@@ -121,13 +195,11 @@ static struct nk_rect nk_console_tree_render(nk_console* tree) {
         nk_console_top_data* top_data = (nk_console_top_data*)top->data;
         if (!top_data->input_processed) {
             if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT) && !nk_console_tree_expanded(tree)) {
-                nk_console_tree_apply_expanded(tree, nk_true);
-                nk_console_trigger_event(tree, NK_CONSOLE_EVENT_CHANGED);
+                nk_console_tree_set_expanded(tree, nk_true);
                 top_data->input_processed = nk_true;
             }
             else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT) && nk_console_tree_expanded(tree)) {
-                nk_console_tree_apply_expanded(tree, nk_false);
-                nk_console_trigger_event(tree, NK_CONSOLE_EVENT_CHANGED);
+                nk_console_tree_set_expanded(tree, nk_false);
                 top_data->input_processed = nk_true;
             }
         }
