@@ -1571,28 +1571,25 @@ static void nk_console_process_post_render_events(nk_console* console) {
  * @param data The top-level data holding the widgets to release.
  */
 static void nk_console_free_pending(nk_console_top_data* data) {
-    nk_console** pending = data->pending_free;
-    data->pending_free = NULL;
-    size_t count = cvector_size(pending);
-    for (size_t i = 0; i < count; ++i) {
+    // Releasing a widget may free others that are pending, which removes them from the list.
+    while (cvector_size(data->pending_free) > 0) {
         // Find the deepest remaining widget.
-        size_t deepest = i;
+        size_t deepest = 0;
         int deepest_depth = -1;
-        for (size_t j = i; j < count; ++j) {
+        for (size_t i = 0; i < cvector_size(data->pending_free); ++i) {
             int depth = 0;
-            for (nk_console* p = pending[j]->parent; p != NULL; p = p->parent) {
+            for (nk_console* p = data->pending_free[i]->parent; p != NULL; p = p->parent) {
                 depth++;
             }
             if (depth > deepest_depth) {
-                deepest = j;
+                deepest = i;
                 deepest_depth = depth;
             }
         }
-        nk_console* widget = pending[deepest];
-        pending[deepest] = pending[i];
-        nk_console_free(widget);
+        nk_console_free(data->pending_free[deepest]);
     }
-    cvector_free(pending);
+    cvector_free(data->pending_free);
+    data->pending_free = NULL;
 }
 
 /**
@@ -1883,6 +1880,25 @@ NK_API void nk_console_free(nk_console* console) {
     }
     if (deferred) {
         return;
+    }
+
+    if (top_data != NULL) {
+        // The widget is being released now, so it's no longer pending.
+        for (size_t i = 0; i < cvector_size(top_data->pending_free); ++i) {
+            if (top_data->pending_free[i] == console) {
+                cvector_erase(top_data->pending_free, i);
+                break;
+            }
+        }
+
+        // Drop its post-render events that haven't been invoked, as they're stored on the top.
+        for (size_t i = cvector_size(top->events); i-- > 0;) {
+            if (top->events[i].type == NK_CONSOLE_EVENT_POST_RENDER_ONCE && top->events[i].widget == console) {
+                nk_console_event_handler handler = top->events[i];
+                cvector_erase(top->events, i);
+                nk_console_event_handler_destroy(console, &handler);
+            }
+        }
     }
 
     // Clean up the events

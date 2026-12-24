@@ -88,6 +88,16 @@ static void test_free_self_then_parent(nk_console* widget, void* user_data) {
     nk_console_free(parent);
 }
 
+static void test_free_children(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free_children(widget);
+}
+
+static void test_free_siblings_then_self(nk_console* widget, void* user_data) {
+    nk_console_free_children((nk_console*)user_data);
+    nk_console_free(widget);
+}
+
 static void test_combobox_update_on_change(nk_console* combobox, void* user_data) {
     (*(int*)user_data)++;
     nk_console_combobox_update(combobox, "Updated", "One;Two;Three;Four", ';', ((nk_console_combobox_data*)combobox->data)->selected);
@@ -2366,8 +2376,9 @@ int main() {
         assert(second == 59);
         assert(changed == 3);
 
-    nk_console_free(nav);
+        nk_console_free(nav);
     }
+
     // A button can free itself from its own click handler while rendering.
     {
         nk_console* nav = nk_console_init(ctx);
@@ -2421,6 +2432,72 @@ int main() {
         assert(cvector_size(nav->children) == 2);
         assert(nav->children[1] == after);
         test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // A row can free its children when it loses focus to another row, or gains it from the mouse, while rendering.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* rows[2];
+        for (int i = 0; i < 2; ++i) {
+            rows[i] = nk_console_row_begin(nav);
+            nk_console_button(rows[i], "One");
+            nk_console_button(rows[i], "Two");
+            nk_console_row_end(rows[i]);
+        }
+        nk_console_add_event(rows[0], NK_CONSOLE_EVENT_BLUR, &test_free_children);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(((nk_console_row_data*)rows[0]->data)->activeChild == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == rows[1]);
+        assert(cvector_size(rows[0]->children) == 0);
+
+        nk_console* other = nk_console_button(nav, "Other");
+        nk_console_set_active_widget(other);
+        nk_console_add_event(rows[1], NK_CONSOLE_EVENT_FOCUS, &test_free_children);
+        for (int y = 0; y < 400; y += 5) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 100, y);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+        }
+        assert(cvector_size(rows[1]->children) == 0);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
+    // Freeing a list view along with its search field and a deeper widget while rendering releases each one once.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* list_view = nk_console_list_view(nav, "pending_list", 3, 5, &list_view_get_label);
+        nk_console_list_view_set_searchable(list_view, nk_true);
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* button = nk_console_button(row, "Free All");
+        nk_console_add_event_handler(button, NK_CONSOLE_EVENT_CLICKED, &test_free_siblings_then_self, nav, NULL);
+        nk_console_row_end(row);
+        nk_console_set_active_widget(row);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav->children) == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // Freeing a widget drops its queued post-render events, but still destroys them.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* button = nk_console_button(nav, "Queued");
+        test_post_render_once_data queued = {button, 0, 0};
+        nk_console_add_event_handler(button, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &test_post_render_once_callback, &queued, &test_post_render_once_destructor);
+        nk_console_free(button);
+        assert(queued.destructor_count == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(queued.callback_count == 0);
+        assert(queued.destructor_count == 1);
         nk_console_free(nav);
     }
 
