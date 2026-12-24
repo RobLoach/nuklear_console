@@ -107,7 +107,7 @@ static int nk_console_carousel_next_selectable(nk_console* carousel, int directi
 }
 
 /**
- * Make sure the focused tile exists and can be selected, moving to the nearest selectable tile otherwise.
+ * Make sure the focused tile exists and can be selected, moving and scrolling to the nearest selectable tile otherwise.
  */
 static void nk_console_carousel_validate_selected(nk_console* carousel) {
     nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
@@ -125,10 +125,12 @@ static void nk_console_carousel_validate_selected(nk_console* carousel) {
     for (int i = 1; i < count; i++) {
         if (data->selected + i < count && nk_console_selectable(carousel->children[data->selected + i])) {
             data->selected += i;
+            data->scroll_to_selected = nk_true;
             return;
         }
         if (data->selected - i >= 0 && nk_console_selectable(carousel->children[data->selected - i])) {
             data->selected -= i;
+            data->scroll_to_selected = nk_true;
             return;
         }
     }
@@ -277,7 +279,9 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
 
         // All the tiles are placed in a single row.
         nk_layout_row_static(ctx, tile_height, data->tile_width, NK_MAX(visible_count, 1));
-        for (int i = 0; i < count; i++) {
+
+        // Clicking a tile can free others, so check the size each time.
+        for (int i = 0; i < (int)cvector_size(carousel->children); i++) {
             nk_console* child = carousel->children[i];
             if (child->render == NULL || !nk_console_is_visible(child)) {
                 continue;
