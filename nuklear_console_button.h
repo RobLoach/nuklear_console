@@ -125,9 +125,11 @@ static struct nk_rect nk_console_button_render_label(nk_console* console, const 
 
     // Display the button.
     if (data->draw != NULL) {
-        // Draw an empty button frame, and let the widget draw its own content over it.
+        // Draw an empty button frame, and let the widget draw its own content over it. The layout's widget bounds
+        // span the whole row, so use the button's own on-screen bounds, which follow scrolling and row columns.
+        struct nk_rect draw_bounds = nk_widget_bounds(console->ctx);
         selected |= nk_button_symbol(console->ctx, NK_SYMBOL_NONE);
-        data->draw(console, widget_bounds);
+        data->draw(console, draw_bounds);
     }
     else if (!data->has_image) {
         if (label_length <= 0) {
