@@ -388,7 +388,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
         int home_end = nk_console_home_end_direction(&top->ctx->input, nk_input_is_key_pressed);
 
         // LB/RB page through the list, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
-        if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
+        if (nk_console_switch(widget, nk_console_tab_key_direction(top)) || nk_console_context_menu_check(widget)) {
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&top->ctx->input, NK_KEY_SCROLL_UP)) {

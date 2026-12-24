@@ -49,7 +49,7 @@ NK_API nk_console* nk_console_context_menu_get_target(nk_console* widget);
 NK_API nk_bool nk_console_context_menu_open(nk_console* widget);
 
 /**
- * Close the given context menu, returning focus to the widget it was opened from.
+ * Close the given context menu, returning focus to the widget it was opened from. Does nothing when it isn't open.
  *
  * @param menu The context menu to close.
  */
@@ -58,7 +58,7 @@ NK_API void nk_console_context_menu_close(nk_console* menu);
 /**
  * Open @p widget's context menu when the context menu button, key or right-click is pressed.
  *
- * Internal helper called on the focused widget by nk_console_check_up_down().
+ * Internal helper called on the focused widget by nk_console_check_up_down(), and by widgets that handle their own input.
  *
  * @param widget The focused widget.
  *
@@ -151,7 +151,14 @@ NK_API nk_bool nk_console_context_menu_open(nk_console* widget) {
 NK_API void nk_console_context_menu_close(nk_console* menu) {
     NK_ASSERT(menu != NULL);
     NK_ASSERT(menu->type == NK_CONSOLE_CONTEXT_MENU);
-    nk_console_navigate_back(menu);
+
+    // Only leave the menu when it, or a widget within it, is being displayed.
+    for (nk_console* p = nk_console_active_parent(menu); p != NULL; p = p->parent) {
+        if (p == menu) {
+            nk_console_navigate_back(menu);
+            return;
+        }
+    }
 }
 
 NK_API nk_bool nk_console_context_menu_check(nk_console* widget) {
