@@ -2347,6 +2347,176 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_meter()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        nk_console_set_gamepads(nav, &gamepads);
+        #endif
+
+        // Creation clamps the value to 0..segments.
+        int volume = 15;
+        nk_console* meter = nk_console_meter(nav, NULL, &volume, 10);
+        assert(meter != NULL);
+        assert(meter->type == NK_CONSOLE_METER);
+        assert(meter->columns == 1);
+        assert(nk_console_selectable(meter));
+        assert(volume == 10);
+        int low = -3;
+        nk_console* labeled = nk_console_meter(nav, "Low", &low, 5);
+        assert(labeled->columns == 2);
+        assert(low == 0);
+        assert(((nk_console_meter_data*)nk_console_meter(nav, "One", NULL, 0)->data)->segments == 1);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_METER), "meter") == 0);
+
+        int changes = 0;
+        nk_console_add_event_handler(meter, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &changes, NULL);
+        nk_console_set_active_widget(meter);
+
+        // Right at the maximum doesn't change the value.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(volume == 10);
+        assert(changes == 0);
+
+        // Left/right step one segment at a time.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(volume == 9);
+        assert(changes == 1);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(volume == 8);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(volume == 9);
+        assert(changes == 3);
+
+        // Left at the minimum doesn't change the value.
+        volume = 0;
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(volume == 0);
+        assert(changes == 3);
+
+        // Measure the meter, which is the first widget in the window.
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        struct nk_rect bounds = nk_rect(0, 0, 0, 0);
+        if (nk_begin(ctx, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE)) {
+            bounds = nk_console_meter_render(meter);
+        }
+        nk_end(ctx);
+        test_end_frame(ctx);
+        assert(bounds.w > 0 && bounds.h > 0);
+        float segment_width = bounds.w / 10.0f;
+        int mouse_y = (int)(bounds.y + bounds.h / 2.0f);
+
+        // Clicking a segment sets the value to it.
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, (int)(bounds.x + segment_width * 6.5f), mouse_y);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 6.5f), mouse_y, nk_true);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(volume == 7);
+        assert(changes == 4);
+
+        // Dragging across the segments follows the mouse.
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, (int)(bounds.x + segment_width * 2.5f), mouse_y);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(volume == 3);
+        assert(changes == 5);
+
+        // Holding the mouse still doesn't trigger another change.
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(volume == 3);
+        assert(changes == 5);
+
+        // Dragging left past the first segment sets it to 0.
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, (int)bounds.x - 5, mouse_y);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(volume == 0);
+        assert(changes == 6);
+
+        // Releasing the mouse stops the drag.
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)bounds.x - 5, mouse_y, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, (int)(bounds.x + segment_width * 8.5f), mouse_y);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(volume == 0);
+        assert(changes == 6);
+        nk_console_set_active_widget(meter);
+
+        // A disabled meter ignores input.
+        volume = 5;
+        nk_console_set_disabled(meter, nk_true);
+        assert(!nk_console_selectable(meter));
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(volume == 5);
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 8.5f), mouse_y, nk_true);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 8.5f), mouse_y, nk_false);
+        nk_input_end(ctx);
+        assert(volume == 5);
+        assert(changes == 6);
+        nk_console_set_disabled(meter, nk_false);
+
+        // A read-only meter can't be focused or changed.
+        nk_console_meter_set_readonly(meter, nk_true);
+        assert(((nk_console_meter_data*)meter->data)->readonly == nk_true);
+        assert(!nk_console_selectable(meter));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget != meter);
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 8.5f), mouse_y, nk_true);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        nk_input_begin(ctx);
+        nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 8.5f), mouse_y, nk_false);
+        nk_input_end(ctx);
+        assert(volume == 5);
+        assert(changes == 6);
+        nk_console_meter_set_readonly(meter, nk_false);
+        assert(nk_console_selectable(meter));
+
+        // A NULL value renders nothing.
+        nk_console* empty = nk_console_meter(nav, "Empty", NULL, 4);
+        assert(empty != NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // A row of read-only meters can be focused once one of them becomes editable.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* row_meter = nk_console_meter(row, "Row", &volume, 10);
+        nk_console_meter_set_readonly(row_meter, nk_true);
+        nk_console_row_end(row);
+        assert(!nk_console_selectable(row));
+        nk_console_meter_set_readonly(row_meter, nk_false);
+        assert(nk_console_selectable(row));
+        nk_console_meter_set_readonly(row_meter, nk_true);
+        assert(!nk_console_selectable(row));
+
+        // Freeing a meter removes it from its parent.
+        nk_console_free(labeled);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
     // Unload
     nk_console_free(console);
     #ifndef NK_CONSOLE_NO_GAMEPAD
