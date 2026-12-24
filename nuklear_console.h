@@ -1086,6 +1086,10 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
+    // Keys and buttons are pushed when released, so a push isn't fresh when the hold already repeated, which leaves the timers apart. The stick
+    // is pushed right away, and again for every repeat.
+    nk_bool up_down_repeated = data->up_down_hold_timer != data->up_down_repeat_timer || data->axis_ud.hold_timer > 0;
+
     // Handle hold-to-accelerate timers for up/down navigation.
     nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
     nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
@@ -1175,7 +1179,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         else if (up_pushed || down_pushed || (up_held && up_down_repeat_fire) || (down_held && up_down_repeat_fire)) {
             int direction = (up_pushed || (up_held && up_down_repeat_fire)) ? -1 : 1;
             nk_console* target = nk_console_find_selectable_sibling(widget, direction, 1);
-            if (target == NULL && data->wrap && (up_pushed || down_pushed)) {
+            if (target == NULL && data->wrap && !up_down_repeated && (up_pushed || down_pushed)) {
                 target = nk_console_find_selectable_sibling(widget, -direction, -1);
             }
             if (target != NULL) {

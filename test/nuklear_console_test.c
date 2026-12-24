@@ -2405,6 +2405,48 @@ int main() {
         test_tap_key(menu, NK_KEY_DOWN, nk_false);
         assert(menu->activeWidget == items[1]);
 
+        // Holding Up stops at the first, without wrapping when it's released.
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+            assert(menu->activeWidget == items[0]);
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+        }
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(menu->activeWidget == items[0]);
+
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Holding the stick wraps when it's first pushed, but not when it repeats.
+        nk_console_set_gamepads(menu, &gamepads);
+        nk_bool saved_available = gamepads.gamepads[0].available;
+        gamepads.gamepads[0].available = nk_true;
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, -1.0f);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[1]);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+            assert(menu->activeWidget == items[0]);
+        }
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, 0.0f);
+        gamepads.gamepads[0].available = saved_available;
+        nk_console_set_gamepads(menu, NULL);
+        #endif
+
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_set_active_widget(items[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
         // Home/End/PageUp/PageDown are left to a focused text edit.
         static char text_buffer[64] = "Hello";
         nk_console* textedit = nk_console_textedit(menu, "Text", text_buffer, (int)sizeof(text_buffer));
