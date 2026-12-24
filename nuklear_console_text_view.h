@@ -21,7 +21,8 @@ extern "C" {
  *
  * Newlines in the text start a new line. When focused, Up/Down scroll the text a line at a time, LB/RB (Shift+Up/Down,
  * Page Up/Down) scroll a page at a time, and Home/End jump to the top and bottom. Once the text is scrolled to its top or
- * bottom edge, Up/Down move focus to the previous or next widget. The mouse wheel scrolls the text too.
+ * bottom edge, Up/Down move focus to the previous or next widget, while Left/Right always do. The mouse wheel scrolls
+ * the text too.
  *
  * @param parent Where the element should be placed.
  * @param text The text to display. It is not copied, so it must remain valid while the widget uses it.
@@ -189,11 +190,6 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
     nk_layout_row_dynamic(ctx, box_height, 1);
     struct nk_rect widget_bounds = nk_layout_widget_bounds(ctx);
 
-    // Focus the text view when the mouse moves over it, so the wheel and keys scroll it.
-    if (!widget->disabled && !is_active && nk_input_is_mouse_moved(&ctx->input) && nk_input_is_mouse_hovering_rect(&ctx->input, widget_bounds)) {
-        nk_console_set_active_widget(widget);
-    }
-
     if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, "", NK_WINDOW_BORDER)) {
         nk_layout_row_dynamic(ctx, line_height, 1);
 
@@ -305,6 +301,16 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
                 // At the bottom: move focus to the next sibling widget.
                 nk_console_text_view_focus_sibling(widget, top_data, +1);
             }
+            top_data->input_processed = nk_true;
+        }
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
+            // Move focus to the previous sibling widget.
+            nk_console_text_view_focus_sibling(widget, top_data, -1);
+            top_data->input_processed = nk_true;
+        }
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
+            // Move focus to the next sibling widget.
+            nk_console_text_view_focus_sibling(widget, top_data, +1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A) && !widget->disabled) {

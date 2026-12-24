@@ -2384,6 +2384,15 @@ int main() {
         assert(tv_data->scroll_y == line_step);
         assert(nav->activeWidget == text_view);
 
+        // Left and Right leave for the previous and next widgets, without scrolling.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nav->activeWidget == above);
+        nk_console_set_active_widget(text_view);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nav->activeWidget == below);
+        nk_console_set_active_widget(text_view);
+        assert(tv_data->scroll_y == line_step);
+
         // Home and End jump to the top and bottom.
         test_render_frame(nav, NULL, NK_KEY_TEXT_END);
         assert(tv_data->scroll_y == tv_data->max_scroll);
@@ -2456,6 +2465,41 @@ int main() {
         assert((int)cvector_size(nav->children) == before - 1);
         assert(nav->activeWidget == below);
         test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // A text view that is scrolled out of the window doesn't take focus from the mouse.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* text_view = nk_console_text_view(nav, "Text", 3);
+        for (int i = 0; i < 80; i++) {
+            nk_console_label(nav, "Label");
+        }
+        nk_console* last = nk_console_button(nav, "Last");
+        nk_console_set_active_widget(last);
+        nk_console_set_active_parent(nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        for (int i = 0; i < 2; i++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 100, 60 + i);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            assert(nk_window_find(ctx, "masked_test")->scrollbar.y > 0);
+            test_end_frame(ctx);
+        }
+        assert(nav->activeWidget == last);
+
+        // It does when the mouse moves over it.
+        nk_console_set_active_widget(text_view);
+        nk_console_set_active_parent(nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(last);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 100, 60);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nav->activeWidget == text_view);
         nk_console_free(nav);
     }
 
