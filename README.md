@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Confirm Dialogs, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -88,6 +88,8 @@ nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_char
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
+nk_console* nk_console_confirm(nk_console* parent, const char* text, const char* yes_label, const char* no_label, nk_console_event on_yes, nk_console_event on_no, void* user_data);
+void nk_console_confirm_show(nk_console* confirm);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
@@ -127,6 +129,7 @@ nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expan
 
 // Utilities
 void nk_console_button_back(nk_console* button, void* user_data);
+void nk_console_confirm_onclick(nk_console* widget, void* confirm);
 nk_console* nk_console_get_top(nk_console* widget);
 int nk_console_get_widget_index(nk_console* widget);
 int nk_console_height(nk_console* widget);

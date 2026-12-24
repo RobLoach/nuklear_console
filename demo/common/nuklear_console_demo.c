@@ -187,11 +187,10 @@ static struct nk_style style_large;
 static struct nk_style style_small;
 static struct nk_style style_orange;
 
-void button_clicked(struct nk_console* button, void* user_data) {
+void quit_confirmed(struct nk_console* button, void* user_data) {
+    NK_UNUSED(button);
     NK_UNUSED(user_data);
-    if (strcmp(nk_console_get_label(button), "Quit Game") == 0) {
-        shouldClose = nk_true;
-    }
+    shouldClose = nk_true;
 }
 
 void exclude_other_checkbox(struct nk_console* unused, void* user_data) {
@@ -229,11 +228,6 @@ void nk_console_demo_show_message_from(struct nk_console* button, void* user_dat
     // The desired edge is passed through as user_data.
     nk_console_set_message_position(button, *(nk_console_message_position*)user_data);
     nk_console_show_message(button, nk_console_get_label(button));
-}
-
-void nk_console_quit_button_focused(struct nk_console* widget, void* user_data) {
-    NK_UNUSED(user_data);
-    nk_console_show_message(widget, "Are you sure you want to quit?");
 }
 
 void nk_console_file_action_changed(struct nk_console* widget, void* user_data) {
@@ -836,12 +830,15 @@ struct nk_console* nuklear_console_demo_init(struct nk_context* ctx, void* user_
         nk_console_demo_back(gallery);
     }
 
-    struct nk_console* quit_button = nk_console_button_onclick(console, "Quit Game", &button_clicked);
-    nk_console_add_event(quit_button, NK_CONSOLE_EVENT_FOCUS, &nk_console_quit_button_focused);
+    // Ask before quitting. Back acts as No.
+    struct nk_console* quit_confirm = nk_console_confirm(console, "Are you sure you want to quit?", "Quit", "Cancel", &quit_confirmed, NULL, NULL);
+    struct nk_console* quit_button = nk_console_button_onclick_handler(console, "Quit Game", &nk_console_confirm_onclick, quit_confirm, NULL);
 
     // Don't display the quit button on Emscripten.
     #ifdef PLATFORM_WEB
     quit_button->visible = nk_false;
+    #else
+    NK_UNUSED(quit_button);
     #endif
 
     return console;
