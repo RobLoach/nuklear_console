@@ -2101,7 +2101,16 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
         return nk_false;
     }
 
-    if (target->children != NULL) {
+    // Tiles are focused through their carousel, which can't be the active parent.
+    if (target->parent != NULL && target->parent->type == NK_CONSOLE_CAROUSEL) {
+        nk_console_carousel_set_selected_index(target->parent, nk_console_get_widget_index(target));
+        nk_console_set_active_widget(target->parent);
+        if (target->children == NULL) {
+            target = target->parent;
+        }
+    }
+
+    if (target->children != NULL && target->type != NK_CONSOLE_CAROUSEL) {
         nk_console_set_active_parent(target);
     }
     else {

@@ -138,6 +138,17 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Free all the siblings after the given widget.
+ */
+static void test_free_next_siblings(nk_console* widget, void* user_data) {
+    (void)user_data;
+    size_t next = (size_t)nk_console_get_widget_index(widget) + 1;
+    while (cvector_size(widget->parent->children) > next) {
+        nk_console_free(widget->parent->children[next]);
+    }
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -1081,6 +1092,77 @@ int main() {
         assert(cvector_size(carousel->children) == 1);
         test_render_frame(nav, NULL, NK_KEY_NONE);
 
+        nk_console_free(nav);
+    }
+
+    // nk_console_navigate_to_path() focuses a carousel and its tiles from the carousel's parent.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* screen = nk_console_button(nav, "Screen");
+        nk_console* top_button = nk_console_button(screen, "Top");
+        nk_console* carousel = nk_console_carousel(screen, "Games", 100);
+        nk_console_card(carousel, "Game 1", NULL);
+        nk_console_card(carousel, "Game 2", NULL);
+        nk_console* menu = nk_console_card(carousel, "Game 3", NULL);
+        nk_console_button(menu, "Play");
+
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(top_button);
+        assert(nk_console_navigate_to_path(nav, "Screen/Games") == nk_true);
+        assert(nk_console_active_parent(nav) == screen);
+        assert(screen->activeWidget == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_set_active_parent(nav);
+        assert(nk_console_navigate_to_path(nav, "Screen/Games/Game 2") == nk_true);
+        assert(nk_console_active_parent(nav) == screen);
+        assert(screen->activeWidget == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Leaving a tile's menu returns to that tile.
+        assert(nk_console_navigate_to_path(nav, "Screen/Games/Game 3") == nk_true);
+        assert(nk_console_active_parent(nav) == menu);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == screen);
+        assert(screen->activeWidget == carousel);
+        assert(nk_console_carousel_selected_index(carousel) == 2);
+        nk_console_free(nav);
+    }
+
+    // nk_console_carousel() scrolls to the tile that takes over when the focused one is disabled.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        for (int i = 0; i < 6; i++) {
+            nk_console_card(carousel, "Tile", NULL);
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_carousel_data*)carousel->data)->scroll_x == 0);
+        for (int i = 0; i < 5; i++) {
+            nk_console_set_disabled(carousel->children[i], nk_true);
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_carousel_selected_index(carousel) == 5);
+        assert(((nk_console_carousel_data*)carousel->data)->scroll_x > 0);
+        nk_console_free(nav);
+    }
+
+    // Clicking a carousel's tile can free the tiles after it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        nk_console* clear = nk_console_card(carousel, "Clear", NULL);
+        nk_console_add_event(clear, NK_CONSOLE_EVENT_CLICKED, &test_free_next_siblings);
+        for (int i = 0; i < 5; i++) {
+            nk_console_card(carousel, "Tile", NULL);
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(carousel->children) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
         nk_console_free(nav);
     }
 
