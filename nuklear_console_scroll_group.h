@@ -128,6 +128,17 @@ static nk_bool nk_console_scroll_group_at_edge(nk_console* group, int direction)
     if (active->type == NK_CONSOLE_SCROLL_GROUP && active->data != NULL) {
         return nk_console_scroll_group_at_edge(active, direction);
     }
+
+    // A list view may still move to another item that its search doesn't filter out.
+    if (active->type == NK_CONSOLE_LIST_VIEW && active->data != NULL) {
+        nk_console_list_view_data* list = (nk_console_list_view_data*)active->data;
+        const char* filter = list->searchable ? list->search_buffer : NULL;
+        for (int i = (int)list->selected + direction; i >= 0 && i < (int)list->row_count; i += direction) {
+            if (nk_console_list_view_item_matches(list->get_label_callback(active, (nk_uint)i), filter)) {
+                return nk_false;
+            }
+        }
+    }
     return nk_true;
 }
 
