@@ -421,7 +421,10 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             top_data->up_down_repeat_timer = 0;
         }
 
-        if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&top->ctx->input, NK_KEY_SCROLL_UP)) {
+        if (nk_console_context_menu_check(widget)) {
+            top_data->input_processed = nk_true;
+        }
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&top->ctx->input, NK_KEY_SCROLL_UP)) {
             // Page up: jump selection up by rows_visible items (in display space).
             if (sel_disp > 0) {
                 nk_uint new_disp = (nk_uint)NK_MAX(0, (int)sel_disp - (int)rows_visible);

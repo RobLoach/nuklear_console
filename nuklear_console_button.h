@@ -163,6 +163,11 @@ NK_API struct nk_rect nk_console_button_render(nk_console* console) {
                 nk_console_set_active_parent(console);
             }
         }
+
+        // Choosing an action from a context menu closes it, unless the action navigated elsewhere.
+        if (console->type == NK_CONSOLE_BUTTON && console->parent != NULL && console->parent->type == NK_CONSOLE_CONTEXT_MENU && nk_console_active_parent(console) == console->parent) {
+            nk_console_context_menu_close(console->parent);
+        }
     }
 
     if (console->disabled) {
