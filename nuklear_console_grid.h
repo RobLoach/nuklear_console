@@ -280,6 +280,9 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
         for (int i = line_start; i < line_end; ++i) {
             line_widgets += NK_MAX(console->children[i]->columns, 1);
         }
+
+        // Count the missing cells of a shorter last line too, so that its cells line up with the lines above.
+        line_widgets += columns - (line_end - line_start);
         nk_layout_row_begin(console->ctx, NK_DYNAMIC, line_height, line_widgets);
 
         struct nk_rect line_bounds = nk_layout_widget_bounds(console->ctx);
@@ -290,12 +293,15 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
             grid_bounds.h = line_bounds.y + line_bounds.h - grid_bounds.y;
         }
 
-        // Focus the child that the mouse moves over.
+        // Focus the child that the mouse moves over, considering how far the window is scrolled.
+        nk_uint scroll_x, scroll_y;
+        nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
+        struct nk_rect hover_bounds = nk_rect(line_bounds.x - (float)scroll_x, line_bounds.y - (float)scroll_y, line_bounds.w, line_bounds.h);
         if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
             line_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
-            nk_input_is_mouse_hovering_rect(input, line_bounds)) {
+            nk_input_is_mouse_hovering_rect(input, hover_bounds)) {
             nk_console_set_active_widget(console);
-            int column = (int)((input->mouse.pos.x - line_bounds.x) / line_bounds.w * (float)columns);
+            int column = (int)((input->mouse.pos.x - hover_bounds.x) / hover_bounds.w * (float)columns);
             int index = line_start + NK_CLAMP(0, column, columns - 1);
             if (index < numChildren && nk_console_selectable(console->children[index])) {
                 data->activeChild = index;

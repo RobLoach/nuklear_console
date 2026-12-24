@@ -1050,7 +1050,9 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
     nk_bool up_down_repeat_fire = nk_false;
     if (up_held || down_held) {
-        if (top->ctx->delta_time_seconds > 0) {
+        // Grids already navigate on behalf of their cells, so don't advance the timers twice.
+        nk_bool grid_cell = widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID;
+        if (top->ctx->delta_time_seconds > 0 && !grid_cell) {
             data->up_down_hold_timer += top->ctx->delta_time_seconds;
             data->up_down_repeat_timer += top->ctx->delta_time_seconds;
             // 0.045s initial delay. Speeding up gradually
