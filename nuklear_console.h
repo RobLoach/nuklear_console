@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_CYCLE,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
@@ -488,6 +489,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
 #include "nuklear_console_combobox.h"
+#include "nuklear_console_cycle.h"
 #include "nuklear_console_datetime.h"
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
@@ -735,6 +737,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_checkbox.h"
 #include "nuklear_console_color.h"
 #include "nuklear_console_combobox.h"
+#include "nuklear_console_cycle.h"
 #include "nuklear_console_datetime.h"
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
@@ -1304,6 +1307,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_CYCLE: return "cycle";
         default: return "unknown";
     }
 }
