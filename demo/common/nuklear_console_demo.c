@@ -125,6 +125,9 @@ static nk_bool checkbox4 = nk_false;
 static nk_bool checkbox5 = nk_false;
 static nk_bool checkbox6 = nk_true;
 
+// Scroll Group
+static int scroll_group_volume = 50;
+
 // Chart
 static const float chart_line_values[] = {0.1f, 0.5f, 0.3f, 0.9f, 0.4f, 0.7f, 0.2f, 0.8f};
 static const float chart_col_values[] = {0.6f, 0.3f, 0.8f, 0.1f, 0.5f, 0.9f, 0.4f, 0.7f};
@@ -629,6 +632,27 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_label(tree3, "A label inside the Language tree");
 
         nk_console_demo_back(tree_button);
+    }
+
+    // Scroll Group
+    struct nk_console* scroll_group_button = nk_console_button(layout, "Scroll Group");
+    {
+        nk_console_label(scroll_group_button, "Up and Down move through the group");
+        struct nk_console* group = nk_console_scroll_group(scroll_group_button, 4);
+        nk_console_checkbox(group, "Fullscreen", &options_fullscreen);
+        nk_console_checkbox(group, "V-Sync", &options_vsync);
+        nk_console_checkbox(group, "Mute", &options_mute);
+        nk_console_checkbox(group, "Invert Y", &options_invert_y);
+        nk_console_checkbox(group, "Subtitles", &options_subtitles);
+        struct nk_console* row = nk_console_row_begin(group);
+        nk_console_button(row, "Apply");
+        nk_console_button(row, "Reset");
+        nk_console_row_end(row);
+        nk_console_slider_int(group, "Volume", 0, &scroll_group_volume, 100, 5);
+        nk_console_radio(group, "Easy", &tree_option1);
+        nk_console_radio(group, "Medium", &tree_option1);
+        nk_console_radio(group, "Hard", &tree_option1);
+        nk_console_demo_back(scroll_group_button);
     }
 
     // Horizontal Rule
