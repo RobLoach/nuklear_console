@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Gamepad Tester, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
 
 ### Themes
 
@@ -94,6 +94,7 @@ nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* d
 nk_console* nk_console_file(nk_console* parent, const char* label, char* file_path_buffer, int file_path_buffer_size);
 nk_console* nk_console_file_action(nk_console* parent, const char* label, char* file_path_buffer, int file_path_buffer_size);
 nk_console* nk_console_file_add_entry(nk_console* parent, const char* path, nk_bool is_directory);
+nk_console* nk_console_gamepad_tester(nk_console* parent, int gamepad_number, int height);
 nk_console* nk_console_image(nk_console* parent, struct nk_image image);
 nk_console* nk_console_image_color(nk_console* parent, struct nk_image image, struct nk_color color);
 nk_console* nk_console_input(nk_console* parent, const char* label, int gamepad_number, int* out_gamepad_number, enum nk_gamepad_button* out_gamepad_button, nk_rune* out_key, enum nk_buttons* out_mouse_button);
@@ -184,6 +185,7 @@ void nk_console_check_up_down(nk_console* widget);
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_H`: Path to the tinydir header when using the tinydir file backend
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_SKIP`: Define to skip the tinydir header include (provide your own include before)
 - `NK_CONSOLE_INPUT_TIMER`: Seconds to wait for input before timing out in the input widget
+- `NK_CONSOLE_GAMEPAD_TESTER_HEIGHT`: Default height, in pixels, of the gamepad tester widget when created with a height of `0`. Defaults to `120`.
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY

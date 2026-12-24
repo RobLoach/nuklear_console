@@ -138,6 +138,28 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Render one frame of the given console, and count the filled circles at least as wide as given drawn in the given color.
+ */
+static int test_count_filled_circles(nk_console* console, struct nk_color color, int min_width) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "circle_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    int count = 0;
+    const struct nk_command* cmd;
+    nk_foreach(cmd, ctx) {
+        if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
+            const struct nk_command_circle_filled* circle = (const struct nk_command_circle_filled*)cmd;
+            if (circle->w >= min_width && circle->color.r == color.r && circle->color.g == color.g && circle->color.b == color.b && circle->color.a == color.a) {
+                count++;
+            }
+        }
+    }
+    nk_clear(ctx);
+    return count;
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -923,6 +945,133 @@ int main() {
         assert(nk_console_layout_height(chart_col) == 120.0f);
     }
 
+    // nk_console_gamepad_tester()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        assert(nav != NULL);
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        nk_console_set_gamepads(nav, &gamepads);
+        #endif
+
+        // Any gamepad, with the default height.
+        nk_console* tester = nk_console_gamepad_tester(nav, -1, 0);
+        assert(tester != NULL);
+        assert(tester->type == NK_CONSOLE_GAMEPAD_TESTER);
+        assert(tester->selectable == nk_false);
+        assert(nk_console_height(tester) == NK_CONSOLE_GAMEPAD_TESTER_HEIGHT);
+        assert(nk_console_gamepad_tester_get_gamepad(tester) == -1);
+
+        // A specific gamepad, with a custom height.
+        nk_console* tester_one = nk_console_gamepad_tester(nav, 1, 80);
+        assert(tester_one != NULL);
+        assert(nk_console_height(tester_one) == 80);
+        assert(nk_console_gamepad_tester_get_gamepad(tester_one) == 1);
+
+        // Any negative gamepad number means any gamepad.
+        nk_console_gamepad_tester_set_gamepad(tester_one, -5);
+        assert(nk_console_gamepad_tester_get_gamepad(tester_one) == -1);
+        nk_console_gamepad_tester_set_gamepad(tester_one, 1);
+        assert(nk_console_gamepad_tester_get_gamepad(tester_one) == 1);
+
+        // Nothing is held while no gamepads are available.
+        for (int button = NK_GAMEPAD_BUTTON_FIRST; button < NK_GAMEPAD_BUTTON_LAST; button++) {
+            assert(nk_console_gamepad_tester_button_down(tester, (enum nk_gamepad_button)button) == nk_false);
+        }
+        for (int axis = NK_GAMEPAD_AXIS_FIRST; axis < NK_GAMEPAD_AXIS_LAST; axis++) {
+            assert(nk_console_gamepad_tester_axis(tester, (enum nk_gamepad_axis)axis) == 0.0f);
+        }
+
+        // Render with no gamepads: only the two stick dots of each tester use the text color.
+        int unlit = test_count_filled_circles(nav, ctx->style.text.color, 0);
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        assert(unlit == 4);
+        #else
+        assert(unlit == 0);
+        #endif
+
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Inject button and axis state into gamepad 1.
+        gamepads.gamepads[1].available = nk_true;
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_A, nk_true);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_LB, nk_true);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_X, 0.5f);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_Y, -2.0f);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_TRIGGER, -0.5f);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_RIGHT_TRIGGER, 0.75f);
+
+        // Keep the previous state the same so the console doesn't see a press or release.
+        gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
+
+        // Both the "any" tester and the gamepad 1 tester see the held buttons.
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_A) == nk_true);
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_LB) == nk_true);
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_B) == nk_false);
+        assert(nk_console_gamepad_tester_button_down(tester_one, NK_GAMEPAD_BUTTON_A) == nk_true);
+        assert(nk_console_gamepad_tester_button_down(tester_one, NK_GAMEPAD_BUTTON_START) == nk_false);
+
+        // Out-of-range buttons and axes are never held.
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_INVALID) == nk_false);
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_LAST) == nk_false);
+        assert(nk_console_gamepad_tester_axis(tester, NK_GAMEPAD_AXIS_INVALID) == 0.0f);
+        assert(nk_console_gamepad_tester_axis(tester, NK_GAMEPAD_AXIS_LAST) == 0.0f);
+
+        // Axes are clamped: sticks to -1..1, triggers to 0..1.
+        assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_LEFT_X) == 0.5f);
+        assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_LEFT_Y) == -1.0f);
+        assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_LEFT_TRIGGER) == 0.0f);
+        assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_RIGHT_TRIGGER) == 0.75f);
+        assert(nk_console_gamepad_tester_axis(tester, NK_GAMEPAD_AXIS_RIGHT_TRIGGER) == 0.75f);
+
+        // The held A button lights up in both testers.
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit + 2);
+
+        // Holding a stick down lights up its ring, which is wider than any other circle.
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 0);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_true);
+        gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 2);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_false);
+        gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
+
+        // A disabled tester is dimmed.
+        nk_console_set_disabled(tester_one, nk_true);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit / 2 + 1);
+        nk_console_set_disabled(tester_one, nk_false);
+
+        // A tester for another gamepad doesn't see gamepad 1's state.
+        nk_console_gamepad_tester_set_gamepad(tester_one, 0);
+        assert(nk_console_gamepad_tester_button_down(tester_one, NK_GAMEPAD_BUTTON_A) == nk_false);
+        assert(nk_console_gamepad_tester_axis(tester_one, NK_GAMEPAD_AXIS_LEFT_X) == 0.0f);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit + 1);
+
+        // Release everything.
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_A, nk_false);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_LB, nk_false);
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_A) == nk_false);
+        nk_zero(gamepads.gamepads[1].axes, sizeof(gamepads.gamepads[1].axes));
+        gamepads.gamepads[1].buttons_prev = 0;
+        gamepads.gamepads[1].available = nk_false;
+        #else
+        // Without gamepad support, nothing is ever held.
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_A) == nk_false);
+        #endif
+
+        // Without gamepads attached, the tester still renders.
+        nk_console_set_gamepads(nav, NULL);
+        assert(nk_console_gamepad_tester_button_down(tester, NK_GAMEPAD_BUTTON_A) == nk_false);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == 0);
+
+        // Focus can move off of a tester that was made selectable, even without gamepads attached.
+        nk_console* below = nk_console_button(nav, "Below");
+        tester->selectable = nk_true;
+        nk_console_set_active_widget(tester);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+
+        // Freeing the console frees the testers.
+        nk_console_free(nav);
+    }
+
     // nk_console_rule_horizontal()
     {
         static struct nk_color rule_color = {200, 200, 200, 255};
@@ -1466,6 +1615,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_GAMEPAD_TESTER), "gamepad_tester") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
