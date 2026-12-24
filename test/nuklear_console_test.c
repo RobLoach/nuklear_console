@@ -860,6 +860,17 @@ int main() {
         test_end_frame(ctx);
         assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Select  B/Esc: Back") == 0);
 
+        // A time shows how to edit it, then its controls while editing.
+        int hour = 1, minute = 2;
+        nk_console_set_active_parent(status);
+        nk_console_set_active_widget(nk_console_time(status, "Time", &hour, &minute, NULL));
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Edit") == 0);
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Change  Left/Right: Switch  A/Enter: Done") == 0);
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(strcmp(top_data->status_bar_text, "Up/Down: Move  A/Enter: Edit") == 0);
+
         nk_console_free(status);
     }
 

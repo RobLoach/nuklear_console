@@ -1426,7 +1426,9 @@ static const char* nk_console_status_bar_hint(nk_console* widget) {
         case NK_CONSOLE_KNOB_FLOAT: return "Left/Right: Change";
         case NK_CONSOLE_ROW: return "Left/Right: Switch  A/Enter: Select";
         case NK_CONSOLE_TEXTEDIT:
-        case NK_CONSOLE_COLOR: return "A/Enter: Edit";
+        case NK_CONSOLE_COLOR:
+        case NK_CONSOLE_DATE:
+        case NK_CONSOLE_TIME: return "A/Enter: Edit";
         case NK_CONSOLE_TEXTEDIT_TEXT: return "A/Enter: Done";
         case NK_CONSOLE_FILE: return "A/Enter: Browse";
         case NK_CONSOLE_INPUT: return "A/Enter: Rebind";
@@ -1472,13 +1474,18 @@ static void nk_console_check_status_bar(nk_console* console) {
 
     // Build the controls text: navigation, the widget's controls, and going back.
     char text[NK_CONSOLE_STATUS_BAR_MAX_LENGTH + 1];
+    // While editing a date or time, Up/Down and going back are captured by the widget.
     const char* hint = nk_console_status_bar_hint(widget);
-    int length = nk_console_status_bar_append(text, 0, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "Up/Down: Move");
+    nk_bool editing = (widget->type == NK_CONSOLE_DATE || widget->type == NK_CONSOLE_TIME) && ((nk_console_datetime_data*)widget->data)->editing;
+    if (editing) {
+        hint = "Left/Right: Switch  A/Enter: Done";
+    }
+    int length = nk_console_status_bar_append(text, 0, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, editing ? "Up/Down: Change" : "Up/Down: Move");
     if (hint != NULL) {
         length = nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "  ");
         length = nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, hint);
     }
-    if (data->active_parent != console) {
+    if (data->active_parent != console && !editing) {
         nk_console_status_bar_append(text, length, NK_CONSOLE_STATUS_BAR_MAX_LENGTH, "  B/Esc: Back");
     }
 
