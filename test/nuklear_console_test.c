@@ -1591,6 +1591,11 @@ int main() {
         assert(((nk_console_top_data*)nav->data)->breadcrumb == NULL);
         test_render_frame(nav, NULL, NK_KEY_NONE);
 
+        // Freeing the header directly removes it from the console.
+        nk_console_free(nk_console_set_breadcrumb(nav, nk_true));
+        assert(((nk_console_top_data*)nav->data)->breadcrumb == NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
         // Freeing the console also frees the header.
         nk_console_set_breadcrumb(nav, nk_true);
         test_render_frame(nav, NULL, NK_KEY_NONE);

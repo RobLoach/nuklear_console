@@ -1821,6 +1821,9 @@ NK_API void nk_console_free(nk_console* console) {
         if (top_data->scroll_to_widget == console) {
             top_data->scroll_to_widget = NULL;
         }
+        if (top_data->breadcrumb == console) {
+            top_data->breadcrumb = NULL;
+        }
         if (top_data->tooltip_last != NULL && top_data->tooltip_last == console->tooltip) {
             top_data->tooltip_last = NULL;
         }
