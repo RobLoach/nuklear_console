@@ -91,7 +91,7 @@ NK_API int nk_console_pagination_page_count(nk_console* pagination) {
             count++;
         }
     }
-    return count <= 0 ? 1 : (count + data->items_per_page - 1) / data->items_per_page;
+    return count <= 0 ? 1 : (count - 1) / data->items_per_page + 1;
 }
 
 NK_API int nk_console_pagination_page(nk_console* pagination) {

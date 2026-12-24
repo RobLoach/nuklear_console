@@ -2230,6 +2230,19 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
+    // nk_console_pagination() with a huge page size shows everything on a single page.
+    {
+        nk_console* screen = nk_console_button(console, "Pagination Single Page Screen");
+        nk_console* pagination = nk_console_pagination(screen, 0x7fffffff);
+        nk_console_button(pagination, "A");
+        nk_console_button(pagination, "B");
+        nk_console* last = nk_console_button(pagination, "C");
+        assert(nk_console_pagination_page_count(pagination) == 1);
+        assert(nk_console_pagination_page(pagination) == 0);
+        assert(nk_console_is_visible(last));
+        nk_console_free(screen);
+    }
+
     // Containers hide widgets without touching the user's visible flag.
     {
         nk_console* screen = nk_console_button(console, "Container Visibility Screen");
