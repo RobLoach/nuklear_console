@@ -1856,6 +1856,272 @@ int main() {
         nk_console_free(screen);
     }
 
+    // nk_console_sidebar()
+    {
+        nk_console* screen = nk_console_button(console, "Sidebar Screen");
+        nk_console* above = nk_console_button(screen, "Above");
+        nk_console* sidebar = nk_console_sidebar(screen);
+        assert(sidebar != NULL);
+        assert(sidebar->type == NK_CONSOLE_SIDEBAR);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_SIDEBAR), "sidebar") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_SIDEBAR_ITEM), "sidebar_item") == 0);
+
+        // Without items, there's nothing to select or focus.
+        assert(nk_console_sidebar_selected_index(sidebar) == -1);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == NULL);
+        assert(!nk_console_selectable(sidebar));
+
+        // The width of the list is clamped.
+        assert(nk_console_sidebar_get_ratio(sidebar) > 0.29f && nk_console_sidebar_get_ratio(sidebar) < 0.31f);
+        nk_console_sidebar_set_ratio(sidebar, 2.0f);
+        assert(nk_console_sidebar_get_ratio(sidebar) > 0.94f && nk_console_sidebar_get_ratio(sidebar) < 0.96f);
+        nk_console_sidebar_set_ratio(sidebar, 0.4f);
+
+        // The first item starts out selected.
+        nk_console* video = nk_console_sidebar_item(sidebar, "Video");
+        nk_console* audio = nk_console_sidebar_item(sidebar, "Audio");
+        nk_console* empty = nk_console_sidebar_item(sidebar, "Empty");
+        nk_console* below = nk_console_button(screen, "Below");
+        assert(video != NULL && audio != NULL && empty != NULL);
+        assert(video->type == NK_CONSOLE_SIDEBAR_ITEM);
+        assert(nk_console_selectable(sidebar));
+        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(nk_console_sidebar_selected(video) && !nk_console_sidebar_selected(audio));
+
+        // Widgets added to an item are its children, rather than siblings of the sidebar.
+        nk_bool fullscreen = nk_false;
+        int volume = 50;
+        nk_console* v1 = nk_console_checkbox(video, "Fullscreen", &fullscreen);
+        nk_console* v2 = nk_console_button(video, "V2");
+        nk_console* a1 = nk_console_slider_int(audio, "Volume", 0, &volume, 100, 1);
+        nk_console_button(audio, "A2");
+        assert(v1->parent == video && a1->parent == audio);
+        assert(cvector_size(video->children) == 2);
+        assert(cvector_size(screen->children) == 3);
+        assert(nk_console_get_widget_index(below) == 2);
+
+        // Selecting an item triggers the changed event.
+        int changed = 0;
+        nk_console_add_event_handler(sidebar, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        nk_console_sidebar_set_selected_index(sidebar, 1);
+        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == audio);
+        assert(changed == 1);
+        nk_console_sidebar_set_selected_index(sidebar, 1);
+        nk_console_sidebar_set_selected_index(sidebar, 99);
+        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        assert(changed == 1);
+        nk_console_sidebar_set_selected(empty);
+        assert(nk_console_sidebar_selected(empty) && !nk_console_sidebar_selected(audio));
+        assert(changed == 2);
+        nk_console_sidebar_set_selected(video);
+        assert(changed == 3);
+
+        // Clear any pending messages, so that Back isn't used to dismiss them.
+        cvector_clear(((nk_console_top_data*)console->data)->messages);
+
+        // Up/Down move between the items while the list is focused, and off the sidebar from the ends.
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(sidebar);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        assert(screen->activeWidget == sidebar);
+        assert(changed == 4);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_selected_index(sidebar) == 2);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_selected_index(sidebar) == 2);
+        assert(screen->activeWidget == below);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == sidebar);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(screen->activeWidget == sidebar);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == above);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(screen->activeWidget == sidebar);
+        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+
+        // Right moves focus into the selected item, where Up/Down move between its widgets.
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        assert(video->activeWidget == v1);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(video->activeWidget == v2);
+        assert(screen->activeWidget == sidebar);
+        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(video->activeWidget == v2);
+        assert(screen->activeWidget == sidebar);
+
+        // Left returns focus to the list, and A moves back to the widget that was focused.
+        test_tap_key(console, NK_KEY_LEFT, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        test_tap_key(console, NK_KEY_ENTER, nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        assert(video->activeWidget == v2);
+
+        // Widgets that use Left keep it, and Back still returns focus to the list without leaving the screen.
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(video->activeWidget == v1);
+        fullscreen = nk_true;
+        test_tap_key(console, NK_KEY_LEFT, nk_false);
+        assert(fullscreen == nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        assert(nk_console_active_parent(console) == screen);
+        assert(screen->activeWidget == sidebar);
+
+        // While the list is focused, the item's widgets don't take any input.
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        assert(fullscreen == nk_false);
+        test_tap_key(console, NK_KEY_LEFT, nk_false);
+        assert(fullscreen == nk_false);
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+
+        // An item without any widgets can't be focused.
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == empty);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        assert(screen->activeWidget == sidebar);
+
+        // Left/Right change a slider within an item.
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == audio);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(audio->activeWidget == a1);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(volume == 51);
+        test_tap_key(console, NK_KEY_LEFT, nk_false);
+        assert(volume == 50);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+
+        // Focus can be moved programmatically.
+        nk_console_set_active_widget(above);
+        nk_console_sidebar_set_detail_focused(sidebar, nk_false);
+        assert(screen->activeWidget == sidebar && !nk_console_sidebar_detail_focused(sidebar));
+        nk_console_sidebar_set_detail_focused(sidebar, nk_true);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+
+        // Moving focus off the sidebar returns it to the list.
+        nk_console_set_active_widget(above);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+
+        // Navigating back from a widget within an item returns focus to that widget.
+        nk_console* sub = nk_console_button(video, "Sub");
+        nk_console_button(sub, "Sub Child");
+        nk_console_sidebar_set_selected(video);
+        nk_console_set_active_widget(sub);
+        nk_console_sidebar_set_detail_focused(sidebar, nk_true);
+        test_tap_key(console, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(console) == sub);
+        nk_console_sidebar_set_selected(audio);
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(console) == screen);
+        assert(screen->activeWidget == sidebar);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        assert(video->activeWidget == sub);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+
+        // Back from the list leaves the screen.
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        test_tap_key(console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(console) == console);
+        nk_console_set_active_parent(screen);
+        nk_console_set_active_widget(sidebar);
+
+        // Disabled items are skipped.
+        nk_console_set_disabled(audio, nk_true);
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == empty);
+        test_tap_key(console, NK_KEY_UP, nk_false);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        nk_console_set_disabled(audio, nk_false);
+
+        // A disabled sidebar doesn't take any input.
+        nk_console_set_disabled(sidebar, nk_true);
+        assert(!nk_console_selectable(sidebar));
+        test_tap_key(console, NK_KEY_DOWN, nk_false);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        nk_console_set_disabled(sidebar, nk_false);
+        nk_console_set_active_widget(sidebar);
+
+        // When the selected item is hidden, the first visible item is selected.
+        nk_console_sidebar_set_selected(audio);
+        audio->visible = nk_false;
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        audio->visible = nk_true;
+
+        // An explicit height is respected.
+        nk_console_set_height(sidebar, 120);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        nk_console_set_height(sidebar, 0);
+
+        // Freeing a widget within an item removes it from the item.
+        nk_console_free(v2);
+        assert(cvector_size(video->children) == 2);
+
+        // Freeing the selected item selects the first remaining one.
+        nk_console_sidebar_set_selected(audio);
+        nk_console_free(audio);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        assert(cvector_size(sidebar->children) == 2);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+
+        // Freeing an item's children keeps the item and the selection.
+        nk_console_free_children(video);
+        assert(video->children == NULL);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        nk_console* again = nk_console_button(video, "Again");
+        test_tap_key(console, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar) && video->activeWidget == again);
+
+        // Freeing the sidebar's children frees all the items.
+        nk_console_free_children(sidebar);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == NULL);
+        assert(!nk_console_selectable(sidebar));
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        assert(cvector_size(screen->children) == 3);
+
+        // Freeing a screen with a sidebar frees everything.
+        nk_console* sidebar2 = nk_console_sidebar(screen);
+        nk_console_button(nk_console_sidebar_item(sidebar2, "X"), "X1");
+        nk_console_button(nk_console_sidebar_item(sidebar2, "Y"), "Y1");
+        test_render_frame(console, NULL, NK_KEY_NONE);
+        nk_console_set_active_parent(console);
+        nk_console_free(screen);
+        test_render_frame(console, NULL, NK_KEY_NONE);
+    }
+
+    // A sidebar fills the window's height, without making the window scroll.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sidebar = nk_console_sidebar(nav);
+        nk_console_button(nk_console_sidebar_item(sidebar, "Item"), "Button");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_top_data*)nav->data)->drag_scroll_max_y == 0);
+        nk_console_free(nav);
+    }
+
     // nk_console_remove_event_handler()
     {
         nk_console* label = nk_console_label(console, "Remove Event Handler");
