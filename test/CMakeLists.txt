@@ -32,6 +32,8 @@ target_link_libraries(nuklear_console_test PUBLIC
     pntr
     pntr_nuklear
 )
+# Build against the vendored Nuklear rather than pntr_nuklear's copy.
+target_compile_definitions(nuklear_console_test PRIVATE PNTR_NUKLEAR_NUKLEAR_H="${PROJECT_SOURCE_DIR}/vendor/Nuklear/nuklear.h")
 if (NUKLEAR_CONSOLE_TINTED)
     target_link_libraries(nuklear_console_test PUBLIC nuklear_tinted)
     target_compile_definitions(nuklear_console_test PRIVATE NK_CONSOLE_TEST_THEME)
