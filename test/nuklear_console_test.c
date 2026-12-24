@@ -745,6 +745,117 @@ int main() {
         assert(image != NULL);
     }
 
+    // nk_console_card()
+    {
+        nk_console* card = nk_console_card(console, "Slot 1", "3h 12m - Forest");
+        assert(card != NULL);
+        assert(card->type == NK_CONSOLE_CARD);
+        assert(card->selectable == nk_true);
+        assert(strcmp(nk_console_get_label(card), "Slot 1") == 0);
+        assert(strcmp(nk_console_card_get_subtitle(card), "3h 12m - Forest") == 0);
+
+        // Cards are taller than a regular row.
+        assert(nk_console_height(card) > 0);
+        assert(nk_console_layout_height(card) > nk_console_layout_height(console->children[0]));
+
+        nk_console_card_set_subtitle(card, "Empty");
+        assert(strcmp(nk_console_card_get_subtitle(card), "Empty") == 0);
+        nk_console_card_set_subtitle(card, NULL);
+        assert(nk_console_card_get_subtitle(card) == NULL);
+
+        // nk_console_card_image()
+        nk_console* image_card = nk_console_card_image(console, "Slot 2", "1h 05m - Cave", pntr_image_nk(image_value));
+        assert(image_card != NULL);
+        assert(image_card->type == NK_CONSOLE_CARD);
+        assert(((nk_console_button_data*)image_card->data)->has_image == nk_true);
+        assert(nk_console_button_get_image(image_card).handle.ptr == pntr_image_nk(image_value).handle.ptr);
+
+        // A disabled card renders faded.
+        nk_console_card(console, "Slot 3", "Locked")->disabled = nk_true;
+    }
+
+    // nk_console_card() acts like a button: clicking it triggers its event, or opens its menu.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int clicked = 0;
+        nk_console* card = nk_console_card(nav, "Card", "Click me");
+        nk_console_add_event_handler(card, NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked, NULL);
+        nk_console* menu = nk_console_card(nav, "Menu", "Has children");
+        nk_console* child = nk_console_button(menu, "Child");
+        nk_console_button_onclick(menu, "Back", &nk_console_button_back);
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_get_active_widget(nav) == card);
+
+        // Clicking triggers the event.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicked == 1);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Clicking a card with children opens its menu.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_active_widget(nav) == menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(menu->activeWidget == child);
+
+        // Back leaves the menu.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(clicked == 1);
+
+        // Freeing a card frees its children.
+        nk_console_free(menu);
+        assert(cvector_size(nav->children) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        nk_console_free(nav);
+    }
+
+    // nk_console_card() draws its text over its button when the window is scrolled, and within its column in a row.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        for (int i = 0; i < 10; i++) {
+            nk_console_card(nav, "Above", NULL);
+        }
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_card(row, "Left", NULL)->alignment = NK_TEXT_RIGHT;
+        nk_console_card(row, "Right", NULL);
+        nk_console_row_end(row);
+        nk_console_set_active_widget(row);
+        ((nk_console_top_data*)nav->data)->scroll_to_widget = row;
+
+        // The first frame scrolls to the row, and the second one draws it there.
+        const struct nk_command* cmd = NULL;
+        const struct nk_command_text* left = NULL;
+        const struct nk_command_text* right = NULL;
+        for (int frame = 0; frame < 2; frame++) {
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "card_scroll_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+            if (frame == 1) {
+                nk_foreach(cmd, ctx) {
+                    if (cmd->type == NK_COMMAND_TEXT) {
+                        const struct nk_command_text* text = (const struct nk_command_text*)cmd;
+                        if (strcmp(text->string, "Left") == 0) {
+                            left = text;
+                        }
+                        else if (strcmp(text->string, "Right") == 0) {
+                            right = text;
+                        }
+                    }
+                }
+                assert(left != NULL && right != NULL);
+                assert(left->y > 0 && left->y < 200);
+                assert(left->x < 145);
+                assert(right->x > 145);
+            }
+            test_end_frame(ctx);
+        }
+        nk_console_free(nav);
+    }
+
     // nk_console_show_message()
     {
         nk_console_show_message(console, "This is an info message");
@@ -1465,6 +1576,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_BUTTON), "button") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CARD), "card") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
 
         // Out-of-range values fall back to "unknown".
