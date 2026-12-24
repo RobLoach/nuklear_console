@@ -124,9 +124,9 @@ static void nk_console_tree_collapse_siblings(nk_console* tree) {
         return;
     }
 
-    nk_console** siblings = tree->parent->children;
-    for (size_t i = 0; i < cvector_size(siblings); i++) {
-        nk_console* sibling = siblings[i];
+    // The change events may add or remove widgets, so always go through the parent's current children.
+    for (size_t i = 0; i < cvector_size(tree->parent->children); i++) {
+        nk_console* sibling = tree->parent->children[i];
         if (sibling == tree || sibling->type != NK_CONSOLE_TREE || sibling->data == NULL || sibling->container != tree->container) {
             continue;
         }
