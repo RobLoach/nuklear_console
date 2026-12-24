@@ -2111,6 +2111,17 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
+    // A sidebar fills the window's height, without making the window scroll.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sidebar = nk_console_sidebar(nav);
+        nk_console_button(nk_console_sidebar_item(sidebar, "Item"), "Button");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(((nk_console_top_data*)nav->data)->drag_scroll_max_y == 0);
+        nk_console_free(nav);
+    }
+
     // nk_console_remove_event_handler()
     {
         nk_console* label = nk_console_label(console, "Remove Event Handler");

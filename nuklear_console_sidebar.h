@@ -238,7 +238,8 @@ static float nk_console_sidebar_height(nk_console* sidebar) {
 
     nk_console_sidebar_data* data = (nk_console_sidebar_data*)sidebar->data;
     struct nk_panel* layout = sidebar->ctx->current->layout;
-    float remaining = layout->bounds.y + layout->bounds.h - (layout->at_y + layout->row.height);
+    // The row's spacing is also part of the content, so leave room for it to keep the window from scrolling.
+    float remaining = layout->bounds.y + layout->bounds.h - (layout->at_y + layout->row.height) - sidebar->ctx->style.window.spacing.y;
     return NK_MAX(remaining, data->list_height);
 }
 
