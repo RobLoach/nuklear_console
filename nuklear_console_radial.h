@@ -344,6 +344,11 @@ NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial) {
     float inner = radius * NK_CONSOLE_RADIAL_INNER_RADIUS;
     int count = nk_console_radial_count(radial);
 
+    // The highlighted item may have been freed since the last frame.
+    if (data->selected >= count) {
+        data->selected = -1;
+    }
+
     if (!top_data->input_processed) {
         struct nk_input* in = &ctx->input;
         float x, y;
