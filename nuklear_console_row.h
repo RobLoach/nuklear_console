@@ -239,8 +239,12 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
             nk_console_row_pick_nearest_selectable_child(console);
         }
 
-        nk_console_row_check_left_right(console, top);
-        nk_console_check_up_down(console);
+        // While initials are being edited, leave the input for them to handle.
+        active_child = nk_console_row_active_child(console);
+        if (active_child == NULL || !nk_console_initials_editing(active_child)) {
+            nk_console_row_check_left_right(console, top);
+            nk_console_check_up_down(console);
+        }
         nk_console* active = nk_console_get_active_widget(console);
 
         // Attempt to accurately move vertically if the new widget is also a row.

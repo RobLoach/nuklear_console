@@ -1661,6 +1661,28 @@ int main() {
         assert(strcmp(name, "ZOX") == 0);
         nk_console_set_disabled(initials, nk_false);
 
+        // Within a row, the slots take the directional input while editing, rather than the row.
+        nk_console* initials_row = nk_console_row_begin(initials_console);
+        char row_name[3] = "AA";
+        nk_console* row_initials = nk_console_initials(initials_row, NULL, row_name, 2);
+        nk_console_button(initials_row, "Next");
+        nk_console_row_end(initials_row);
+        nk_console_row_data* row_data = (nk_console_row_data*)initials_row->data;
+        nk_console_initials_data* row_initials_data = (nk_console_initials_data*)row_initials->data;
+        nk_console_set_active_widget(initials_row);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
+        assert(row_initials_data->editing == nk_true);
+        test_tap_key(initials_console, NK_KEY_UP, nk_false);
+        assert(strcmp(row_name, "BA") == 0);
+        assert(initials_console->activeWidget == initials_row);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(row_initials_data->cursor == 1);
+        assert(row_data->activeChild == 0);
+        test_tap_key(initials_console, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(row_initials_data->editing == nk_false);
+        test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
+        assert(row_data->activeChild == 1);
+
         // Freeing the widget releases its data, leaving the buffer intact.
         nk_console_free(initials);
         assert(strcmp(name, "ZOX") == 0);
