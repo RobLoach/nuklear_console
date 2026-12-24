@@ -178,6 +178,15 @@ static struct nk_color nk_console_initials_style_color(struct nk_context* ctx, c
 }
 
 /**
+ * Whether the given widget is an initials widget with its slots being edited.
+ *
+ * @internal
+ */
+static nk_bool nk_console_initials_editing(nk_console* widget) {
+    return widget->type == NK_CONSOLE_INITIALS && widget->data != NULL && ((nk_console_initials_data*)widget->data)->editing && nk_console_selectable(widget);
+}
+
+/**
  * Handle the input while the slots are being edited.
  *
  * @internal
