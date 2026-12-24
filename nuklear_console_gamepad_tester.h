@@ -159,27 +159,34 @@ static void nk_console_gamepad_tester_draw_button(struct nk_command_buffer* canv
 }
 
 /**
- * Draw an analog stick as a ring, with a dot showing its position.
+ * Draw an analog stick as a ring, filled while the stick is held down, with a dot showing its position.
  */
-static void nk_console_gamepad_tester_draw_stick(nk_console* widget, struct nk_command_buffer* canvas, struct nk_rect area, float scale, float cx, float cy, enum nk_gamepad_axis axis_x, enum nk_gamepad_axis axis_y, const nk_console_gamepad_tester_colors* colors) {
+static void nk_console_gamepad_tester_draw_stick(nk_console* widget, struct nk_command_buffer* canvas, struct nk_rect area, float scale, float cx, float cy, enum nk_gamepad_axis axis_x, enum nk_gamepad_axis axis_y, enum nk_gamepad_button button, const nk_console_gamepad_tester_colors* colors) {
     float radius = 10.0f;
     float dot = 3.0f;
-    nk_console_gamepad_tester_draw_button(canvas, nk_console_gamepad_tester_map(area, scale, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f), 0.0f, nk_true, nk_false, NULL, colors);
+    nk_bool down = nk_console_gamepad_tester_button_down(widget, button);
+    nk_console_gamepad_tester_draw_button(canvas, nk_console_gamepad_tester_map(area, scale, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f), 0.0f, nk_true, down, NULL, colors);
 
     // Keep the dot inside the ring.
     float x = cx + nk_console_gamepad_tester_axis(widget, axis_x) * (radius - dot);
     float y = cy + nk_console_gamepad_tester_axis(widget, axis_y) * (radius - dot);
-    nk_fill_circle(canvas, nk_console_gamepad_tester_map(area, scale, x - dot, y - dot, dot * 2.0f, dot * 2.0f), colors->on);
+    nk_fill_circle(canvas, nk_console_gamepad_tester_map(area, scale, x - dot, y - dot, dot * 2.0f, dot * 2.0f), down ? colors->off : colors->on);
 }
 
 /**
  * Draw an analog trigger as a bar, filled by how far it's pressed.
  */
-static void nk_console_gamepad_tester_draw_trigger(nk_console* widget, struct nk_command_buffer* canvas, struct nk_rect area, float scale, float x, float y, enum nk_gamepad_axis axis, const nk_console_gamepad_tester_colors* colors) {
+static void nk_console_gamepad_tester_draw_trigger(nk_console* widget, struct nk_command_buffer* canvas, struct nk_rect area, float scale, float x, float y, enum nk_gamepad_axis axis, enum nk_gamepad_button button, const nk_console_gamepad_tester_colors* colors) {
     struct nk_rect bar = nk_console_gamepad_tester_map(area, scale, x, y, 26.0f, 6.0f);
     nk_fill_rect(canvas, bar, 0.0f, colors->off);
     struct nk_rect amount = bar;
-    amount.w *= nk_console_gamepad_tester_axis(widget, axis);
+    float value = nk_console_gamepad_tester_axis(widget, axis);
+
+    // Some gamepads only report the trigger as a button.
+    if (value <= 0.0f && nk_console_gamepad_tester_button_down(widget, button)) {
+        value = 1.0f;
+    }
+    amount.w *= value;
     if (amount.w > 0.0f) {
         nk_fill_rect(canvas, amount, 0.0f, colors->on);
     }
@@ -222,42 +229,22 @@ NK_API float nk_console_gamepad_tester_axis(nk_console* widget, enum nk_gamepad_
 #endif
 }
 
-NK_API struct nk_rect nk_console_gamepad_tester_render(nk_console* widget) {
-    NK_ASSERT(widget != NULL);
-    NK_ASSERT(widget->data != NULL);
-
-    nk_console_layout_widget(widget);
-
-#ifdef NK_CONSOLE_GAMEPAD
-    nk_bool supported = nk_console_get_gamepads(widget) != NULL;
-#else
-    nk_bool supported = nk_false;
-#endif
-
-    // Without gamepads, there's nothing to test.
-    if (!supported) {
-        struct nk_rect label_bounds = nk_widget_bounds(widget->ctx);
-        nk_label(widget->ctx, "No gamepad support", NK_TEXT_CENTERED);
-        return label_bounds;
-    }
-
-    struct nk_rect widget_bounds;
-    if (nk_widget(&widget_bounds, widget->ctx) == NK_WIDGET_INVALID) {
-        return widget_bounds;
-    }
-
+/**
+ * Draw the controller diagram, scaled to fit within the given bounds.
+ */
+static void nk_console_gamepad_tester_draw(nk_console* widget, struct nk_rect widget_bounds) {
     // Take the colors from the style so that themes apply.
     const struct nk_style* style = &widget->ctx->style;
     nk_console_gamepad_tester_colors colors;
-    colors.outline = style->button.border_color;
-    colors.off = nk_console_gamepad_tester_item_color(&style->button.normal, style->window.background);
-    colors.on = style->text.color;
+    colors.outline = nk_rgb_factor(style->button.border_color, style->button.color_factor_background);
+    colors.off = nk_rgb_factor(nk_console_gamepad_tester_item_color(&style->button.normal, style->window.background), style->button.color_factor_background);
+    colors.on = nk_rgb_factor(style->text.color, style->text.color_factor);
     colors.font = style->font;
 
     // Scale the diagram to fit, and center it.
     float scale = NK_MIN(widget_bounds.w / NK_CONSOLE_GAMEPAD_TESTER_DESIGN_WIDTH, widget_bounds.h / NK_CONSOLE_GAMEPAD_TESTER_DESIGN_HEIGHT);
     if (scale <= 0.0f) {
-        return widget_bounds;
+        return;
     }
     struct nk_rect area = widget_bounds;
     area.x += (widget_bounds.w - NK_CONSOLE_GAMEPAD_TESTER_DESIGN_WIDTH * scale) / 2.0f;
@@ -266,8 +253,8 @@ NK_API struct nk_rect nk_console_gamepad_tester_render(nk_console* widget) {
     struct nk_command_buffer* canvas = nk_window_get_canvas(widget->ctx);
 
     // Triggers
-    nk_console_gamepad_tester_draw_trigger(widget, canvas, area, scale, 20.0f, 0.0f, NK_GAMEPAD_AXIS_LEFT_TRIGGER, &colors);
-    nk_console_gamepad_tester_draw_trigger(widget, canvas, area, scale, 114.0f, 0.0f, NK_GAMEPAD_AXIS_RIGHT_TRIGGER, &colors);
+    nk_console_gamepad_tester_draw_trigger(widget, canvas, area, scale, 20.0f, 0.0f, NK_GAMEPAD_AXIS_LEFT_TRIGGER, NK_GAMEPAD_BUTTON_L2, &colors);
+    nk_console_gamepad_tester_draw_trigger(widget, canvas, area, scale, 114.0f, 0.0f, NK_GAMEPAD_AXIS_RIGHT_TRIGGER, NK_GAMEPAD_BUTTON_R2, &colors);
 
     // Shoulders
     nk_console_gamepad_tester_draw_button(canvas, nk_console_gamepad_tester_map(area, scale, 20.0f, 8.0f, 26.0f, 8.0f), 2.0f * scale, nk_false, nk_console_gamepad_tester_button_down(widget, NK_GAMEPAD_BUTTON_LB), "LB", &colors);
@@ -294,8 +281,39 @@ NK_API struct nk_rect nk_console_gamepad_tester_render(nk_console* widget) {
     nk_console_gamepad_tester_draw_button(canvas, nk_console_gamepad_tester_map(area, scale, 86.0f, 38.0f, 12.0f, 6.0f), 3.0f * scale, nk_false, nk_console_gamepad_tester_button_down(widget, NK_GAMEPAD_BUTTON_START), NULL, &colors);
 
     // Analog sticks
-    nk_console_gamepad_tester_draw_stick(widget, canvas, area, scale, 58.0f, 66.0f, NK_GAMEPAD_AXIS_LEFT_X, NK_GAMEPAD_AXIS_LEFT_Y, &colors);
-    nk_console_gamepad_tester_draw_stick(widget, canvas, area, scale, 102.0f, 66.0f, NK_GAMEPAD_AXIS_RIGHT_X, NK_GAMEPAD_AXIS_RIGHT_Y, &colors);
+    nk_console_gamepad_tester_draw_stick(widget, canvas, area, scale, 58.0f, 66.0f, NK_GAMEPAD_AXIS_LEFT_X, NK_GAMEPAD_AXIS_LEFT_Y, NK_GAMEPAD_BUTTON_L3, &colors);
+    nk_console_gamepad_tester_draw_stick(widget, canvas, area, scale, 102.0f, 66.0f, NK_GAMEPAD_AXIS_RIGHT_X, NK_GAMEPAD_AXIS_RIGHT_Y, NK_GAMEPAD_BUTTON_R3, &colors);
+}
+
+NK_API struct nk_rect nk_console_gamepad_tester_render(nk_console* widget) {
+    NK_ASSERT(widget != NULL);
+    NK_ASSERT(widget->data != NULL);
+
+    nk_console_layout_widget(widget);
+
+#ifdef NK_CONSOLE_GAMEPAD
+    nk_bool supported = nk_console_get_gamepads(widget) != NULL;
+#else
+    nk_bool supported = nk_false;
+#endif
+
+    if (widget->disabled) {
+        nk_widget_disable_begin(widget->ctx);
+    }
+
+    struct nk_rect widget_bounds;
+    if (!supported) {
+        // Without gamepads, there's nothing to test.
+        widget_bounds = nk_widget_bounds(widget->ctx);
+        nk_label(widget->ctx, "No gamepad support", NK_TEXT_CENTERED);
+    }
+    else if (nk_widget(&widget_bounds, widget->ctx) != NK_WIDGET_INVALID) {
+        nk_console_gamepad_tester_draw(widget, widget_bounds);
+    }
+
+    if (widget->disabled) {
+        nk_widget_disable_end(widget->ctx);
+    }
 
     if (nk_console_is_active_widget(widget)) {
         nk_console_check_up_down(widget);
