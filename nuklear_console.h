@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
 } nk_console_widget_type;
@@ -231,6 +232,15 @@ typedef struct nk_console_top_data {
 
     float tooltip_scroll_x; /** Horizontal marquee offset for the active tooltip. */
     const char* tooltip_last; /** Pointer to the last tooltip shown; used to detect tooltip changes and reset scroll. */
+
+    nk_hash window_name; /** Hashed name of the Nuklear window this was last rendered in. */
+
+    // The following are only used on the main console. @see nk_console_window()
+    struct nk_console** windows; /** The additional windows. */
+    nk_console* focused_window; /** The additional window that receives input, or NULL for the main window. */
+    nk_bool focus_changed; /** True for the rest of the frame when the focus changed to another window. */
+    nk_bool windows_begun; /** True once the windows are prepared for the current frame. */
+    int window_count; /** The number of windows created, used to name them. */
 } nk_console_top_data;
 
 #if defined(__cplusplus)
@@ -242,13 +252,13 @@ extern "C" {
 NK_API nk_console* nk_console_init(struct nk_context* context);
 /** Free the console and all its children. */
 NK_API void nk_console_free(nk_console* console);
-/** Render the console inside the current Nuklear window. */
+/** Render the console inside the current Nuklear window. When using nk_console_window(), call nk_console_render_windows() after nk_end(). */
 NK_API void nk_console_render(nk_console* console);
-/** Render the console inside a new Nuklear window. @return The bounding rect of the rendered window. */
+/** Render the console inside a new Nuklear window, along with any windows from nk_console_window(). @return The bounding rect of the rendered window. */
 NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags);
 
 /** @defgroup utilities Widget utilities */
-/** Return the top-level console that owns @p widget. */
+/** Return the top-level console that owns @p widget, or the window from nk_console_window() that it's in. */
 NK_API nk_console* nk_console_get_top(nk_console* widget);
 /** Return the zero-based index of @p widget among its siblings. */
 NK_API int nk_console_get_widget_index(nk_console* widget);
@@ -256,7 +266,7 @@ NK_API int nk_console_get_widget_index(nk_console* widget);
 NK_API void nk_console_check_tooltip(nk_console* console);
 /** Handle keyboard/gamepad up and down navigation for @p widget. */
 NK_API void nk_console_check_up_down(nk_console* widget);
-/** Return nk_true if @p widget is the currently focused widget. */
+/** Return nk_true if @p widget is the currently focused widget, in the focused window. */
 NK_API nk_bool nk_console_is_active_widget(nk_console* widget);
 /** Return the currently active parent (the visible menu level). */
 NK_API nk_console* nk_console_active_parent(nk_console* console);
@@ -270,9 +280,9 @@ NK_API nk_console* nk_console_get_active_widget(nk_console* widget);
 NK_API void* nk_console_malloc(nk_handle unused, void* old, nk_size size);
 /** Free memory using the console's allocator (compatible with nk_allocator). */
 NK_API void nk_console_mfree(nk_handle unused, void* ptr);
-/** Return nk_true if @p button was just pressed this frame (rising edge). */
+/** Return nk_true if @p button was just pressed this frame (rising edge). Always nk_false when the console's window isn't focused. */
 NK_API nk_bool nk_console_button_pushed(nk_console* console, int button);
-/** Return nk_true if @p button is currently held down. */
+/** Return nk_true if @p button is currently held down. Always nk_false when the console's window isn't focused. */
 NK_API nk_bool nk_console_button_down(nk_console* console, int button);
 /** Attach a nk_gamepads context to the console for gamepad input. */
 NK_API void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads);
@@ -509,6 +519,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_textedit_text.h"
 #include "nuklear_console_theme.h"
 #include "nuklear_console_tree.h"
+#include "nuklear_console_window.h"
 #undef NK_CONSOLE_HEADER_ONLY
 
 #if defined(__cplusplus)
@@ -730,6 +741,9 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
     return nk_false;
 }
 
+static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
+static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
+
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -757,6 +771,7 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 #include "nuklear_console_textedit_text.h"
 #include "nuklear_console_theme.h"
 #include "nuklear_console_tree.h"
+#include "nuklear_console_window.h"
 
 NK_API const char* nk_console_get_label(nk_console* widget) {
     NK_ASSERT(widget != NULL);
@@ -877,7 +892,7 @@ NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
-    return parent->activeWidget == widget;
+    return parent->activeWidget == widget && nk_console_window_has_focus(nk_console_get_top(widget));
 }
 
 NK_API nk_console* nk_console_active_parent(nk_console* console) {
@@ -904,7 +919,17 @@ NK_API void nk_console_set_active_parent(nk_console* new_parent) {
         data->scroll_to_widget = new_parent->activeWidget;
     }
     else if (top->ctx != NULL && top->ctx->current != NULL) {
-        nk_window_set_scroll(top->ctx, 0, 0);
+        // The parent may be in a different window than the one being rendered.
+        if (data->window_name == 0 || data->window_name == top->ctx->current->name) {
+            nk_window_set_scroll(top->ctx, 0, 0);
+        }
+        else {
+            struct nk_window* win = nk_console_window_find(top);
+            if (win != NULL) {
+                win->scrollbar.x = 0;
+                win->scrollbar.y = 0;
+            }
+        }
     }
 }
 
@@ -943,8 +968,10 @@ NK_API const struct nk_style* nk_console_get_style(nk_console* widget) {
         return widget->style;
     }
 
-    // Inherit the closest ancestor's style, skipping ancestors that don't pass theirs on.
-    for (widget = widget->parent; widget != NULL; widget = widget->parent) {
+    // Inherit the closest ancestor's style, skipping ancestors that don't pass theirs on. Windows inherit from the main console.
+    nk_console* main_console = nk_console_window_main(widget);
+    while (widget != main_console) {
+        widget = widget->parent != NULL ? widget->parent : main_console;
         if (widget->style != NULL && widget->style_inherits) {
             return widget->style;
         }
@@ -1304,6 +1331,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
 }
@@ -1395,17 +1423,19 @@ static nk_bool nk_console_axis_tick(struct nk_console_axis_channel* ch, float st
 static void nk_console_axis_update(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)console->data;
     data->axis_up_fired = data->axis_down_fired = data->axis_left_fired = data->axis_right_fired = nk_false;
-    if (data->gamepads == NULL || console->ctx->delta_time_seconds <= 0) {
+    struct nk_gamepads* gamepads = nk_console_get_gamepads(console);
+    int gamepad_num = nk_console_get_gamepad_num(console);
+    if (gamepads == NULL || console->ctx->delta_time_seconds <= 0 || !nk_console_window_has_input(console)) {
         return;
     }
 
     // Grab the axis data.
-    float left_y = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_LEFT_Y);
-    float left_x = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_LEFT_X);
-    float right_y = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_RIGHT_Y);
-    float right_x = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_RIGHT_X);
-    float ltrig = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_LEFT_TRIGGER);
-    float rtrig = nk_gamepad_get_axis(data->gamepads, data->gamepad_num, NK_GAMEPAD_AXIS_RIGHT_TRIGGER);
+    float left_y = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_LEFT_Y);
+    float left_x = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_LEFT_X);
+    float right_y = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_RIGHT_Y);
+    float right_x = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_RIGHT_X);
+    float ltrig = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_LEFT_TRIGGER);
+    float rtrig = nk_gamepad_get_axis(gamepads, gamepad_num, NK_GAMEPAD_AXIS_RIGHT_TRIGGER);
 
     // Per-direction strengths.
     float up_strength = 0.0f, down_strength = 0.0f;
@@ -1578,9 +1608,19 @@ static void nk_console_update_drag_scroll(nk_console* console, nk_console_top_da
  */
 static void nk_console_render_top(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)console->data;
-    data->input_processed = nk_false;
+    if (console->ctx->current != NULL) {
+        data->window_name = console->ctx->current->name;
+    }
+    if (console->type != NK_CONSOLE_WINDOW) {
+        nk_console_windows_begin(console);
+    }
+
+    // Only the focused window receives input.
+    data->input_processed = !nk_console_window_has_input(console);
     nk_console_axis_update(console);
-    nk_console_window_touch_drag(console, data);
+    if (!data->input_processed) {
+        nk_console_window_touch_drag(console, data);
+    }
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
 
@@ -1642,7 +1682,7 @@ NK_API void nk_console_render(nk_console* console) {
     }
 
     // Allow the mouse to switch focus to the widget.
-    if (nk_input_is_mouse_moved(&console->ctx->input)) {
+    if (nk_input_is_mouse_moved(&console->ctx->input) && !nk_console_window_is_covered(top)) {
         nk_uint window_scroll_x, window_scroll_y;
         nk_window_get_scroll(console->ctx, &window_scroll_x, &window_scroll_y);
         widget_bounds.x -= (float)window_scroll_x;
@@ -1668,22 +1708,26 @@ NK_API void nk_console_mfree(nk_handle unused, void* ptr) {
 }
 
 /**
- * Initialize a new nk_console.
+ * Create a top-level console, or a window, which acts like one.
  *
  * @param context The associated Nuklear context.
+ * @param type Either NK_CONSOLE_PARENT or NK_CONSOLE_WINDOW.
+ * @param data_size The size of the widget's data, which must start with nk_console_top_data.
+ *
+ * @internal
  */
-NK_API nk_console* nk_console_init(struct nk_context* context) {
+static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size) {
     nk_handle handle = {0};
     nk_console* console = (nk_console*)nk_console_malloc(handle, NULL, sizeof(nk_console));
     nk_zero(console, sizeof(nk_console));
-    console->type = NK_CONSOLE_PARENT;
+    console->type = type;
     console->ctx = context;
     console->alignment = NK_TEXT_ALIGN_CENTERED;
     console->visible = nk_true;
     console->style_inherits = nk_true;
 
-    nk_console_top_data* data = (nk_console_top_data*)nk_console_malloc(handle, NULL, sizeof(nk_console_top_data));
-    nk_zero(data, sizeof(nk_console_top_data));
+    nk_console_top_data* data = (nk_console_top_data*)nk_console_malloc(handle, NULL, data_size);
+    nk_zero(data, data_size);
     data->axis_ud.timer = -1.0f;
     data->axis_lr.timer = -1.0f;
     data->gamepad_num = -1;
@@ -1691,6 +1735,15 @@ NK_API nk_console* nk_console_init(struct nk_context* context) {
     console->data = data;
 
     return console;
+}
+
+/**
+ * Initialize a new nk_console.
+ *
+ * @param context The associated Nuklear context.
+ */
+NK_API nk_console* nk_console_init(struct nk_context* context) {
+    return nk_console_init_top(context, NK_CONSOLE_PARENT, sizeof(nk_console_top_data));
 }
 
 /**
@@ -1707,6 +1760,28 @@ NK_API nk_console* nk_console_init(struct nk_context* context) {
  * @return The resulting size of the window.
  */
 NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags) {
+    NK_ASSERT(console != NULL);
+    NK_ASSERT(console->type == NK_CONSOLE_PARENT);
+    nk_console_windows_begin(console);
+
+    // Keep the main window behind the others, so that focusing it doesn't hide them.
+    if (cvector_size(((nk_console_top_data*)console->data)->windows) > 0) {
+        flags |= (nk_uint)NK_WINDOW_BACKGROUND;
+    }
+
+    struct nk_rect window_bounds = nk_console_render_nk_window(console, title, title, bounds, flags);
+    nk_console_render_windows(console);
+    return window_bounds;
+}
+
+/**
+ * Renders the given top-level console or window inside a Nuklear window.
+ *
+ * @internal
+ *
+ * @see nk_console_render_window()
+ */
+static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags) {
     nk_console_top_data* top_data;
     struct nk_rect window_bounds;
     nk_bool no_footer;
@@ -1731,8 +1806,17 @@ NK_API struct nk_rect nk_console_render_window(nk_console* console, const char* 
     }
 
     // Process the Nuklear window.
-    if (nk_begin(console->ctx, title, bounds, flags)) {
+    if (nk_begin_titled(console->ctx, name, title, bounds, flags)) {
         nk_console_render(console);
+    }
+
+    // Hidden windows have no layout.
+    if (console->ctx->current->layout == NULL) {
+        nk_end(console->ctx);
+        if (no_footer) {
+            nk_style_pop_vec2(console->ctx);
+        }
+        return bounds;
     }
 
     // After all elements have been rendered, update the layout flags.
@@ -1774,6 +1858,14 @@ NK_API void nk_console_free(nk_console* console) {
         return;
     }
     nk_handle handle = {0};
+
+    // Free the additional windows, or remove this one from the main console.
+    if (console->type == NK_CONSOLE_PARENT && console->data != NULL) {
+        nk_console_windows_free(console);
+    }
+    else if (console->type == NK_CONSOLE_WINDOW && console->data != NULL) {
+        nk_console_window_detach(console);
+    }
 
     // Detach from the parent. When freed through nk_console_free_children(), the parent's children are already detached.
     nk_console* parent = console->parent;
@@ -1844,7 +1936,7 @@ NK_API void nk_console_free(nk_console* console) {
     // Clear any component-specific data.
     if (console->data != NULL) {
         // Free the top data.
-        if (console->type == NK_CONSOLE_PARENT) {
+        if (console->type == NK_CONSOLE_PARENT || console->type == NK_CONSOLE_WINDOW) {
             nk_console_top_data* data = (nk_console_top_data*)console->data;
             if (data->messages != NULL) {
                 cvector_free(data->messages);
@@ -1863,14 +1955,14 @@ NK_API void nk_console_free(nk_console* console) {
 }
 
 NK_API void* nk_console_user_data(nk_console* console) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
 
     return ((nk_console_top_data*)top->data)->user_data;
 }
 
 NK_API void nk_console_set_user_data(nk_console* console, void* user_data) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
 
     nk_console_top_data* data = (nk_console_top_data*)top->data;
@@ -1950,7 +2042,7 @@ NK_API void nk_console_layout_widget(nk_console* widget) {
 }
 
 NK_API void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
 
     nk_console_top_data* data = (nk_console_top_data*)top->data;
@@ -1960,7 +2052,7 @@ NK_API void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gam
 }
 
 NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
 
     nk_console_top_data* data = (nk_console_top_data*)top->data;
@@ -1969,7 +2061,7 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console) {
 }
 
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
     NK_ASSERT(data != NULL);
@@ -1977,7 +2069,7 @@ NK_API void nk_console_set_gamepad_num(nk_console* console, int num) {
 }
 
 NK_API int nk_console_get_gamepad_num(nk_console* console) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     NK_ASSERT(top != NULL);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
     NK_ASSERT(data != NULL);
@@ -1992,6 +2084,9 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         // Still trigger the back event if we're trying to leave the top.
         nk_console_trigger_event(leaving_parent, NK_CONSOLE_EVENT_BACK);
         data->input_processed = nk_true;
+        if (top->type == NK_CONSOLE_WINDOW && (((nk_console_window_data*)top->data)->flags & NK_WINDOW_CLOSABLE) != 0) {
+            nk_console_window_close(top);
+        }
         return;
     }
 
@@ -2100,10 +2195,13 @@ NK_API nk_bool nk_console_button_pushed(nk_console* console, int button) {
     if (console->parent != NULL) {
         console = nk_console_get_top(console);
     }
+    if (!nk_console_window_has_input(console)) {
+        return nk_false;
+    }
 
     // Gamepad
     nk_console_top_data* data = (nk_console_top_data*)console->data;
-    if (nk_gamepad_is_button_released(data->gamepads, data->gamepad_num, (enum nk_gamepad_button)button)) {
+    if (nk_gamepad_is_button_released(nk_console_get_gamepads(console), nk_console_get_gamepad_num(console), (enum nk_gamepad_button)button)) {
         return nk_true;
     }
 
@@ -2137,10 +2235,12 @@ NK_API nk_bool nk_console_button_down(nk_console* console, int button) {
     if (console->parent != NULL) {
         console = nk_console_get_top(console);
     }
+    if (!nk_console_window_has_input(console)) {
+        return nk_false;
+    }
 
     // Gamepad
-    nk_console_top_data* data = (nk_console_top_data*)console->data;
-    if (nk_gamepad_is_button_down(data->gamepads, data->gamepad_num, (enum nk_gamepad_button)button)) {
+    if (nk_gamepad_is_button_down(nk_console_get_gamepads(console), nk_console_get_gamepad_num(console), (enum nk_gamepad_button)button)) {
         return nk_true;
     }
 

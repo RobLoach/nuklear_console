@@ -520,11 +520,40 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
 }
 
 /**
+ * Close the window that the button is in.
+ */
+static void nk_console_demo_window_close(struct nk_console* button, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_window_close(button);
+}
+
+/**
+ * Open a new window, offset from the previous one.
+ */
+static void nk_console_demo_window_open(struct nk_console* button, void* user_data) {
+    NK_UNUSED(user_data);
+    static int count = 0;
+    float offset = (float)(count++ % 5) * 30.0f;
+    struct nk_console* window = nk_console_window(button, "Window", nk_rect(60.0f + offset, 60.0f + offset, 280.0f, 220.0f),
+        NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE | NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_CLOSABLE);
+
+    // Each window has its own menus.
+    struct nk_console* submenu = nk_console_button(window, "Submenu");
+    {
+        nk_console_label(submenu, "The other windows stay as they are.");
+        nk_console_demo_back(submenu);
+    }
+    nk_console_button_onclick(window, "Show Message", &nk_console_demo_show_message);
+    nk_console_button_onclick(window, "Open Another", &nk_console_demo_window_open);
+    nk_console_button_onclick(window, "Close", &nk_console_demo_window_close);
+}
+
+/**
  * Layout: rows, spacing, trees, and horizontal rules.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
     struct nk_console* layout = nk_console_button(gallery, "Layout");
-    nk_console_set_tooltip(layout, "Rows, spacing, trees, and horizontal rules. See Options for tabs.");
+    nk_console_set_tooltip(layout, "Rows, spacing, trees, horizontal rules, and windows. See Options for tabs.");
 
     // Rows
     struct nk_console* calc = nk_console_button(layout, "Rows");
@@ -641,6 +670,14 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
         nk_console_label(rules, "Green, rounded");
         nk_console_rule_horizontal(rules, nk_rgb(0, 255, 0), nk_true);
         nk_console_demo_back(rules);
+    }
+
+    // Windows
+    struct nk_console* windows = nk_console_button(layout, "Windows");
+    {
+        nk_console_label(windows, "Switch windows with Tab, the gamepad's Back button, or the mouse.");
+        nk_console_button_onclick(windows, "Open Window", &nk_console_demo_window_open);
+        nk_console_demo_back(windows);
     }
 
     nk_console_demo_back(layout);
