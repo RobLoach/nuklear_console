@@ -138,6 +138,39 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_end(ctx);
 }
 
+/**
+ * Render one frame of the console with the left mouse button at the given position.
+ */
+static void test_mouse_frame(nk_console* console, int x, int y, nk_bool down) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_motion(ctx, x, y);
+    nk_input_button(ctx, NK_BUTTON_LEFT, x, y, down);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    test_end_frame(ctx);
+}
+
+static void test_click(nk_console* console, int x, int y) {
+    test_mouse_frame(console, x, y, nk_false);
+    test_mouse_frame(console, x, y, nk_true);
+    test_mouse_frame(console, x, y, nk_false);
+}
+
+static void test_window_close(nk_console* button, void* user_data) {
+    (void)user_data;
+    nk_console_window_close(button);
+}
+
+/**
+ * Open a window with two buttons, the first of which counts its clicks.
+ */
+static void test_window_open(nk_console* button, void* user_data) {
+    nk_console* window = nk_console_window(button, "Popup", nk_rect(50, 300, 200, 200), NK_WINDOW_TITLE | NK_WINDOW_CLOSABLE);
+    nk_console_button_onclick_handler(window, "Count", &test_event_counter, user_data, NULL);
+    nk_console_button_onclick(window, "Close", &test_window_close);
+}
+
 int main() {
     // nk_console_file_normalize_path()
     {
@@ -2344,6 +2377,176 @@ int main() {
         assert(second == 59);
         assert(changed == 3);
 
+        nk_console_free(nav);
+    }
+
+    // nk_console_window()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_top_data* nav_data = (nk_console_top_data*)nav->data;
+        int clicks = 0;
+        int main_clicks = 0;
+        int destroyed = 0;
+        nk_console* open = nk_console_button_onclick_handler(nav, "Open", &test_window_open, &clicks, NULL);
+        nk_console* main_button = nk_console_button_onclick_handler(nav, "Main", &test_event_counter, &main_clicks, NULL);
+        nk_console_set_user_data(nav, &clicks);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_WINDOW), "window") == 0);
+        assert(nk_console_focused_window(nav) == nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Opening a window from an event focuses it, without the same input also acting on it.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav_data->windows) == 1);
+        nk_console* window = nav_data->windows[0];
+        assert(window->type == NK_CONSOLE_WINDOW);
+        assert(nk_console_focused_window(nav) == window);
+        assert(clicks == 0);
+
+        // Widgets belong to their window, while the user data and gamepads are shared.
+        assert(nk_console_get_top(window->children[0]) == window);
+        assert(nk_console_user_data(window->children[0]) == &clicks);
+        assert(nk_console_get_gamepads(window) == nk_console_get_gamepads(nav));
+
+        // Only the focused window receives input.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks == 1);
+        assert(cvector_size(nav_data->windows) == 1);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(window->activeWidget == window->children[1]);
+        assert(nav->activeWidget == open);
+        assert(nk_console_is_active_widget(window->children[1]));
+        assert(!nk_console_is_active_widget(open));
+
+        // Tab switches between the windows, but Ctrl+Tab doesn't.
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(window) == nav);
+        assert(nk_console_is_active_widget(open));
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == main_button);
+        assert(window->activeWidget == window->children[1]);
+        test_tap_key(nav, NK_KEY_TAB, nk_true);
+        assert(nk_console_focused_window(nav) == window);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_CTRL, nk_true);
+        nk_input_end(ctx);
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == window);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_CTRL, nk_false);
+        nk_input_end(ctx);
+
+        // Messages show in the window they're from.
+        nk_console_show_message(window->children[0], "Window message");
+        assert(cvector_size(((nk_console_top_data*)window->data)->messages) == 1);
+        assert(cvector_size(nav_data->messages) == 0);
+
+        // A window can close itself from an event, returning focus.
+        nk_console_add_event_handler(window, NK_CONSOLE_EVENT_DESTROYED, &test_event_counter, &destroyed, NULL);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(destroyed == 1);
+        assert(cvector_size(nav_data->windows) == 0);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(main_clicks == 0);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(main_clicks == 1);
+
+        // Clicking focuses the window under the mouse, and the main window stays behind the others.
+        test_window_open(open, &clicks);
+        window = nav_data->windows[0];
+        clicks = 0;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        struct nk_window* nk_win = nk_console_window_find(window);
+        assert(nk_win != NULL);
+        assert(ctx->end == nk_win);
+        test_click(nav, 20, 790);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(ctx->end == nk_win);
+        test_click(nav, 150, 345);
+        assert(nk_console_focused_window(nav) == window);
+        assert(clicks == 1);
+
+        // Moving the mouse over a window leaves the widgets below it alone.
+        for (int i = 0; i < 20; i++) {
+            nk_console_label(nav, "Label")->selectable = nk_true;
+        }
+        nk_console_window_focus(nav);
+        test_mouse_frame(nav, 150, 100, nk_false);
+        nk_console* before = nav->activeWidget;
+        test_mouse_frame(nav, 150, 400, nk_false);
+        test_mouse_frame(nav, 151, 401, nk_false);
+        assert(nav->activeWidget == before);
+
+        // Back returns from a window's submenu first, and then closes it.
+        nk_console_window_focus(window);
+        nk_console* submenu = nk_console_button(window, "Submenu");
+        nk_console_button(submenu, "Item");
+        nk_console_set_active_parent(submenu);
+        assert(nk_console_active_parent(window) == submenu);
+        assert(nk_console_active_parent(nav) == nav);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(window) == window);
+        assert(cvector_size(nav_data->windows) == 1);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(cvector_size(nav_data->windows) == 0);
+
+        // Without NK_WINDOW_CLOSABLE, Back leaves the window open. Windows can share a title.
+        nk_console* first = nk_console_window(nav, "Same", nk_rect(0, 0, 100, 100), NK_WINDOW_TITLE);
+        nk_console* second = nk_console_window(first, "Same", nk_rect(100, 0, 100, 100), NK_WINDOW_TITLE | NK_WINDOW_MOVABLE);
+        nk_console* first_button = nk_console_button(first, "First");
+        nk_console_button(second, "Second");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(cvector_size(nav_data->windows) == 2);
+
+        // Windows can be moved.
+        nk_console_window_set_bounds(second, nk_rect(150, 10, 120, 110));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_window_find(second)->bounds.x == 150.0f);
+
+        // Styles are inherited from the main console.
+        struct nk_style style = ctx->style;
+        nk_console_set_style(nav, &style);
+        assert(nk_console_get_style(first_button) == &style);
+        nk_console_set_style(nav, NULL);
+
+        // A hidden window is skipped, and gives up its focus.
+        assert(nk_console_focused_window(nav) == second);
+        second->visible = nk_false;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_focused_window(nav) == nav);
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == first);
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == nav);
+        second->visible = nk_true;
+
+        // Freeing the windows directly gives the main window its input back.
+        nk_console_window_focus(second);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(first);
+        nk_console_free(second);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(main_button);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(main_clicks == 2);
+
+        // Windows are also rendered with nk_console_render() and nk_console_render_windows().
+        test_window_open(open, &clicks);
+        clicks = 0;
+        for (int i = 0; i < 2; i++) {
+            nk_input_begin(ctx);
+            nk_input_key(ctx, NK_KEY_ENTER, i == 0);
+            nk_input_end(ctx);
+            if (nk_begin(ctx, "own_window", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE)) {
+                nk_console_render(nav);
+            }
+            nk_end(ctx);
+            nk_console_render_windows(nav);
+            test_end_frame(ctx);
+        }
+        assert(clicks == 1);
+
+        // Freeing the console frees its windows.
         nk_console_free(nav);
     }
 

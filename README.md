@@ -44,7 +44,29 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+
+### Windows
+
+`nk_console_window()` opens another window on top of the main one. Add widgets to it like any other parent. `nk_console_render_window()` renders every window, and you can create or close them at any time.
+
+``` c
+void close_popup(nk_console* button, void* user_data) {
+    nk_console_window_close(button);
+}
+
+void open_popup(nk_console* button, void* user_data) {
+    nk_console* popup = nk_console_window(button, "Popup", nk_rect(50, 50, 200, 150), NK_WINDOW_TITLE | NK_WINDOW_BORDER | NK_WINDOW_CLOSABLE);
+    nk_console_label(popup, "Hello!");
+    nk_console_button_onclick(popup, "Close", &close_popup);
+}
+
+nk_console_button_onclick(console, "Open Popup", &open_popup);
+```
+
+Each window has its own menus and messages, and only the focused one receives input. Switch between them with Tab/Shift+Tab, the gamepad's Back button, or the mouse. Going back from the top menu of an `NK_WINDOW_CLOSABLE` window closes it.
+
+When using `nk_begin()` with `nk_console_render()`, call `nk_console_render_windows()` after `nk_end()`.
 
 ### Themes
 
@@ -79,6 +101,7 @@ void nk_console_free(nk_console* console);
 void nk_console_free_children(nk_console* console);
 void nk_console_render(nk_console* console);
 struct nk_rect nk_console_render_window(nk_console* console, const char* title, struct nk_rect bounds, nk_uint flags);
+void nk_console_render_windows(nk_console* console);
 
 // Widgets
 nk_console* nk_console_button(nk_console* parent, const char* text);
@@ -124,6 +147,7 @@ nk_console* nk_console_theme(nk_console* parent, const char* label, const struct
 nk_console* nk_console_theme_tinted8(nk_console* parent, const char* label, const struct tinted8_scheme* const* schemes, int count, int* selected);
 nk_console* nk_console_time(nk_console* parent, const char* label, int* hour, int* minute, int* second);
 nk_console* nk_console_tree(nk_console* parent, const char* label, nk_bool expanded);
+nk_console* nk_console_window(nk_console* console, const char* title, struct nk_rect bounds, nk_flags flags);
 
 // Utilities
 void nk_console_button_back(nk_console* button, void* user_data);
@@ -153,6 +177,10 @@ nk_console* nk_console_find_by_path(nk_console* console, const char* path);
 nk_bool nk_console_trigger_event(nk_console* widget, nk_console_event_type type);
 void nk_console_check_tooltip(nk_console* console);
 void nk_console_check_up_down(nk_console* widget);
+nk_console* nk_console_focused_window(nk_console* widget);
+void nk_console_window_close(nk_console* widget);
+void nk_console_window_focus(nk_console* widget);
+void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 ```
 
 ### Helpers
