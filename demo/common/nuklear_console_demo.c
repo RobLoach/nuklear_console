@@ -400,7 +400,7 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
 
         // Context Menu
         struct nk_console* context_button = nk_console_button(buttons, "Context Menu");
-        nk_console_set_tooltip(context_button, "Press Y, Tab or right-click for actions");
+        nk_console_set_tooltip(context_button, "Press Y, F10 or right-click for actions");
         struct nk_console* context_menu = nk_console_context_menu(context_button);
         nk_console_button_onclick(context_menu, "Rename", &nk_console_demo_context_menu_action);
         nk_console_button_onclick(context_menu, "Copy", &nk_console_demo_context_menu_action);

@@ -91,7 +91,7 @@ NK_API nk_bool nk_console_context_menu_check(nk_console* widget);
  *
  * @see nk_console_context_menu()
  */
-#define NK_CONSOLE_KEY_CONTEXT_MENU NK_KEY_TAB
+#define NK_CONSOLE_KEY_CONTEXT_MENU NK_KEY_F10
 #endif
 
 #if defined(__cplusplus)

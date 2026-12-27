@@ -48,7 +48,7 @@ Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and T
 
 ### Context Menus
 
-`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, Tab on the keyboard, or right-clicks. Choosing an action triggers it and closes the menu, while Back returns to the widget.
+`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, F10 on the keyboard, or right-clicks. Choosing an action triggers it and closes the menu, while Back returns to the widget.
 
 ``` c
 nk_console* menu = nk_console_context_menu(widget);
@@ -243,7 +243,7 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 
 - `NK_BUTTON_TRIGGER_ON_RELEASE`: Required in order to ensure Nuklear events are triggered in the correct order
 - `NK_CONSOLE_KEY_BACK`: The `nk_keys` enumeration that will be used to go back in the menu hierarchy. Defaults to ESC.
-- `NK_CONSOLE_KEY_CONTEXT_MENU`: The `nk_keys` enumeration that opens the focused widget's context menu. Defaults to `NK_KEY_TAB`.
+- `NK_CONSOLE_KEY_CONTEXT_MENU`: The `nk_keys` enumeration that opens the focused widget's context menu. Defaults to `NK_KEY_F10`.
 - `NK_CONSOLE_CONTEXT_MENU_BUTTON`: The `nk_gamepad_button` that opens the focused widget's context menu. Defaults to `NK_GAMEPAD_BUTTON_Y`.
 - `NK_CONSOLE_DRAG_THRESHOLD`: The amount of threshold mouse movement needed to consider it a scroll
 - `NK_CONSOLE_AXIS_DEADZONE`: The amount of movement the gamepad axis needs prior to moving the cursor
