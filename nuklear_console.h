@@ -743,6 +743,8 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
 
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
+static int nk_console_tab_key_direction(nk_console* top);
+static nk_bool nk_console_switch(nk_console* widget, int direction);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1095,15 +1097,9 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
-        // LB/RB switch tabs when the tab headers or a widget within the tabs is focused, then windows when there are others, and page otherwise.
-        nk_console* tabs = (lb_pushed || rb_pushed) ? nk_console_tabs_find_for(widget) : NULL;
-        if (tabs != NULL && nk_console_tabs_step(tabs, lb_pushed ? -1 : 1)) {
-            data->input_processed = nk_true;
-        }
-        else if ((lb_pushed || rb_pushed) && nk_console_windows_step(top, lb_pushed ? -1 : 1)) {
-            data->input_processed = nk_true;
-        }
-        else if (tabs != NULL) {
+        // LB/RB and Tab/Shift+Tab switch tabs or windows. LB/RB page when there's nothing to switch.
+        int direction = lb_pushed ? -1 : (rb_pushed ? 1 : nk_console_tab_key_direction(top));
+        if (nk_console_switch(widget, direction)) {
             data->input_processed = nk_true;
         }
         // Page Up
@@ -1554,9 +1550,15 @@ static void nk_console_check_empty_parent(nk_console* console, nk_console_top_da
         return;
     }
 
-    // LB/RB still switch windows.
-    nk_bool lb_pushed = nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_LB);
-    if ((lb_pushed || nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_RB)) && nk_console_windows_step(console, lb_pushed ? -1 : 1)) {
+    // LB/RB and Tab/Shift+Tab still switch windows.
+    int direction = nk_console_tab_key_direction(console);
+    if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_LB)) {
+        direction = -1;
+    }
+    else if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_RB)) {
+        direction = 1;
+    }
+    if (direction != 0 && nk_console_windows_step(console, direction)) {
         data->input_processed = nk_true;
     }
     // There is nothing to move to, so consume Up/Down.

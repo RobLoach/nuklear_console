@@ -25,8 +25,8 @@ extern "C" {
  *
  * Add widgets to it like any other parent. Each window has its own menus, focus, scroll and messages, while the gamepads
  * and user data are shared with the main console. Only the focused window receives keyboard and gamepad input. Switch
- * between windows with LB/RB (Shift+Up/Down on keyboard), or by clicking on one. Within tabs and list views, LB/RB switch
- * tabs and page as usual.
+ * between windows with LB/RB (Tab/Shift+Tab or Shift+Up/Down on keyboard), or by clicking on one. Within tabs, these switch
+ * tabs instead. Within list views, LB/RB page through the list, while Tab/Shift+Tab still switch.
  *
  * Windows are rendered by nk_console_render_window(). When using nk_console_render() instead, call
  * nk_console_render_windows() after nk_end().
@@ -301,6 +301,40 @@ static nk_bool nk_console_windows_step(nk_console* widget, int direction) {
         }
     }
     return nk_false;
+}
+
+/**
+ * Get the direction to switch in with the Tab key: 1 for Tab, -1 for Shift+Tab, or 0 when it wasn't pushed.
+ *
+ * @internal
+ */
+static int nk_console_tab_key_direction(nk_console* top) {
+    const struct nk_input* input = &top->ctx->input;
+    if (!nk_console_window_has_input(top) || !nk_input_is_key_released(input, NK_KEY_TAB) || nk_input_is_key_down(input, NK_KEY_CTRL)) {
+        return 0;
+    }
+    return nk_input_is_key_down(input, NK_KEY_SHIFT) ? -1 : 1;
+}
+
+/**
+ * Switch tabs when the widget is a Tabs widget or within one, or switch windows when there's no other tab.
+ *
+ * @param widget The focused widget.
+ * @param direction 1 for the next, -1 for the previous, or 0 to do nothing.
+ *
+ * @return True if the input was used, which is always the case within tabs.
+ *
+ * @internal
+ */
+static nk_bool nk_console_switch(nk_console* widget, int direction) {
+    if (direction == 0) {
+        return nk_false;
+    }
+    nk_console* tabs = nk_console_tabs_find_for(widget);
+    if (tabs != NULL && nk_console_tabs_step(tabs, direction)) {
+        return nk_true;
+    }
+    return nk_console_windows_step(widget, direction) || tabs != NULL;
 }
 
 /**

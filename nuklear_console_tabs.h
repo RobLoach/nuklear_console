@@ -17,7 +17,7 @@ extern "C" {
 /**
  * Create a Tabs widget, which displays a row of tab headers along with the widgets of the selected tab.
  *
- * Switch between tabs with LB/RB (Shift+Up/Down on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
+ * Switch between tabs with LB/RB (Tab/Shift+Tab or Shift+Up/Down on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
  * the tab headers are focused, or by clicking a header. Elsewhere, LB/RB page up and down as usual.
  *
  * @param parent The parent widget.
@@ -200,7 +200,7 @@ static nk_bool nk_console_tabs_step(nk_console* tabs, int direction) {
 }
 
 /**
- * Find the Tabs widget that LB/RB should switch for the given widget: the tabs widget itself, or the closest one whose tab shows the widget.
+ * Find the Tabs widget that LB/RB and Tab/Shift+Tab should switch for the given widget: the tabs widget itself, or the closest one whose tab shows the widget.
  */
 static nk_console* nk_console_tabs_find_for(nk_console* widget) {
     for (nk_console* w = widget; w != NULL; w = w->container) {

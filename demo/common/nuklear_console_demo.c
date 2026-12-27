@@ -285,7 +285,7 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
     struct nk_console* options = nk_console_button(parent, "Options");
     nk_console_set_tooltip(options, "A game settings screen, navigable with a gamepad, keyboard, or mouse.");
 
-    nk_console_label(options, "Press LB/RB to switch tabs");
+    nk_console_label(options, "Press LB/RB or Tab to switch tabs");
     struct nk_console* tabs = nk_console_tabs(options);
 
     struct nk_console* video = nk_console_tab(tabs, "Video");
@@ -675,7 +675,7 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
     // Windows
     struct nk_console* windows = nk_console_button(layout, "Windows");
     {
-        nk_console_label(windows, "Press LB/RB to switch windows");
+        nk_console_label(windows, "Press LB/RB or Tab to switch windows");
         nk_console_button_onclick(windows, "Open Window", &nk_console_demo_window_open);
         nk_console_demo_back(windows);
     }

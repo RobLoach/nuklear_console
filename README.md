@@ -64,7 +64,7 @@ void open_popup(nk_console* button, void* user_data) {
 nk_console_button_onclick(console, "Open Popup", &open_popup);
 ```
 
-Each window has its own menus and messages, and only the focused one receives input. Switch between them with LB/RB (Shift+Up/Down on keyboard), or the mouse. Within tabs and list views, LB/RB switch tabs and page as usual. Going back from the top menu of an `NK_WINDOW_CLOSABLE` window closes it.
+Each window has its own menus and messages, and only the focused one receives input. Switch between them with LB/RB, Tab/Shift+Tab, or the mouse. Within tabs, these switch tabs instead. Within list views, LB/RB page through the list. Going back from the top menu of an `NK_WINDOW_CLOSABLE` window closes it.
 
 When using `nk_begin()` with `nk_console_render()`, call `nk_console_render_windows()` after `nk_end()`.
 

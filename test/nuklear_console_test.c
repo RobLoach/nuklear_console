@@ -1580,6 +1580,12 @@ int main() {
         assert(nk_console_tabs_selected_index(tabs) == 2);
         assert(screen->activeWidget == c1);
 
+        // Tab/Shift+Tab switch tabs too.
+        test_tap_key(console, NK_KEY_TAB, nk_false);
+        assert(nk_console_tabs_selected_index(tabs) == 0);
+        test_tap_key(console, NK_KEY_TAB, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 2);
+
         // Disabled tabs are skipped.
         nk_console_set_disabled(tab_a, nk_true);
         test_tap_key(console, NK_KEY_DOWN, nk_true);
@@ -2430,13 +2436,27 @@ int main() {
         assert(nav->activeWidget == main_button);
         assert(window->activeWidget == window->children[1]);
 
+        // Tab/Shift+Tab do too, but Ctrl+Tab doesn't.
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == nav);
+        test_tap_key(nav, NK_KEY_TAB, nk_true);
+        assert(nk_console_focused_window(nav) == window);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_CTRL, nk_true);
+        nk_input_end(ctx);
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == window);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_CTRL, nk_false);
+        nk_input_end(ctx);
+
         // The order follows the direction, and a window without anything to select can still be left.
         nk_console* empty = nk_console_window(nav, "Empty", nk_rect(0, 0, 100, 100), NK_WINDOW_TITLE);
         nk_console_label(empty, "Label");
         test_render_frame(nav, NULL, NK_KEY_NONE);
         test_tap_key(nav, NK_KEY_DOWN, nk_true);
         assert(nk_console_focused_window(nav) == nav);
-        test_tap_key(nav, NK_KEY_UP, nk_true);
+        test_tap_key(nav, NK_KEY_TAB, nk_true);
         assert(nk_console_focused_window(nav) == empty);
         test_tap_key(nav, NK_KEY_UP, nk_true);
         assert(nk_console_focused_window(nav) == window);
@@ -2454,9 +2474,26 @@ int main() {
         assert(nk_console_tabs_selected_index(window_tabs) == 1);
         test_tap_key(nav, NK_KEY_UP, nk_true);
         assert(nk_console_tabs_selected_index(window_tabs) == 0);
+        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nk_console_focused_window(nav) == empty);
+        assert(nk_console_tabs_selected_index(window_tabs) == 1);
+        test_tap_key(nav, NK_KEY_TAB, nk_true);
+        assert(nk_console_tabs_selected_index(window_tabs) == 0);
         nk_console_set_disabled(tab_b, nk_true);
         test_tap_key(nav, NK_KEY_UP, nk_true);
         assert(nk_console_focused_window(nav) == window);
+
+        // List views page with LB/RB, and Tab switches windows.
+        nk_console* list = nk_console_list_view(empty, "List", 2, 5, list_view_get_label);
+        nk_console_set_active_widget(list);
+        nk_console_window_focus(empty);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_focused_window(nav) == empty);
+        assert(nk_console_list_view_selected(list) == 2);
+        test_tap_key(nav, NK_KEY_TAB, nk_true);
+        assert(nk_console_focused_window(nav) == window);
+        assert(nk_console_list_view_selected(list) == 2);
         nk_console_free(empty);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(nk_console_focused_window(nav) == window);
