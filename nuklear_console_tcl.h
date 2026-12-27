@@ -8,6 +8,9 @@
  *     focus           The label of the focused widget, looking into rows and tabs.
  *     page            The label of the open menu, or nothing for the main menu.
  *     navigate path   Open a menu by its path of labels, like {Widget Gallery/Basics}.
+ *     window          The title of the focused window, or nothing for the main one.
+ *
+ * With more than one window open, they all work on the focused one.
  *
  * @code
  * #define NK_CONSOLE_IMPLEMENTATION
@@ -36,7 +39,7 @@ extern "C" {
 #endif
 
 /**
- * Adds the focus, page and navigate commands to an interpreter.
+ * Adds the focus, page, navigate and window commands to an interpreter.
  *
  * @param console Any widget within the console.
  * @param tcl The interpreter to add the commands to.
@@ -86,9 +89,9 @@ static TCL_Result nk_console_tcl_page(TCL* tcl, int argc, const char* argv[], vo
     if (argc != 1) {
         return TCL_WrongArgs(tcl, "page");
     }
-    nk_console* top = (nk_console*)userdata;
-    nk_console* page = nk_console_active_parent(top);
-    return nk_console_tcl_label(tcl, (page == top) ? NULL : page);
+    nk_console* window = nk_console_focused_window((nk_console*)userdata);
+    nk_console* page = nk_console_active_parent(window);
+    return nk_console_tcl_label(tcl, (page == window) ? NULL : page);
 }
 
 /**
@@ -98,20 +101,33 @@ static TCL_Result nk_console_tcl_navigate(TCL* tcl, int argc, const char* argv[]
     if (argc != 2) {
         return TCL_WrongArgs(tcl, "navigate path");
     }
-    if (!nk_console_navigate_to_path((nk_console*)userdata, argv[1])) {
+    if (!nk_console_navigate_to_path(nk_console_focused_window((nk_console*)userdata), argv[1])) {
         return TCL_Error(tcl, "there's no menu at %s", argv[1]);
     }
     return TCL_OK;
+}
+
+/**
+ * window: The title of the focused window, or nothing for the main one.
+ */
+static TCL_Result nk_console_tcl_window(TCL* tcl, int argc, const char* argv[], void* userdata) {
+    (void)argv;
+    if (argc != 1) {
+        return TCL_WrongArgs(tcl, "window");
+    }
+    nk_console* window = nk_console_focused_window((nk_console*)userdata);
+    return nk_console_tcl_label(tcl, (window == userdata) ? NULL : window);
 }
 
 NK_API nk_bool nk_console_tcl_add_commands(nk_console* console, TCL* tcl) {
     if (console == NULL || tcl == NULL) {
         return nk_false;
     }
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_window_main(console);
     return TCL_CreateCommand(tcl, "focus", nk_console_tcl_focus, top, NULL) == TCL_OK &&
            TCL_CreateCommand(tcl, "page", nk_console_tcl_page, top, NULL) == TCL_OK &&
-           TCL_CreateCommand(tcl, "navigate", nk_console_tcl_navigate, top, NULL) == TCL_OK;
+           TCL_CreateCommand(tcl, "navigate", nk_console_tcl_navigate, top, NULL) == TCL_OK &&
+           TCL_CreateCommand(tcl, "window", nk_console_tcl_window, top, NULL) == TCL_OK;
 }
 
 #if defined(__cplusplus)

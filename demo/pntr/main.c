@@ -15,7 +15,7 @@
 #include "../common/nuklear_console_demo.c"
 
 #ifdef PNTR_APP_TCL
-// focus, page and navigate, for the tests.
+// focus, page, navigate and window, for the tests.
 #include "../../nuklear_console_tcl.h"
 #endif
 
