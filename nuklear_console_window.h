@@ -12,6 +12,7 @@ typedef struct nk_console_window_data {
     nk_console* opener; /** The window that had focus when this one was created, or NULL for the main console. */
     struct nk_rect bounds; /** The bounds of the window. */
     nk_flags flags; /** The Nuklear window flags. */
+    nk_bool modal; /** Keeps the focus until the window is closed. */
     nk_bool closing; /** The window is closed and freed once everything has rendered. */
     char name[64]; /** Unique Nuklear name, so that windows can share a title. */
 } nk_console_window_data;
@@ -58,7 +59,18 @@ NK_API nk_console* nk_console_window(nk_console* console, const char* title, str
 NK_API void nk_console_window_close(nk_console* widget);
 
 /**
- * Focus the window containing the given widget, bringing it to the front.
+ * Set whether or not the window is modal, like for a confirmation prompt.
+ *
+ * A modal window takes the focus, and keeps it until it's closed or hidden. Only the windows opened from it can be focused
+ * in the meantime.
+ *
+ * @param window The window created with nk_console_window().
+ * @param modal True to have the window keep the focus.
+ */
+NK_API void nk_console_window_set_modal(nk_console* window, nk_bool modal);
+
+/**
+ * Focus the window containing the given widget, bringing it to the front. Does nothing while a modal window blocks it.
  *
  * @param widget The window, or any widget within it. Use the main console to focus the main window.
  */
@@ -228,6 +240,33 @@ static nk_bool nk_console_window_is_covered(nk_console* top) {
 }
 
 /**
+ * Get the modal window that keeps the given top-level console or window from being focused, or NULL if it can be.
+ *
+ * @internal
+ */
+static nk_console* nk_console_window_blocked_by(nk_console* top) {
+    nk_console_top_data* data = nk_console_window_main_data(top);
+    nk_console* modal = NULL;
+    for (size_t i = cvector_size(data->windows); i-- > 0 && modal == NULL;) {
+        nk_console_window_data* window_data = (nk_console_window_data*)data->windows[i]->data;
+        if (window_data->modal && !window_data->closing && nk_console_is_visible(data->windows[i])) {
+            modal = data->windows[i];
+        }
+    }
+    if (modal == NULL) {
+        return NULL;
+    }
+
+    // Windows opened from the modal one aren't blocked.
+    for (nk_console* window = top->type == NK_CONSOLE_WINDOW ? top : NULL; window != NULL; window = ((nk_console_window_data*)window->data)->opener) {
+        if (window == modal) {
+            return NULL;
+        }
+    }
+    return modal;
+}
+
+/**
  * Tell Nuklear whether or not the window has focus, as Nuklear ignores input for read-only windows.
  *
  * @internal
@@ -281,11 +320,11 @@ static void nk_console_windows_begin(nk_console* main_console) {
 
     if (nk_input_is_mouse_pressed(&main_console->ctx->input, NK_BUTTON_LEFT)) {
         struct nk_window* hovered = nk_console_window_hovered(main_console->ctx);
-        if (hovered != NULL && hovered->name == data->window_name) {
+        if (hovered != NULL && hovered->name == data->window_name && nk_console_window_blocked_by(main_console) == NULL) {
             data->focused_window = NULL;
         }
         for (size_t i = 0; hovered != NULL && i < cvector_size(data->windows); i++) {
-            if (hovered->name == ((nk_console_top_data*)data->windows[i]->data)->window_name) {
+            if (hovered->name == ((nk_console_top_data*)data->windows[i]->data)->window_name && nk_console_window_blocked_by(data->windows[i]) == NULL) {
                 data->focused_window = data->windows[i];
             }
         }
@@ -294,6 +333,12 @@ static void nk_console_windows_begin(nk_console* main_console) {
     // A window that isn't displayed can't hold the focus.
     if (data->focused_window != NULL && !nk_console_is_visible(data->focused_window)) {
         data->focused_window = NULL;
+    }
+
+    // A modal window takes the focus, like when it's shown again.
+    nk_console* modal = nk_console_window_blocked_by(nk_console_focused_window(main_console));
+    if (modal != NULL) {
+        data->focused_window = modal;
     }
     nk_console_windows_apply_focus(main_console);
 }
@@ -320,7 +365,7 @@ static nk_bool nk_console_windows_step(nk_console* widget, int direction) {
     for (int i = 0; i < count; i++) {
         index = (index + direction + count + 1) % (count + 1);
         nk_console* target = index == 0 ? main_console : data->windows[index - 1];
-        if (nk_console_is_visible(target) && (index == 0 || !((nk_console_window_data*)target->data)->closing)) {
+        if (nk_console_is_visible(target) && (index == 0 || !((nk_console_window_data*)target->data)->closing) && nk_console_window_blocked_by(target) == NULL) {
             nk_console_window_focus(target);
             return nk_true;
         }
@@ -402,9 +447,11 @@ static void nk_console_window_detach(nk_console* window) {
         nk_window_close(window->ctx, win->name_string);
     }
 
-    // Return to where the window was opened from.
+    // Return to where the window was opened from, unless another modal window is open.
     if (data->focused_window == window) {
-        nk_console_window_focus(window_data->opener != NULL ? window_data->opener : main_console);
+        nk_console* next = window_data->opener != NULL ? window_data->opener : main_console;
+        nk_console* modal = nk_console_window_blocked_by(next);
+        nk_console_window_focus(modal != NULL ? modal : next);
     }
 
     // Restore the focus after the next frame, as Nuklear has the other windows read-only until the closed one is gone.
@@ -469,9 +516,23 @@ NK_API void nk_console_window_close(nk_console* widget) {
     }
 }
 
+NK_API void nk_console_window_set_modal(nk_console* window, nk_bool modal) {
+    NK_ASSERT(window != NULL);
+    NK_ASSERT(window->type == NK_CONSOLE_WINDOW);
+    ((nk_console_window_data*)window->data)->modal = modal;
+
+    // Take the focus, unless it's already on the window or one opened from it.
+    if (modal && nk_console_window_blocked_by(nk_console_focused_window(window)) == window) {
+        nk_console_window_focus(window);
+    }
+}
+
 NK_API void nk_console_window_focus(nk_console* widget) {
     NK_ASSERT(widget != NULL);
     nk_console* top = nk_console_get_top(widget);
+    if (nk_console_window_blocked_by(top) != NULL) {
+        return;
+    }
     nk_console_top_data* data = nk_console_window_main_data(top);
     nk_console* window = top->type == NK_CONSOLE_WINDOW ? top : NULL;
     if (data->focused_window != window) {

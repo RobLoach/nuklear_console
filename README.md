@@ -66,7 +66,7 @@ void open_popup(nk_console* button, void* user_data) {
 nk_console_button_onclick(console, "Open Popup", &open_popup);
 ```
 
-Each window has its own menus and messages, and only the focused one receives input. Switch between them with LB/RB, Ctrl+Tab/Ctrl+Shift+Tab, or the mouse. Within tabs, these switch tabs first, moving on to the next window after the last tab. Within list views, LB/RB page through the list. Going back from the top menu of an `NK_WINDOW_CLOSABLE` window closes it.
+Each window has its own menus and messages, and only the focused one receives input. Switch between them with LB/RB, Ctrl+Tab/Ctrl+Shift+Tab, or the mouse. Within tabs, these switch tabs first, moving on to the next window after the last tab. Within list views, LB/RB page through the list. Going back from the top menu of an `NK_WINDOW_CLOSABLE` window closes it. Use `nk_console_window_set_modal()` to have a window keep the focus until it's closed, like for a confirmation prompt.
 
 When using `nk_begin()` with `nk_console_render()`, call `nk_console_render_windows()` after `nk_end()`.
 
@@ -190,6 +190,7 @@ nk_console* nk_console_focused_window(nk_console* widget);
 void nk_console_window_close(nk_console* widget);
 void nk_console_window_focus(nk_console* widget);
 void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
+void nk_console_window_set_modal(nk_console* window, nk_bool modal);
 ```
 
 ### Helpers

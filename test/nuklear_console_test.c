@@ -3423,6 +3423,71 @@ int main() {
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         assert(main_clicks == 2);
 
+        // A modal window keeps the focus, whether switching, focusing or clicking.
+        nk_console* behind = nk_console_window(nav, "Behind", nk_rect(0, 400, 100, 100), NK_WINDOW_TITLE | NK_WINDOW_CLOSABLE | NK_WINDOW_MOVABLE);
+        int behind_clicks = 0;
+        nk_console_button_onclick_handler(behind, "Behind", &test_event_counter, &behind_clicks, NULL);
+        nk_console* modal = nk_console_window(behind, "Modal", nk_rect(100, 400, 100, 100), NK_WINDOW_TITLE | NK_WINDOW_CLOSABLE);
+        nk_console_button(modal, "Modal");
+        nk_console_window_focus(behind);
+        nk_console_window_set_modal(modal, nk_true);
+        assert(nk_console_focused_window(nav) == modal);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_ctrl_tab(nav, nk_false);
+        assert(nk_console_focused_window(nav) == modal);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(nk_console_focused_window(nav) == modal);
+        nk_console_window_focus(behind);
+        assert(nk_console_focused_window(nav) == modal);
+        struct nk_window* behind_win = nk_console_window_find(behind);
+        for (int x = 2; x < 100; x += 4) {
+            test_click(nav, x, 410);
+            assert(nk_console_focused_window(nav) == modal);
+            assert(ctx->end == nk_console_window_find(modal));
+        }
+        assert(cvector_size(nav_data->windows) == 2);
+
+        // The widgets behind it can't be clicked either, even when the windows don't overlap.
+        nk_console_window_set_bounds(modal, nk_rect(150, 400, 100, 100));
+        for (int y = 402; y < 500; y += 4) {
+            test_mouse_frame(nav, 50, y, nk_false);
+            test_click(nav, 50, y);
+            assert(nk_console_focused_window(nav) == modal);
+        }
+        assert(behind_clicks == 0);
+        assert(behind_win->bounds.x == 0.0f && behind_win->bounds.y == 400.0f);
+        test_click(nav, 20, 790);
+        assert(nk_console_focused_window(nav) == modal);
+
+        // Windows opened from the modal one can be focused, along with the modal one.
+        nk_console* nested = nk_console_window(modal, "Nested", nk_rect(200, 400, 100, 100), NK_WINDOW_TITLE | NK_WINDOW_CLOSABLE);
+        nk_console_button(nested, "Nested");
+        assert(nk_console_focused_window(nav) == nested);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_ctrl_tab(nav, nk_false);
+        assert(nk_console_focused_window(nav) == modal);
+        test_tap_ctrl_tab(nav, nk_false);
+        assert(nk_console_focused_window(nav) == nested);
+
+        // Hiding the modal window lets go of the focus, and showing it takes it back.
+        modal->visible = nk_false;
+        nk_console_window_focus(behind);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_focused_window(nav) == behind);
+        modal->visible = nk_true;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_focused_window(nav) == modal);
+
+        // The focus stays with the remaining modal window when another window is freed.
+        nk_console_window_focus(nested);
+        nk_console_free(nested);
+        assert(nk_console_focused_window(nav) == modal);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(cvector_size(nav_data->windows) == 1);
+        assert(nk_console_focused_window(nav) == behind);
+        nk_console_free(behind);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
         // Windows are also rendered with nk_console_render() and nk_console_render_windows().
         test_window_open(open, &clicks);
         clicks = 0;

@@ -1971,7 +1971,20 @@ static struct nk_rect nk_console_render_nk_window(nk_console* console, const cha
     // Process the Nuklear window.
     struct nk_style_window_header header = console->ctx->style.window.header;
     nk_console_window_header_style(console, &console->ctx->style.window.header);
+
+    // Clicking on a window behind a modal one doesn't raise, move or close it, or reach its widgets.
+    struct nk_mouse_button* mouse_button = &console->ctx->input.mouse.buttons[NK_BUTTON_LEFT];
+    unsigned int clicked = mouse_button->clicked;
+    nk_bool blocked = nk_console_window_blocked_by(console) != NULL;
+    if (blocked) {
+        mouse_button->clicked = 0;
+    }
     nk_bool shown = nk_begin_titled(console->ctx, name, title, bounds, flags);
+    mouse_button->clicked = clicked;
+    if (blocked && console->ctx->current->layout != NULL) {
+        console->ctx->current->flags |= (nk_flags)NK_WINDOW_ROM;
+        console->ctx->current->layout->flags |= (nk_flags)NK_WINDOW_ROM;
+    }
     console->ctx->style.window.header = header;
     if (shown) {
         nk_console_render(console);
