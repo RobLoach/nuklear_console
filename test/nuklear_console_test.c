@@ -2422,6 +2422,18 @@ int main() {
         assert(nk_console_focused_window(nav) == window);
         assert(clicks == 0);
 
+        // Only unfocused titles are dimmed, unless the style already tells them apart.
+        struct nk_style_window_header header = ctx->style.window.header;
+        header.label_normal = header.label_active;
+        nk_console_window_header_style(window, &header);
+        assert(nk_color_u32(header.label_active) == nk_color_u32(ctx->style.window.header.label_active));
+        nk_console_window_header_style(nav, &header);
+        assert(nk_color_u32(header.label_active) != nk_color_u32(ctx->style.window.header.label_active));
+        header.label_active = nk_rgb(1, 2, 3);
+        header.label_normal = nk_rgb(4, 5, 6);
+        nk_console_window_header_style(nav, &header);
+        assert(nk_color_u32(header.label_active) == nk_color_u32(nk_rgb(4, 5, 6)));
+
         // Widgets belong to their window, while the user data and gamepads are shared.
         assert(nk_console_get_top(window->children[0]) == window);
         assert(nk_console_user_data(window->children[0]) == &clicks);

@@ -24,10 +24,14 @@ extern "C" {
  * Create an additional window, shown on top of the main console's window. It's focused when created.
  *
  * Add widgets to it like any other parent. Each window has its own menus, focus, scroll and messages, while the gamepads
- * and user data are shared with the main console. Only the focused window receives keyboard and gamepad input. Switch
- * between windows with LB/RB (Ctrl+Tab/Ctrl+Shift+Tab or Shift+Up/Down on keyboard), or by clicking on one. Within tabs,
- * these switch tabs first, moving on to the next window after the last tab. Within list views, LB/RB page through the
- * list, while Ctrl+Tab/Ctrl+Shift+Tab still switch.
+ * and user data are shared with the main console.
+ *
+ * Only the focused window receives keyboard and gamepad input. The titles of the others are dimmed, or use the style's
+ * window.header.label_normal when it differs from window.header.label_active.
+ *
+ * Switch between windows with LB/RB (Ctrl+Tab/Ctrl+Shift+Tab or Shift+Up/Down on keyboard), or by clicking on one. Within
+ * tabs, these switch tabs first, moving on to the next window after the last tab. Within list views, LB/RB page through
+ * the list, while Ctrl+Tab/Ctrl+Shift+Tab still switch.
  *
  * Windows are rendered by nk_console_render_window(). When using nk_console_render() instead, call
  * nk_console_render_windows() after nk_end().
@@ -144,6 +148,31 @@ static nk_bool nk_console_window_has_focus(nk_console* top) {
 static nk_bool nk_console_window_has_input(nk_console* top) {
     nk_console_top_data* data = nk_console_window_main_data(top);
     return data == NULL || (!data->focus_changed && nk_console_window_has_focus(top));
+}
+
+/**
+ * Have an unfocused window use the style's normal header, as Nuklear draws every window's header as the active one.
+ *
+ * The title is dimmed when the style doesn't already tell the two apart.
+ *
+ * @internal
+ */
+static void nk_console_window_header_style(nk_console* top, struct nk_style_window_header* header) {
+    if (nk_console_window_has_focus(top)) {
+        return;
+    }
+    if (nk_color_u32(header->label_normal) == nk_color_u32(header->label_active)) {
+        struct nk_color color = header->label_normal;
+        struct nk_color background = header->normal.type == NK_STYLE_ITEM_COLOR ? header->normal.data.color : top->ctx->style.window.background;
+        color.r = (nk_byte)((color.r + background.r * 2) / 3);
+        color.g = (nk_byte)((color.g + background.g * 2) / 3);
+        color.b = (nk_byte)((color.b + background.b * 2) / 3);
+        header->label_normal = color;
+    }
+    header->active = header->normal;
+    header->hover = header->normal;
+    header->label_active = header->label_normal;
+    header->label_hover = header->label_normal;
 }
 
 /**

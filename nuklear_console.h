@@ -1818,7 +1818,11 @@ static struct nk_rect nk_console_render_nk_window(nk_console* console, const cha
     }
 
     // Process the Nuklear window.
-    if (nk_begin_titled(console->ctx, name, title, bounds, flags)) {
+    struct nk_style_window_header header = console->ctx->style.window.header;
+    nk_console_window_header_style(console, &console->ctx->style.window.header);
+    nk_bool shown = nk_begin_titled(console->ctx, name, title, bounds, flags);
+    console->ctx->style.window.header = header;
+    if (shown) {
         nk_console_render(console);
     }
 
