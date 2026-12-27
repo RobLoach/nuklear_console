@@ -57,6 +57,26 @@ static int nk_console_textedit_text_offset(const char* text, int len, int glyph,
 }
 
 /**
+ * Keep the cursor and selection of the upcoming edit within the text, as Nuklear expects.
+ *
+ * They're left over from the previous frame, while the text may have been shortened since, like by the on-screen
+ * keyboard. Nuklear also shares them between the window's text edits, so they may be from a different, longer text.
+ *
+ * @internal
+ */
+static void nk_console_textedit_text_clamp_selection(struct nk_context* ctx, const nk_console_textedit_data* data) {
+    struct nk_window* win = ctx->current;
+    if (win == NULL || data->buffer == NULL) {
+        return;
+    }
+    int glyphs = 0;
+    nk_console_textedit_text_offset(data->buffer, nk_strlen(data->buffer), -1, &glyphs);
+    win->edit.cursor = NK_CLAMP(0, win->edit.cursor, glyphs);
+    win->edit.sel_start = NK_CLAMP(0, win->edit.sel_start, glyphs);
+    win->edit.sel_end = NK_CLAMP(0, win->edit.sel_end, glyphs);
+}
+
+/**
  * Display a masked text edit, with one '*' per UTF-8 glyph, and apply its edits to the real buffer.
  *
  * The cursor and selection from before and after the edit locate where the edit happened, so text
@@ -205,6 +225,8 @@ NK_API struct nk_rect nk_console_textedit_text_render(nk_console* widget) {
     else {
         nk_edit_unfocus(widget->ctx);
     }
+
+    nk_console_textedit_text_clamp_selection(widget->ctx, data);
 
     // Allow for masking the textedit.
     if (data->masked) {

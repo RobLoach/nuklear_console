@@ -1423,6 +1423,28 @@ int main() {
         nk_console_free_children(edit);
         nk_console_set_active_parent(masked_console);
 
+        // The selection is kept within the text when it's shortened elsewhere, like by the on-screen keyboard.
+        static char shorten_buffer[32];
+        for (int i = 0; i < 2; i++) {
+            strcpy(shorten_buffer, "abcd");
+            nk_console* shorten = i == 0 ? nk_console_textedit(masked_console, "Shorten", shorten_buffer, (int)sizeof(shorten_buffer)) : nk_console_textedit_masked(masked_console, "Shorten", shorten_buffer, (int)sizeof(shorten_buffer));
+            nk_console_textedit_button_main_click(shorten, NULL);
+            nk_console_set_active_widget(shorten->children[0]);
+            test_render_frame(masked_console, NULL, NK_KEY_NONE);
+            test_render_frame(masked_console, NULL, NK_KEY_TEXT_SELECT_ALL);
+            struct nk_window* shorten_window = nk_window_find(ctx, "masked_test");
+            assert(shorten_window != NULL);
+            shorten_window->edit.sel_start = 2;
+            shorten_window->edit.sel_end = 4;
+            shorten_buffer[1] = '\0';
+            test_render_frame(masked_console, NULL, NK_KEY_NONE);
+            assert(shorten_window->edit.sel_start <= 1 && shorten_window->edit.sel_end <= 1 && shorten_window->edit.cursor <= 1);
+            test_render_frame(masked_console, "Z", NK_KEY_NONE);
+            assert(strcmp(shorten_buffer, "aZ") == 0);
+            nk_console_free_children(shorten);
+            nk_console_set_active_parent(masked_console);
+        }
+
         // Multi-byte UTF-8 characters are masked and deleted as whole glyphs.
         static char utf8_buffer[32] = "a\xc3\xa9\xe2\x82\xac"; // "a", U+00E9, U+20AC
         nk_console* utf8 = nk_console_textedit_masked(masked_console, "UTF-8", utf8_buffer, (int)sizeof(utf8_buffer));
