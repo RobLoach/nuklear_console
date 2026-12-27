@@ -421,7 +421,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             top_data->up_down_repeat_timer = 0;
         }
 
-        // LB/RB page through the list, so only Tab/Shift+Tab switch tabs or windows.
+        // LB/RB page through the list, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
         if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
             top_data->input_processed = nk_true;
         }

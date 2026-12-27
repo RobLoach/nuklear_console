@@ -1097,7 +1097,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
-        // LB/RB and Tab/Shift+Tab switch tabs or windows. LB/RB page when there's nothing to switch.
+        // LB/RB and Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows. LB/RB page when there's nothing to switch.
         int direction = lb_pushed ? -1 : (rb_pushed ? 1 : nk_console_tab_key_direction(top));
         if (nk_console_switch(widget, direction)) {
             data->input_processed = nk_true;
@@ -1550,7 +1550,7 @@ static void nk_console_check_empty_parent(nk_console* console, nk_console_top_da
         return;
     }
 
-    // LB/RB and Tab/Shift+Tab still switch windows.
+    // LB/RB and Ctrl+Tab/Ctrl+Shift+Tab still switch windows.
     int direction = nk_console_tab_key_direction(console);
     if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_LB)) {
         direction = -1;
