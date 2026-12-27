@@ -2417,23 +2417,68 @@ int main() {
         assert(nk_console_is_active_widget(window->children[1]));
         assert(!nk_console_is_active_widget(open));
 
-        // Tab switches between the windows, but Ctrl+Tab doesn't.
-        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        // LB/RB switch between the windows, wrapping around.
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
         assert(nk_console_focused_window(window) == nav);
         assert(nk_console_is_active_widget(open));
+        assert(nav->activeWidget == open);
         test_tap_key(nav, NK_KEY_DOWN, nk_false);
         assert(nav->activeWidget == main_button);
         assert(window->activeWidget == window->children[1]);
-        test_tap_key(nav, NK_KEY_TAB, nk_true);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
         assert(nk_console_focused_window(nav) == window);
-        nk_input_begin(ctx);
-        nk_input_key(ctx, NK_KEY_CTRL, nk_true);
-        nk_input_end(ctx);
-        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        assert(nav->activeWidget == main_button);
+        assert(window->activeWidget == window->children[1]);
+
+        // The order follows the direction, and a window without anything to select can still be left.
+        nk_console* empty = nk_console_window(nav, "Empty", nk_rect(0, 0, 100, 100), NK_WINDOW_TITLE);
+        nk_console_label(empty, "Label");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_focused_window(nav) == nav);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(nk_console_focused_window(nav) == empty);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
         assert(nk_console_focused_window(nav) == window);
-        nk_input_begin(ctx);
-        nk_input_key(ctx, NK_KEY_CTRL, nk_false);
-        nk_input_end(ctx);
+
+        // Within tabs, LB/RB switch tabs, unless there's no other tab to switch to.
+        nk_console* window_tabs = nk_console_tabs(empty);
+        nk_console_button(nk_console_tab(window_tabs, "A"), "A");
+        nk_console* tab_b = nk_console_tab(window_tabs, "B");
+        nk_console_button(tab_b, "B");
+        nk_console_set_active_widget(window_tabs);
+        nk_console_window_focus(empty);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_focused_window(nav) == empty);
+        assert(nk_console_tabs_selected_index(window_tabs) == 1);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(nk_console_tabs_selected_index(window_tabs) == 0);
+        nk_console_set_disabled(tab_b, nk_true);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(nk_console_focused_window(nav) == window);
+        nk_console_free(empty);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_focused_window(nav) == window);
+
+    #ifndef NK_CONSOLE_NO_GAMEPAD
+        // The gamepad switches windows too.
+        nk_console_set_gamepads(nav, &gamepads);
+        nk_bool available = gamepads.gamepads[0].available;
+        gamepads.gamepads[0].available = nk_true;
+        for (int i = 0; i < 2; i++) {
+            enum nk_gamepad_button button = i == 0 ? NK_GAMEPAD_BUTTON_RB : NK_GAMEPAD_BUTTON_LB;
+            for (int down = 1; down >= 0; down--) {
+                nk_gamepad_update(&gamepads);
+                nk_gamepad_button(&gamepads, 0, button, down);
+                test_render_frame(nav, NULL, NK_KEY_NONE);
+            }
+            assert(nk_console_focused_window(nav) == (i == 0 ? nav : window));
+        }
+        nk_gamepad_update(&gamepads);
+        gamepads.gamepads[0].available = available;
+        nk_console_set_gamepads(nav, NULL);
+    #endif
 
         // Messages show in the window they're from.
         nk_console_show_message(window->children[0], "Window message");
@@ -2514,9 +2559,9 @@ int main() {
         second->visible = nk_false;
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(nk_console_focused_window(nav) == nav);
-        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
         assert(nk_console_focused_window(nav) == first);
-        test_tap_key(nav, NK_KEY_TAB, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
         assert(nk_console_focused_window(nav) == nav);
         second->visible = nk_true;
 

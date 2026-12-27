@@ -25,7 +25,8 @@ extern "C" {
  *
  * Add widgets to it like any other parent. Each window has its own menus, focus, scroll and messages, while the gamepads
  * and user data are shared with the main console. Only the focused window receives keyboard and gamepad input. Switch
- * between windows with Tab/Shift+Tab, the gamepad's Back button, or by clicking on one.
+ * between windows with LB/RB (Shift+Up/Down on keyboard), or by clicking on one. Within tabs and list views, LB/RB switch
+ * tabs and page as usual.
  *
  * Windows are rendered by nk_console_render_window(). When using nk_console_render() instead, call
  * nk_console_render_windows() after nk_end().
@@ -273,40 +274,33 @@ static void nk_console_windows_begin(nk_console* main_console) {
 }
 
 /**
- * Switch focus to the next or previous window when requested.
+ * Focus the next or previous visible window, wrapping around the ends.
+ *
+ * @return True if the focus changed.
  *
  * @internal
  */
-static void nk_console_windows_check_switch(nk_console* main_console) {
+static nk_bool nk_console_windows_step(nk_console* widget, int direction) {
+    nk_console* main_console = nk_console_window_main(widget);
     nk_console_top_data* data = (nk_console_top_data*)main_console->data;
-    nk_console* focused = nk_console_focused_window(main_console);
-    const struct nk_input* input = &main_console->ctx->input;
     int count = (int)cvector_size(data->windows);
-    if (count == 0 || data->focus_changed || ((nk_console_top_data*)focused->data)->input_processed) {
-        return;
-    }
-
-    // Ctrl+Tab is left alone, as it's commonly used for tabs.
-    nk_bool tab = nk_input_is_key_released(input, NK_KEY_TAB) && !nk_input_is_key_down(input, NK_KEY_CTRL);
-    if (!tab && !nk_gamepad_is_button_released(data->gamepads, data->gamepad_num, NK_GAMEPAD_BUTTON_BACK)) {
-        return;
-    }
-    int step = tab && nk_input_is_key_down(input, NK_KEY_SHIFT) ? count : 1;
 
     // The main window comes first, at 0, followed by the others.
     int index = 0;
     for (int i = 0; i < count; i++) {
-        if (data->windows[i] == focused) {
+        if (data->windows[i] == data->focused_window) {
             index = i + 1;
         }
     }
     for (int i = 0; i < count; i++) {
-        index = (index + step) % (count + 1);
-        if (index == 0 || nk_console_is_visible(data->windows[index - 1])) {
-            nk_console_window_focus(index == 0 ? main_console : data->windows[index - 1]);
-            return;
+        index = (index + direction + count + 1) % (count + 1);
+        nk_console* target = index == 0 ? main_console : data->windows[index - 1];
+        if (nk_console_is_visible(target) && (index == 0 || !((nk_console_window_data*)target->data)->closing)) {
+            nk_console_window_focus(target);
+            return nk_true;
         }
     }
+    return nk_false;
 }
 
 /**
@@ -459,8 +453,6 @@ NK_API void nk_console_render_windows(nk_console* console) {
             window_data->closing = nk_true;
         }
     }
-
-    nk_console_windows_check_switch(main_console);
 
     // Free the closed windows. Start over after each, as its event handlers may change the windows.
     for (size_t i = 0; i < cvector_size(data->windows);) {

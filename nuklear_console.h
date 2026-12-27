@@ -1095,10 +1095,15 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
 
-        // When the tab headers or a widget within the tabs is focused, LB/RB switch tabs rather than paging.
+        // LB/RB switch tabs when the tab headers or a widget within the tabs is focused, then windows when there are others, and page otherwise.
         nk_console* tabs = (lb_pushed || rb_pushed) ? nk_console_tabs_find_for(widget) : NULL;
-        if (tabs != NULL) {
-            nk_console_tabs_step(tabs, lb_pushed ? -1 : 1);
+        if (tabs != NULL && nk_console_tabs_step(tabs, lb_pushed ? -1 : 1)) {
+            data->input_processed = nk_true;
+        }
+        else if ((lb_pushed || rb_pushed) && nk_console_windows_step(top, lb_pushed ? -1 : 1)) {
+            data->input_processed = nk_true;
+        }
+        else if (tabs != NULL) {
             data->input_processed = nk_true;
         }
         // Page Up
@@ -1549,8 +1554,13 @@ static void nk_console_check_empty_parent(nk_console* console, nk_console_top_da
         return;
     }
 
+    // LB/RB still switch windows.
+    nk_bool lb_pushed = nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_LB);
+    if ((lb_pushed || nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_RB)) && nk_console_windows_step(console, lb_pushed ? -1 : 1)) {
+        data->input_processed = nk_true;
+    }
     // There is nothing to move to, so consume Up/Down.
-    if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_UP) || nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_DOWN)) {
+    else if (nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_UP) || nk_console_button_pushed(console, NK_GAMEPAD_BUTTON_DOWN)) {
         data->input_processed = nk_true;
     }
     // Back still leaves the parent.

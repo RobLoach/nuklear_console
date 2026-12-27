@@ -675,7 +675,7 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
     // Windows
     struct nk_console* windows = nk_console_button(layout, "Windows");
     {
-        nk_console_label(windows, "Switch windows with Tab, the gamepad's Back button, or the mouse.");
+        nk_console_label(windows, "Press LB/RB to switch windows");
         nk_console_button_onclick(windows, "Open Window", &nk_console_demo_window_open);
         nk_console_demo_back(windows);
     }
