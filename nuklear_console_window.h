@@ -151,7 +151,7 @@ static nk_bool nk_console_window_has_input(nk_console* top) {
 }
 
 /**
- * Have an unfocused window use the style's normal header, as Nuklear draws every window's header as the active one.
+ * Have an unfocused window always use the style's normal header, as Nuklear treats windows as active when hovering them.
  *
  * The title is dimmed when the style doesn't already tell the two apart.
  *

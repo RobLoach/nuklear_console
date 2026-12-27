@@ -534,7 +534,7 @@ static void nk_console_demo_window_open(struct nk_console* button, void* user_da
     NK_UNUSED(user_data);
     static int count = 0;
     float offset = (float)(count++ % 5) * 30.0f;
-    struct nk_console* window = nk_console_window(button, "Window", nk_rect(60.0f + offset, 60.0f + offset, 280.0f, 220.0f),
+    struct nk_console* window = nk_console_window(button, "Window", nk_rect(60.0f + offset, 60.0f + offset, 340.0f, 270.0f),
         NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE | NK_WINDOW_BORDER | NK_WINDOW_MOVABLE | NK_WINDOW_CLOSABLE);
 
     // Each window has its own menus.
