@@ -33,7 +33,7 @@ extern "C" {
 #endif
 
 NK_API void nk_console_sdl_update_text_input(nk_console* console, SDL_Window* window) {
-    nk_console* top = nk_console_get_top(console);
+    nk_console* top = nk_console_focused_window(console);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     nk_console* active_parent = top_data->active_parent;
     nk_console* active = (active_parent != NULL) ? active_parent->activeWidget : NULL;

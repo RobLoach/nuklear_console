@@ -17,7 +17,7 @@ extern "C" {
 /**
  * Create a Tabs widget, which displays a row of tab headers along with the widgets of the selected tab.
  *
- * Switch between tabs with LB/RB (Shift+Up/Down on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
+ * Switch between tabs with LB/RB (Ctrl+Tab/Ctrl+Shift+Tab or Shift+Up/Down on keyboard) while the tab headers or a widget within the tabs is focused, with Left/Right when
  * the tab headers are focused, or by clicking a header. Elsewhere, LB/RB page up and down as usual.
  *
  * @param parent The parent widget.
@@ -174,11 +174,15 @@ static void nk_console_tabs_switch(nk_console* tabs, nk_console* tab) {
 }
 
 /**
- * Select the next or previous enabled tab, wrapping around the ends.
+ * Select the next or previous enabled tab.
+ *
+ * @param tabs The Tabs widget.
+ * @param direction 1 for the next tab, -1 for the previous.
+ * @param wrap Whether or not to wrap around the ends.
  *
  * @return True if the selected tab changed.
  */
-static nk_bool nk_console_tabs_step(nk_console* tabs, int direction) {
+static nk_bool nk_console_tabs_step(nk_console* tabs, int direction, nk_bool wrap) {
     nk_console_tabs_data* data = (nk_console_tabs_data*)tabs->data;
     if (tabs->disabled) {
         return nk_false;
@@ -186,7 +190,11 @@ static nk_bool nk_console_tabs_step(nk_console* tabs, int direction) {
     int count = (int)cvector_size(tabs->children);
     int index = data->selected != NULL ? nk_console_get_widget_index(data->selected) : (direction > 0 ? -1 : 0);
     for (int i = 0; i < count; i++) {
-        index = (index + direction + count) % count;
+        index += direction;
+        if (!wrap && (index < 0 || index >= count)) {
+            return nk_false;
+        }
+        index = (index + count) % count;
         nk_console* tab = nk_console_tabs_get_tab(tabs, index);
         if (tab != NULL && tab->visible && !tab->disabled) {
             if (tab == data->selected) {
@@ -200,7 +208,7 @@ static nk_bool nk_console_tabs_step(nk_console* tabs, int direction) {
 }
 
 /**
- * Find the Tabs widget that LB/RB should switch for the given widget: the tabs widget itself, or the closest one whose tab shows the widget.
+ * Find the Tabs widget that LB/RB and Ctrl+Tab/Ctrl+Shift+Tab should switch for the given widget: the tabs widget itself, or the closest one whose tab shows the widget.
  */
 static nk_console* nk_console_tabs_find_for(nk_console* widget) {
     for (nk_console* w = widget; w != NULL; w = w->container) {
@@ -357,11 +365,11 @@ static struct nk_rect nk_console_tabs_render(nk_console* tabs) {
         nk_console_top_data* top_data = (nk_console_top_data*)top->data;
         if (!top_data->input_processed) {
             if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
-                nk_console_tabs_step(tabs, -1);
+                nk_console_tabs_step(tabs, -1, nk_true);
                 top_data->input_processed = nk_true;
             }
             else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
-                nk_console_tabs_step(tabs, 1);
+                nk_console_tabs_step(tabs, 1, nk_true);
                 top_data->input_processed = nk_true;
             }
         }
