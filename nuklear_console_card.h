@@ -125,6 +125,14 @@ static void nk_console_card_draw(nk_console* card, struct nk_rect bounds) {
     struct nk_color subtitle_color = title_color;
     subtitle_color.a = (nk_byte)(title_color.a * 3 / 4);
 
+    // Nuklear lets the last glyph of a clamped text overflow, so clip the text to the visible part of the card.
+    struct nk_rect clip = canvas->clip;
+    float left = NK_MAX(content.x, clip.x);
+    float top = NK_MAX(content.y, clip.y);
+    float right = NK_MIN(content.x + content.w, clip.x + clip.w);
+    float bottom = NK_MIN(content.y + content.h, clip.y + clip.h);
+    nk_push_scissor(canvas, nk_rect(left, top, NK_MAX(right - left, 0.0f), NK_MAX(bottom - top, 0.0f)));
+
     // Center the title and the subtitle vertically.
     nk_bool has_subtitle = data->subtitle != NULL && data->subtitle[0] != '\0';
     float text_height = has_subtitle ? font->height * 2.0f + style->padding.y : font->height;
@@ -137,6 +145,8 @@ static void nk_console_card_draw(nk_console* card, struct nk_rect bounds) {
         y += font->height + style->padding.y;
         nk_console_card_draw_text(canvas, nk_rect(content.x, y, content.w, font->height), data->subtitle, nk_strlen(data->subtitle), font, subtitle_color, card->alignment);
     }
+
+    nk_push_scissor(canvas, clip);
 }
 
 NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const char* subtitle) {

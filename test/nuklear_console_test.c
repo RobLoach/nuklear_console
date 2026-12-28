@@ -1028,16 +1028,23 @@ int main() {
         const struct nk_command* cmd = NULL;
         const struct nk_command_text* left = NULL;
         const struct nk_command_text* right = NULL;
+        const struct nk_command_scissor* clip = NULL;
         for (int frame = 0; frame < 2; frame++) {
             nk_input_begin(ctx);
             nk_input_end(ctx);
             nk_console_render_window(nav, "card_scroll_test", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
             if (frame == 1) {
                 nk_foreach(cmd, ctx) {
-                    if (cmd->type == NK_COMMAND_TEXT) {
+                    if (cmd->type == NK_COMMAND_SCISSOR) {
+                        clip = (const struct nk_command_scissor*)cmd;
+                    }
+                    else if (cmd->type == NK_COMMAND_TEXT) {
                         const struct nk_command_text* text = (const struct nk_command_text*)cmd;
                         if (strcmp(text->string, "Left") == 0) {
                             left = text;
+
+                            // Text that is too long doesn't spill out of the card.
+                            assert(clip != NULL && clip->x + clip->w <= 150);
                         }
                         else if (strcmp(text->string, "Right") == 0) {
                             right = text;
