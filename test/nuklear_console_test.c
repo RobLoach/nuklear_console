@@ -2017,6 +2017,24 @@ int main() {
         nk_console_free(screen);
     }
 
+    // Switching back to a tab whose last focused widget was freed from a tree within the tab.
+    {
+        nk_console* screen = nk_console_button(console, "Freed Tab Focus Screen");
+        nk_console* tabs = nk_console_tabs(screen);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* tab_b = nk_console_tab(tabs, "B");
+        nk_console* tree = nk_console_tree(tab_a, "Tree", nk_true);
+        nk_console* leaf = nk_console_button(tree, "Leaf");
+        nk_console* b1 = nk_console_button(tab_b, "B1");
+        nk_console_set_active_widget(leaf);
+        nk_console_tabs_set_selected(tab_b);
+        assert(screen->activeWidget == b1);
+        nk_console_free_children(tree);
+        nk_console_tabs_set_selected(tab_a);
+        assert(screen->activeWidget == tree);
+        nk_console_free(screen);
+    }
+
     // nk_console_free_children() on a tab frees the widgets it shows, keeping the tab, its siblings and other tabs.
     {
         nk_console* screen = nk_console_button(console, "Free Tab Children Screen");
