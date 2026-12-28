@@ -87,6 +87,12 @@ static nk_bool nk_gamepad_is_button_down(struct nk_gamepads* g, int n, enum nk_g
     return nk_false;
 }
 
+static nk_bool nk_gamepad_is_available(struct nk_gamepads* g, int n) {
+    NK_UNUSED(g);
+    NK_UNUSED(n);
+    return nk_false;
+}
+
 static nk_bool nk_gamepad_init(struct nk_gamepads* gamepads, struct nk_context* ctx, void* user_data) {
     NK_UNUSED(gamepads);
     NK_UNUSED(ctx);
