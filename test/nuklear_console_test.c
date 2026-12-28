@@ -1985,7 +1985,26 @@ int main() {
         test_tap_key(initials_console, NK_KEY_RIGHT, nk_false);
         assert(row_data->activeChild == 1);
 
+        // Dragging onto a slot, like when scrolling by touch, doesn't edit it, but clicking it does.
+        nk_console_set_active_widget(above);
+        test_mouse_frame(initials_console, 160, 700, nk_true);
+        test_mouse_frame(initials_console, 160, 65, nk_true);
+        test_mouse_frame(initials_console, 160, 65, nk_false);
+        assert(data->editing == nk_false);
+        test_click(initials_console, 160, 65);
+        assert(data->editing == nk_true);
+        assert(initials_console->activeWidget == initials);
+
+        // Clicking a window on top of a slot doesn't reach the slot.
+        nk_console_set_active_widget(above);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        nk_console* cover = nk_console_window(initials_console, "Cover", nk_rect(0, 0, 300, 800), 0);
+        test_click(initials_console, 160, 65);
+        assert(initials_console->activeWidget == above);
+        nk_console_free(cover);
+
         // Freeing the widget releases its data, leaving the buffer intact.
+        strcpy(name, "RO9");
         nk_console_free(initials);
         assert(strcmp(name, "RO9") == 0);
         test_render_frame(initials_console, NULL, NK_KEY_NONE);

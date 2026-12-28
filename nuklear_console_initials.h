@@ -287,6 +287,9 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
     enum nk_widget_layout_states state = nk_widget(&bounds, console->ctx);
     if (state != NK_WIDGET_INVALID) {
         struct nk_context* ctx = console->ctx;
+
+        // Like Nuklear's own widgets, ignore the mouse when another window has focus, as it may cover this one.
+        nk_bool clickable = state == NK_WIDGET_VALID && (ctx->current->layout->flags & NK_WINDOW_ROM) == 0;
         const struct nk_style_button* style = &ctx->style.button;
         const struct nk_user_font* font = ctx->style.font;
         struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
@@ -295,8 +298,8 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
         for (int i = 0; i < data->length; i++) {
             struct nk_rect slot = nk_rect(bounds.x + (float)i * (size + spacing), bounds.y + (bounds.h - size) / 2.0f, size, size);
 
-            // Allow the mouse to pick a slot to edit.
-            if (state == NK_WIDGET_VALID && !console->disabled && nk_input_mouse_clicked(&ctx->input, NK_BUTTON_LEFT, slot)) {
+            // Allow the mouse to pick a slot to edit. The click must also start on it, so that dragging to scroll leaves it alone.
+            if (clickable && nk_input_is_mouse_released(&ctx->input, NK_BUTTON_LEFT) && nk_input_has_mouse_click_in_button_rect(&ctx->input, NK_BUTTON_LEFT, slot)) {
                 nk_console_set_active_widget(console);
                 data->editing = nk_true;
                 data->cursor = i;
