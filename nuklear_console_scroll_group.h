@@ -205,13 +205,21 @@ static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
 
         nk_group_scrolled_end(ctx);
     }
+    else if (nk_console_is_active_widget(group)) {
+        // The group is scrolled out of view, so its focused widget isn't rendered to handle moving away from it.
+        nk_console* focused = group;
+        while (focused->type == NK_CONSOLE_SCROLL_GROUP && focused->activeWidget != NULL) {
+            focused = focused->activeWidget;
+        }
+        nk_console_check_up_down(focused);
+    }
 
     if (group->disabled) {
         nk_widget_disable_end(ctx);
     }
 
     // Moving within the group scrolls the group itself, so have the window show the whole group.
-    if (top_data->scroll_to_widget != NULL && top_data->scroll_to_widget->parent == group) {
+    if (top_data->scroll_to_widget != NULL && nk_console_is_within(top_data->scroll_to_widget, group)) {
         top_data->scroll_to_widget = group;
     }
 

@@ -3618,6 +3618,25 @@ int main() {
         nk_console_free(nav);
     }
 
+    // The keys still move focus after a focused scroll group is scrolled out of the window, bringing it back.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* outer = nk_console_scroll_group(nav, 6);
+        nk_console* inner = nk_console_scroll_group(outer, 3);
+        nk_console_button(inner, "First");
+        nk_console* second = nk_console_button(inner, "Second");
+        for (int i = 0; i < 80; i++) {
+            nk_console_button(nav, "Below");
+        }
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        struct nk_window* win = nk_window_find(ctx, "tap_test");
+        win->scrollbar.y = 1000;
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_focused(nav) == second);
+        assert(win->scrollbar.y < 100);
+        nk_console_free(nav);
+    }
+
     // A list view within a scroll group moves through its items before leaving the group.
     {
         nk_console* nav = nk_console_init(ctx);
