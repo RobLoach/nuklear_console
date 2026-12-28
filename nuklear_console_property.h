@@ -224,18 +224,14 @@ NK_API struct nk_rect nk_console_property_render(nk_console* console) {
         nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
     }
 
-    // Style Restoration
-    if (!nk_console_is_active_widget(console)) {
-        console->ctx->style.property.sym_left = left;
-        console->ctx->style.property.sym_right = right;
-    }
-    else {
-        console->ctx->style.slider.bar_normal = bar_normal;
-        console->ctx->style.slider.cursor_normal = cursor_normal;
-        console->ctx->style.knob.knob_normal = knob_normal;
-        console->ctx->style.knob.knob_border_color = knob_border_color;
-        console->ctx->style.knob.border_color = border_color;
-    }
+    // Style Restoration. Restore all of it, as the event may have moved the focus.
+    console->ctx->style.property.sym_left = left;
+    console->ctx->style.property.sym_right = right;
+    console->ctx->style.slider.bar_normal = bar_normal;
+    console->ctx->style.slider.cursor_normal = cursor_normal;
+    console->ctx->style.knob.knob_normal = knob_normal;
+    console->ctx->style.knob.knob_border_color = knob_border_color;
+    console->ctx->style.knob.border_color = border_color;
 
     if (console->disabled) {
         nk_widget_disable_end(console->ctx);

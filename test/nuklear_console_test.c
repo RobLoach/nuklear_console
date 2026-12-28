@@ -2690,6 +2690,26 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A slider that's freed while it's dragged leaves the style as it was.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int slider_value = 5;
+        nk_console* slider = nk_console_slider_int(nav, NULL, 0, &slider_value, 10, 1);
+        nk_console_button(nav, "Other");
+        nk_console_add_event(slider, NK_CONSOLE_EVENT_CHANGED, &test_free_self);
+        struct nk_style style = ctx->style;
+        for (int y = 0; y < 200 && slider_value == 5; y += 5) {
+            test_mouse_frame(nav, 150, y, nk_false);
+            test_mouse_frame(nav, 150, y, nk_true);
+            test_mouse_frame(nav, 250, y, nk_true);
+            test_mouse_frame(nav, 250, y, nk_false);
+        }
+        assert(slider_value != 5);
+        assert(cvector_size(nav->children) == 1);
+        assert(memcmp(&style.slider, &ctx->style.slider, sizeof(style.slider)) == 0);
+        nk_console_free(nav);
+    }
+
     // A window can be freed from its own event handlers, or another window's, while rendering.
     {
         nk_console* nav = nk_console_init(ctx);
