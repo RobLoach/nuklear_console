@@ -2757,7 +2757,8 @@ int main() {
     {
         nk_console* dlg = nk_console_init(ctx);
         nk_console* window = nk_console_window(dlg, "Window", nk_rect(0, 100, 300, 300), NK_WINDOW_TITLE);
-        nk_console* row = nk_console_row_begin(nk_console_tab(nk_console_tabs(window), "Tab"));
+        nk_console* tab = nk_console_tab(nk_console_tabs(window), "Tab");
+        nk_console* row = nk_console_row_begin(tab);
         nk_console* confirm = nk_console_confirm(row, "Quit game?", NULL, NULL, NULL, NULL, NULL);
         nk_console* quit = nk_console_button_onclick_handler(row, "Quit", nk_console_confirm_onclick, confirm, NULL);
         nk_console_row_end(row);
@@ -2770,6 +2771,10 @@ int main() {
         test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
         assert(nk_console_active_parent(window) == window);
         assert(nk_console_get_focused(dlg) == quit);
+
+        // It's freed along with the tab.
+        nk_console_free_children(tab);
+        assert(cvector_size(window->children) == 1);
         nk_console_free(dlg);
     }
 
