@@ -85,7 +85,7 @@ jobs:
     - name: Build
       working-directory: demo/pntr
       run: |
-        cmake -B build-tcl -DRAYLIB=OFF -DTCL=ON
+        cmake -B build-tcl -DRAYLIB=OFF -DTCL=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
         cmake --build build-tcl
 
     - name: Test

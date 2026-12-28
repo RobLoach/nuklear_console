@@ -35,6 +35,10 @@ find_package(pntr_app_starter)
 # purpose, run a script with --update, like:
 #     ./build/nuklear_console_demo_pntr_tcl --update --script=test/main_menu.tcl
 if (TCL AND NOT EMSCRIPTEN)
+    # The images include the Theme option, which needs nuklear_tinted's own submodule.
+    if (NOT EXISTS ${PROJECT_SOURCE_DIR}/../../vendor/nuklear_tinted/vendor/tinted-c/include/tinted_types.h)
+        message(FATAL_ERROR "The tests need every submodule: git submodule update --init --recursive")
+    endif()
     enable_testing()
     file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/test/diff)
     file(GLOB scripts ${PROJECT_SOURCE_DIR}/test/*.tcl)
