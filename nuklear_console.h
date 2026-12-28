@@ -2635,13 +2635,8 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
     child->parent = parent;
 
     // Keep the action bar as the last child, so it stays below the widgets added after it.
-    nk_console* bar = nk_console_action_bar_find(parent);
-    if (bar != NULL) {
-        cvector_insert(parent->children, cvector_size(parent->children) - 1, child);
-    }
-    else {
-        cvector_push_back(parent->children, child);
-    }
+    size_t insert_pos = cvector_size(parent->children) - (nk_console_action_bar_find(parent) != NULL ? 1 : 0);
+    cvector_insert(parent->children, insert_pos, child);
 
     // If we added a child to a row, make sure to let the row know a new widget was added.
     if (parent->type == NK_CONSOLE_ROW) {

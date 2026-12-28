@@ -3000,9 +3000,9 @@ int main() {
         test_tap_key(nav, NK_KEY_DOWN, nk_false);
         assert(second == 59);
         assert(changed == 3);
-
-    nk_console_free(nav);
+        nk_console_free(nav);
     }
+
     // nk_console_action_bar()
     {
         nk_console* nav = nk_console_init(ctx);
@@ -3018,6 +3018,7 @@ int main() {
         int save_count = 0;
         int cancel_count = 0;
         nk_console* save = nk_console_button_onclick_handler(bar, "Save", &test_event_counter, &save_count, NULL);
+        assert(nk_console_selectable(bar));
         nk_console_button_onclick_handler(bar, "Cancel", &test_event_counter, &cancel_count, NULL);
         nk_console_button(bar, "Reset");
         assert(save->parent == bar);
@@ -3050,6 +3051,12 @@ int main() {
         assert(bar_data->row.activeChild == 2);
         test_tap_key(nav, NK_KEY_LEFT, nk_false);
         assert(bar_data->row.activeChild == 1);
+
+        // The bar's buttons can be found and focused directly.
+        assert(nk_console_get_focused(nav) == bar->children[1]);
+        nk_console_set_active_widget(save);
+        assert(nav->activeWidget == bar && nk_console_get_focused(nav) == save);
+        nk_console_set_active_widget(bar->children[1]);
 
         // Clicking a bar button.
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
