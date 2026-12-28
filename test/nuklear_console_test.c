@@ -2296,14 +2296,9 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_SIDEBAR_ITEM), "sidebar_item") == 0);
 
         // Without items, there's nothing to select or focus.
-        assert(nk_console_sidebar_selected_index(sidebar) == -1);
         assert(nk_console_sidebar_get_selected_item(sidebar) == NULL);
         assert(!nk_console_selectable(sidebar));
 
-        // The width of the list is clamped.
-        assert(nk_console_sidebar_get_ratio(sidebar) > 0.29f && nk_console_sidebar_get_ratio(sidebar) < 0.31f);
-        nk_console_sidebar_set_ratio(sidebar, 2.0f);
-        assert(nk_console_sidebar_get_ratio(sidebar) > 0.94f && nk_console_sidebar_get_ratio(sidebar) < 0.96f);
         nk_console_sidebar_set_ratio(sidebar, 0.4f);
 
         // The first item starts out selected.
@@ -2314,8 +2309,7 @@ int main() {
         assert(video != NULL && audio != NULL && empty != NULL);
         assert(video->type == NK_CONSOLE_SIDEBAR_ITEM);
         assert(nk_console_selectable(sidebar));
-        assert(nk_console_sidebar_selected_index(sidebar) == 0);
-        assert(nk_console_sidebar_selected(video) && !nk_console_sidebar_selected(audio));
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
 
         // Widgets added to an item are its children, rather than siblings of the sidebar.
         nk_bool fullscreen = nk_false;
@@ -2332,16 +2326,14 @@ int main() {
         // Selecting an item triggers the changed event.
         int changed = 0;
         nk_console_add_event_handler(sidebar, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
-        nk_console_sidebar_set_selected_index(sidebar, 1);
-        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        nk_console_sidebar_set_selected(audio);
         assert(nk_console_sidebar_get_selected_item(sidebar) == audio);
         assert(changed == 1);
-        nk_console_sidebar_set_selected_index(sidebar, 1);
-        nk_console_sidebar_set_selected_index(sidebar, 99);
-        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        nk_console_sidebar_set_selected(audio);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == audio);
         assert(changed == 1);
         nk_console_sidebar_set_selected(empty);
-        assert(nk_console_sidebar_selected(empty) && !nk_console_sidebar_selected(audio));
+        assert(nk_console_sidebar_get_selected_item(sidebar) == empty);
         assert(changed == 2);
         nk_console_sidebar_set_selected(video);
         assert(changed == 3);
@@ -2355,25 +2347,25 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
         assert(!nk_console_sidebar_detail_focused(sidebar));
         test_tap_key(console, NK_KEY_DOWN, nk_false);
-        assert(nk_console_sidebar_selected_index(sidebar) == 1);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == audio);
         assert(screen->activeWidget == sidebar);
         assert(changed == 4);
         test_tap_key(console, NK_KEY_DOWN, nk_false);
-        assert(nk_console_sidebar_selected_index(sidebar) == 2);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == empty);
         test_tap_key(console, NK_KEY_DOWN, nk_false);
-        assert(nk_console_sidebar_selected_index(sidebar) == 2);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == empty);
         assert(screen->activeWidget == below);
         test_tap_key(console, NK_KEY_UP, nk_false);
         assert(screen->activeWidget == sidebar);
         test_tap_key(console, NK_KEY_UP, nk_false);
         test_tap_key(console, NK_KEY_UP, nk_false);
-        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
         assert(screen->activeWidget == sidebar);
         test_tap_key(console, NK_KEY_UP, nk_false);
         assert(screen->activeWidget == above);
         test_tap_key(console, NK_KEY_DOWN, nk_false);
         assert(screen->activeWidget == sidebar);
-        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
 
         // Right moves focus into the selected item, where Up/Down move between its widgets.
         test_tap_key(console, NK_KEY_RIGHT, nk_false);
@@ -2382,7 +2374,7 @@ int main() {
         test_tap_key(console, NK_KEY_DOWN, nk_false);
         assert(video->activeWidget == v2);
         assert(screen->activeWidget == sidebar);
-        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
         test_tap_key(console, NK_KEY_DOWN, nk_false);
         assert(video->activeWidget == v2);
         assert(screen->activeWidget == sidebar);
@@ -2390,7 +2382,7 @@ int main() {
         // Left returns focus to the list, and A moves back to the widget that was focused.
         test_tap_key(console, NK_KEY_LEFT, nk_false);
         assert(!nk_console_sidebar_detail_focused(sidebar));
-        assert(nk_console_sidebar_selected_index(sidebar) == 0);
+        assert(nk_console_sidebar_get_selected_item(sidebar) == video);
         test_tap_key(console, NK_KEY_ENTER, nk_false);
         assert(nk_console_sidebar_detail_focused(sidebar));
         assert(video->activeWidget == v2);

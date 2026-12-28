@@ -830,6 +830,7 @@ static struct nk_rect nk_console_render_nk_window(nk_console* console, const cha
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static void nk_console_ensure_active_widget(nk_console* parent);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1407,8 +1408,8 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         return nk_false;
     }
 
-    // A row is only selectable when one of its children is.
-    if (widget->type == NK_CONSOLE_ROW) {
+    // A row or sidebar is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_SIDEBAR) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
                 return nk_true;
@@ -1422,17 +1423,6 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             nk_console* tab = widget->children[i];
             if (tab != NULL && tab->type == NK_CONSOLE_TAB && tab->visible) {
-                return nk_true;
-            }
-        }
-        return nk_false;
-    }
-
-    // Sidebars are only selectable when there is at least one visible item to focus.
-    if (widget->type == NK_CONSOLE_SIDEBAR) {
-        for (size_t i = 0; i < cvector_size(widget->children); ++i) {
-            nk_console* item = widget->children[i];
-            if (item != NULL && item->type == NK_CONSOLE_SIDEBAR_ITEM && item->visible) {
                 return nk_true;
             }
         }

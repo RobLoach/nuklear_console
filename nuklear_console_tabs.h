@@ -304,6 +304,35 @@ static void nk_console_tab_event_destroyed(nk_console* tab, void* user_data) {
     data->referenced_children = NULL;
 }
 
+/**
+ * Render the header of a tab, or of a sidebar's item, highlighting the selected one while the headers are focused.
+ *
+ * @return True if the header was clicked.
+ */
+static nk_bool nk_console_tabs_render_header(nk_console* tab, nk_bool selected, nk_bool focused, nk_flags alignment) {
+    struct nk_context* ctx = tab->ctx;
+    struct nk_style_item normal_active = ctx->style.selectable.normal_active;
+    struct nk_color text_normal_active = ctx->style.selectable.text_normal_active;
+    if (focused) {
+        ctx->style.selectable.normal_active = ctx->style.selectable.hover_active;
+        ctx->style.selectable.text_normal_active = ctx->style.selectable.text_hover_active;
+    }
+
+    nk_bool disabled = tab->parent->disabled || tab->disabled;
+    if (disabled) {
+        nk_widget_disable_begin(ctx);
+    }
+    const char* label = tab->label != NULL ? tab->label : "";
+    nk_bool clicked = tab->label_length > 0 ? nk_selectable_text(ctx, label, tab->label_length, alignment, &selected) : nk_selectable_label(ctx, label, alignment, &selected);
+    if (disabled) {
+        nk_widget_disable_end(ctx);
+    }
+
+    ctx->style.selectable.normal_active = normal_active;
+    ctx->style.selectable.text_normal_active = text_normal_active;
+    return clicked && !disabled;
+}
+
 static struct nk_rect nk_console_tabs_render(nk_console* tabs) {
     NK_ASSERT(tabs != NULL);
     NK_ASSERT(tabs->data != NULL);
@@ -323,15 +352,7 @@ static struct nk_rect nk_console_tabs_render(nk_console* tabs) {
 
     nk_layout_row_dynamic(ctx, nk_console_layout_height(tabs), visible_tabs);
 
-    // Highlight the selected tab when the tab headers are focused.
     nk_bool active = nk_console_is_active_widget(tabs);
-    struct nk_style_item normal_active = ctx->style.selectable.normal_active;
-    struct nk_color text_normal_active = ctx->style.selectable.text_normal_active;
-    if (active) {
-        ctx->style.selectable.normal_active = ctx->style.selectable.hover_active;
-        ctx->style.selectable.text_normal_active = ctx->style.selectable.text_hover_active;
-    }
-
     struct nk_rect widget_bounds = nk_rect(0, 0, 0, 0);
     for (int i = 0; i < (int)cvector_size(tabs->children); i++) {
         nk_console* tab = nk_console_tabs_get_tab(tabs, i);
@@ -348,23 +369,10 @@ static struct nk_rect nk_console_tabs_render(nk_console* tabs) {
             widget_bounds.w = bounds.x + bounds.w - widget_bounds.x;
         }
 
-        nk_bool disabled = tabs->disabled || tab->disabled;
-        if (disabled) {
-            nk_widget_disable_begin(ctx);
-        }
-        nk_bool selected = (tab == data->selected) ? nk_true : nk_false;
-        const char* label = tab->label != NULL ? tab->label : "";
-        nk_bool clicked = tab->label_length > 0 ? nk_selectable_text(ctx, label, tab->label_length, NK_TEXT_CENTERED, &selected) : nk_selectable_label(ctx, label, NK_TEXT_CENTERED, &selected);
-        if (disabled) {
-            nk_widget_disable_end(ctx);
-        }
-        else if (clicked) {
+        if (nk_console_tabs_render_header(tab, tab == data->selected, active, NK_TEXT_CENTERED)) {
             nk_console_tabs_switch(tabs, tab);
         }
     }
-
-    ctx->style.selectable.normal_active = normal_active;
-    ctx->style.selectable.text_normal_active = text_normal_active;
 
     // Left/Right switch tabs while the tab headers are focused.
     if (active && !tabs->disabled) {
