@@ -1220,30 +1220,35 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
 }
 
 /**
- * Find a selectable sibling of the given widget, skipping widgets that aren't selectable, like disabled or hidden ones.
+ * Move focus to a selectable sibling of the given widget, skipping disabled and hidden ones.
  *
  * @param widget The widget to start from.
  * @param direction -1 to move up, or 1 to move down.
- * @param steps How many selectable widgets to move by, stopping at the furthest one when there are fewer. -1 moves as far as possible.
+ * @param steps How many selectable widgets to move by, stopping at the last one. -1 moves as far as possible.
  *
- * @return The selectable sibling, or NULL when there isn't one in that direction.
+ * @return True if the focus moved, false when there's nothing selectable in that direction.
  *
  * @internal
  */
-static nk_console* nk_console_find_selectable_sibling(nk_console* widget, int direction, int steps) {
+static nk_bool nk_console_move_focus(nk_console* widget, int direction, int steps) {
     if (widget->parent == NULL) {
-        return NULL;
+        return nk_false;
     }
     nk_console* target = NULL;
     int count = (int)cvector_size(widget->parent->children);
     for (int i = nk_console_get_widget_index(widget) + direction; i >= 0 && i < count && steps != 0; i += direction) {
-        nk_console* t = widget->parent->children[i];
-        if (t != NULL && nk_console_selectable(t)) {
-            target = t;
+        nk_console* sibling = widget->parent->children[i];
+        if (sibling != NULL && nk_console_selectable(sibling)) {
+            target = sibling;
             steps--;
         }
     }
-    return target;
+    if (target == NULL) {
+        return nk_false;
+    }
+    nk_console_set_active_widget(target);
+    ((nk_console_top_data*)nk_console_get_top(widget)->data)->scroll_to_widget = target;
+    return nk_true;
 }
 
 /**
@@ -1283,98 +1288,42 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         data->up_down_repeat_timer = 0;
     }
 
-    struct nk_input* keys = &top->ctx->input;
-    nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP);
-    nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN);
-    nk_bool home_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_START) || nk_input_is_key_released(keys, NK_KEY_TEXT_START);
-    nk_bool end_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_END) || nk_input_is_key_released(keys, NK_KEY_TEXT_END);
-    nk_bool page_up_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_UP);
-    nk_bool page_down_pushed = nk_input_is_key_released(keys, NK_KEY_SCROLL_DOWN);
-
-    // Home/End/PageUp/PageDown are left to an active text edit, like the textedit widget or a property being typed into.
-    nk_bool text_editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && top->ctx->current->edit.active);
-
     // Only process an active input once.
     if (data->input_processed == nk_false) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
+        nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP);
+        nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN);
+
+        // Home/End/PageUp/PageDown are left to an active text edit, like the textedit widget or a property being typed into.
+        const struct nk_input* input = &top->ctx->input;
+        nk_bool editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && top->ctx->current->edit.active);
+        nk_bool home = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_START) || nk_input_is_key_released(input, NK_KEY_TEXT_START));
+        nk_bool end = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_END) || nk_input_is_key_released(input, NK_KEY_TEXT_END));
+        nk_bool page_up = !editing && nk_input_is_key_released(input, NK_KEY_SCROLL_UP);
+        nk_bool page_down = !editing && nk_input_is_key_released(input, NK_KEY_SCROLL_DOWN);
 
         // LB/RB and Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows. LB/RB page when there's nothing to switch.
         int direction = lb_pushed ? -1 : (rb_pushed ? 1 : nk_console_tab_key_direction(top));
         if (nk_console_switch(widget, direction)) {
             data->input_processed = nk_true;
         }
-        // Page Up
-        else if (lb_pushed) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            nk_console* target = NULL;
-            int count = 0;
-            while (--widgetIndex >= 0) {
-                nk_console* t = widget->parent->children[widgetIndex];
-                if (t != NULL && nk_console_selectable(t)) {
-                    target = t;
-                    if (++count > 4) {
-                        break;
-                    }
-                }
-            }
-            if (target != NULL) {
-                nk_console_set_active_widget(target);
-                data->scroll_to_widget = target;
-            }
+        // LB/RB and PageUp/PageDown
+        else if (lb_pushed || rb_pushed || page_up || page_down) {
+            nk_console_move_focus(widget, lb_pushed || (page_up && !rb_pushed) ? -1 : 1, 5);
             data->input_processed = nk_true;
         }
-        // Page Down
-        else if (rb_pushed) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            nk_console* target = NULL;
-            int count = 0;
-            if (widget->parent != NULL) {
-                while (++widgetIndex < (int)cvector_size(widget->parent->children)) {
-                    nk_console* t = widget->parent->children[widgetIndex];
-                    if (t != NULL && nk_console_selectable(t)) {
-                        target = t;
-                        if (++count > 4) {
-                            break;
-                        }
-                    }
-                }
-            }
-            if (target != NULL) {
-                nk_console_set_active_widget(target);
-                data->scroll_to_widget = target;
-            }
-            data->input_processed = nk_true;
-        }
-        // Up/Down, which wrap around at the ends when enabled, but only on a fresh push rather than while held.
-        else if (up_pushed || down_pushed || (up_held && up_down_repeat_fire) || (down_held && up_down_repeat_fire)) {
-            int direction = (up_pushed || (up_held && up_down_repeat_fire)) ? -1 : 1;
-            nk_console* target = nk_console_find_selectable_sibling(widget, direction, 1);
-            if (target == NULL && nk_console_get_wrap(widget) && !up_down_repeated && (up_pushed || down_pushed)) {
-                target = nk_console_find_selectable_sibling(widget, -direction, -1);
-            }
-            if (target != NULL) {
-                nk_console_set_active_widget(target);
-                data->scroll_to_widget = target;
+        // Up/Down, which only wrap around on a fresh push, rather than while held.
+        else if (up_pushed || down_pushed || up_down_repeat_fire) {
+            direction = up_pushed || (up_held && up_down_repeat_fire) ? -1 : 1;
+            if (!nk_console_move_focus(widget, direction, 1) && !up_down_repeat_fire && !up_down_repeated && nk_console_get_wrap(widget)) {
+                nk_console_move_focus(widget, -direction, -1);
             }
             data->input_processed = nk_true;
         }
         // Home/End
-        else if (!text_editing && (home_pushed || end_pushed)) {
-            nk_console* target = nk_console_find_selectable_sibling(widget, home_pushed ? -1 : 1, -1);
-            if (target != NULL) {
-                nk_console_set_active_widget(target);
-                data->scroll_to_widget = target;
-            }
-            data->input_processed = nk_true;
-        }
-        // PageUp/PageDown move by the same 5 widgets as LB/RB, since widget heights vary too much to cheaply count those in view.
-        else if (!text_editing && (page_up_pushed || page_down_pushed)) {
-            nk_console* target = nk_console_find_selectable_sibling(widget, page_up_pushed ? -1 : 1, 5);
-            if (target != NULL) {
-                nk_console_set_active_widget(target);
-                data->scroll_to_widget = target;
-            }
+        else if (home || end) {
+            nk_console_move_focus(widget, home ? -1 : 1, -1);
             data->input_processed = nk_true;
         }
         // Back
