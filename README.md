@@ -70,18 +70,6 @@ Each window has its own menus and messages, and only the focused one receives in
 
 When using `nk_begin()` with `nk_console_render()`, call `nk_console_render_windows()` after `nk_end()`.
 
-## Controls
-
-| Action | Keyboard | Gamepad |
-| --- | --- | --- |
-| Previous / next widget | Up / Down | D-Pad Up / Down, Left Stick |
-| Move by 5 widgets | Page Up / Page Down, Shift+Up / Shift+Down | LB / RB |
-| First / last widget | Home / End | |
-| Select | Enter | A |
-| Back | Escape | B |
-
-Movement skips disabled and hidden widgets. Within Tabs, LB/RB (Shift+Up/Down) switch tabs instead, and a focused List View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
-
 ### Themes
 
 `nk_console_theme()` adds a combobox that applies [Base16 and Base24](https://github.com/tinted-theming/home) color schemes through [nuklear_tinted](https://github.com/RobLoach/nuklear_tinted). Include `nuklear_tinted.h` before `nuklear_console.h` to use it. Without nuklear_tinted, it adds nothing and returns `NULL`. With CMake, `NUKLEAR_CONSOLE_TINTED=ON` fetches nuklear_tinted.
@@ -103,6 +91,18 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 ```
 
 `nk_console_theme_tinted8()` does the same for Tinted8 schemes, applying their own UI colors.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Previous / next widget | Up / Down | D-Pad Up / Down, Left Stick |
+| Move by 5 widgets | Page Up / Page Down, Shift+Up / Shift+Down | LB / RB |
+| First / last widget | Home / End | |
+| Select | Enter | A |
+| Back | Escape | B |
+
+Movement skips disabled and hidden widgets. Within Tabs, LB/RB (Shift+Up/Down) switch tabs instead, and a focused List View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
 
 ## API
 
