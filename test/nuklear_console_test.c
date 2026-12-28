@@ -3355,6 +3355,26 @@ int main() {
         nk_console_free(nav);
     }
 
+    // The cells of a nk_console_grid() line up with those of a row.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* parents[] = {nk_console_row_begin(nav), nk_console_grid(nav, 2)};
+        struct nk_rect last[2];
+        for (int i = 0; i < 2; i++) {
+            nk_console_button(parents[i], "Cell")->render = &test_grid_cell_render;
+            nk_console_button(parents[i], "Cell")->render = &test_grid_cell_render;
+        }
+        nk_console_row_end(parents[0]);
+        for (int i = 0; i < 2; i++) {
+            parents[i]->visible = nk_true;
+            parents[1 - i]->visible = nk_false;
+            test_render_frame(nav, NULL, NK_KEY_NONE);
+            last[i] = test_grid_cell_bounds[1];
+        }
+        assert(last[0].x == last[1].x && last[0].w == last[1].w);
+        nk_console_free(nav);
+    }
+
     // nk_console_grid() without a set amount of columns displays as many as fit.
     {
         nk_console* nav = nk_console_init(ctx);

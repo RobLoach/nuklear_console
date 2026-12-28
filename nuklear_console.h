@@ -2286,8 +2286,9 @@ NK_API void nk_console_layout_widget(nk_console* widget) {
     // Grids lay out their own lines, so the widget's columns share one cell.
     if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID) {
         if (widget->parent->columns > 0) { // Avoid division by 0
-            // Slightly narrower, as Nuklear ignores columns that rounding pushes past the end of the line.
-            nk_layout_row_push(widget->ctx, 0.99999f / (float)(widget->parent->columns * widget->columns));
+            // Nuklear ignores columns that rounding pushes past the end of the line, so stay within what's left of it.
+            float ratio = 1.0f / (float)(widget->parent->columns * widget->columns);
+            nk_layout_row_push(widget->ctx, NK_MIN(ratio, 1.0f - widget->ctx->current->layout->row.filled));
         }
 
         return;
