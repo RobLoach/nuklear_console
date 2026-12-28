@@ -513,7 +513,7 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
         // Input: Combination — keyboard key or mouse button
         nk_console_input(input, "Keyboard or Mouse", -1, NULL, NULL, &input_keyboard_mouse_key, &input_keyboard_mouse_button);
 
-        // Gamepad Tester: lights up the buttons held on any gamepad (-1). B and Back still go back.
+        // Gamepad Tester: lights up the buttons held on any gamepad (-1). B still goes back when released.
         nk_console_gamepad_tester(input, -1, 0);
 
         nk_console_demo_back(input);
