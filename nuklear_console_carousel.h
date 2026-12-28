@@ -29,8 +29,9 @@ extern "C" {
  * Add a carousel widget to @p parent: a single row of fixed-width tiles that scrolls sideways.
  *
  * Add the tiles to the returned carousel, like nk_console_card(carousel, "Game", "2h ago"). Shows as many tiles as
- * fit, with arrows on the sides when there are more. Left and right move between the tiles, scrolling to keep the focused one in view, while up and down leave the
- * carousel. The mouse wheel scrolls the tiles. Triggers NK_CONSOLE_EVENT_CHANGED when the focused tile changes.
+ * fit, with arrows on the sides when there are more. Left and right move between the tiles, scrolling to keep the
+ * focused one in view, while up and down leave the carousel. The mouse wheel scrolls the tiles. Triggers
+ * NK_CONSOLE_EVENT_CHANGED when the focused tile changes.
  *
  * The tiles should be widgets that fill the space they're given, like cards, buttons or labels. Containers that lay
  * out rows of their own, like a row or a list view, aren't supported. The carousel is as tall as its tallest tile.
@@ -94,26 +95,14 @@ static void nk_console_carousel_validate_selected(nk_console* carousel) {
 }
 
 /**
- * Draw an arrow on the side of the carousel, pointing in the given direction (-1 for left, 1 for right).
+ * Draw an arrow in the middle of the given bounds, pointing in the given direction (-1 for left, 1 for right).
  */
 static void nk_console_carousel_draw_arrow(struct nk_context* ctx, struct nk_rect bounds, int direction) {
-    struct nk_command_buffer* canvas = nk_window_get_canvas(ctx);
-    if (canvas == NULL || ctx->style.font == NULL) {
-        return;
-    }
-
-    // Draw the arrow over a backdrop, so it stands out from the tiles.
-    float size = ctx->style.font->height;
-    float x = direction < 0 ? bounds.x : bounds.x + bounds.w - size;
-    float y = bounds.y + (bounds.h - size) / 2.0f;
-    struct nk_color background = ctx->style.window.background;
-    background.a = (nk_byte)(background.a * 3 / 4);
-    nk_fill_rect(canvas, nk_rect(x, y, size, size), ctx->style.window.rounding, background);
-
-    float inset = size / 4.0f;
-    float tip = direction < 0 ? x + inset : x + size - inset;
-    float base = direction < 0 ? x + size - inset : x + inset;
-    nk_fill_triangle(canvas, tip, y + size / 2.0f, base, y + inset, base, y + size - inset, ctx->style.text.color);
+    float x = bounds.x + bounds.w / 2.0f;
+    float y = bounds.y + bounds.h / 2.0f;
+    float size = bounds.w / 4.0f;
+    float tip = size * (float)direction;
+    nk_fill_triangle(nk_window_get_canvas(ctx), x + tip, y, x - tip, y - size, x - tip, y + size, ctx->style.text.color);
 }
 
 NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
@@ -180,13 +169,13 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
         tile_height = ctx->style.font->height + ctx->style.text.padding.y * 2.0f + ctx->style.window.min_row_height_padding * 2.0f;
     }
 
-    // The tiles are placed within a group, which scrolls them sideways.
-    struct nk_vec2 padding = ctx->style.window.group_padding;
+    // The tiles are placed within a group, which scrolls them sideways. Without padding, they line up with other widgets.
+    struct nk_vec2 group_padding = ctx->style.window.group_padding;
+    ctx->style.window.group_padding = nk_vec2(0, 0);
     float tile_width = (float)data->tile_width;
     float step = tile_width + ctx->style.window.spacing.x;
-    nk_layout_row_dynamic(ctx, tile_height + padding.y * 2.0f, 1);
+    nk_layout_row_dynamic(ctx, tile_height, 1);
     struct nk_rect group_bounds = nk_layout_widget_bounds(ctx);
-    struct nk_rect screen_bounds = nk_widget_bounds(ctx);
     if (carousel->label == NULL) {
         widget_bounds = group_bounds;
     }
@@ -194,12 +183,11 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
         widget_bounds.h = group_bounds.y + group_bounds.h - widget_bounds.y;
     }
 
-    float max_scroll = 0.0f;
     if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, carousel->label != NULL ? carousel->label : "", NK_WINDOW_NO_SCROLLBAR)) {
         struct nk_panel* layout = ctx->current->layout;
         struct nk_input* input = &ctx->input;
         float content_width = visible_count > 0 ? (float)visible_count * step - ctx->style.window.spacing.x : 0.0f;
-        max_scroll = NK_MAX(0.0f, content_width - layout->bounds.w);
+        float max_scroll = (float)(int)NK_MAX(0.0f, content_width - layout->bounds.w);
         float scroll = (float)data->scroll_x;
 
         // Only the part of the tiles within the carousel counts.
@@ -215,7 +203,8 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
             }
         }
 
-        // Scroll just far enough to show the whole focused tile.
+        // Scroll just far enough to show the whole focused tile, clear of the arrows.
+        float arrow_width = ctx->style.font->height;
         if (data->scroll_to_selected) {
             int index = 0;
             for (int i = 0; i < data->row.activeChild && i < count; i++) {
@@ -224,15 +213,28 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
                 }
             }
             float left = (float)index * step;
-            if (left < scroll) {
-                scroll = left;
-            }
-            else if (left + tile_width > scroll + layout->bounds.w) {
-                scroll = left + tile_width - layout->bounds.w;
-            }
+            float margin = arrow_width + ctx->style.window.spacing.x;
+            scroll = NK_MAX(scroll, left + tile_width + margin - layout->bounds.w);
+            scroll = NK_MIN(scroll, left - margin);
             data->scroll_to_selected = nk_false;
         }
         data->scroll_x = (nk_uint)NK_CLAMP(0.0f, scroll, max_scroll);
+
+        // Show that there are more tiles to either side, clipping the tiles to make room for the arrows.
+        struct nk_rect arrow_bounds = nk_rect(layout->bounds.x, layout->bounds.y, arrow_width, tile_height);
+        if (data->scroll_x > 0) {
+            nk_console_carousel_draw_arrow(ctx, arrow_bounds, -1);
+            layout->clip.x += arrow_width;
+            layout->clip.w -= arrow_width;
+        }
+        if ((float)data->scroll_x < max_scroll) {
+            arrow_bounds.x += layout->bounds.w - arrow_width;
+            nk_console_carousel_draw_arrow(ctx, arrow_bounds, 1);
+            layout->clip.w -= arrow_width;
+        }
+        layout->clip.w = NK_MAX(layout->clip.w, 0.0f);
+        nk_push_scissor(nk_window_get_canvas(ctx), layout->clip);
+        hovered = hovered && nk_input_is_mouse_hovering_rect(input, layout->clip);
 
         // All the tiles are placed in a single row.
         nk_layout_row_static(ctx, tile_height, data->tile_width, NK_MAX(visible_count, 1));
@@ -273,18 +275,8 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
 
         nk_group_scrolled_end(ctx);
     }
+    ctx->style.window.group_padding = group_padding;
     carousel->activeWidget = NULL;
-
-    // Show that there are more tiles to either side.
-    if (max_scroll > 0.0f) {
-        struct nk_rect arrow_bounds = nk_rect(screen_bounds.x + padding.x, screen_bounds.y + padding.y, screen_bounds.w - padding.x * 2.0f, tile_height);
-        if (data->scroll_x > 0) {
-            nk_console_carousel_draw_arrow(ctx, arrow_bounds, -1);
-        }
-        if ((float)data->scroll_x < max_scroll) {
-            nk_console_carousel_draw_arrow(ctx, arrow_bounds, 1);
-        }
-    }
 
     // Trigger the changed event if a different tile was focused.
     if (original_selected != data->row.activeChild) {

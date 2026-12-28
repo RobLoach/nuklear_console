@@ -1209,6 +1209,55 @@ int main() {
         nk_console_free(nav);
     }
 
+    // The tiles of a nk_console_carousel() line up with other widgets, and its arrows stay clear of the tiles.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_card(nav, "Above", NULL);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        const char* titles[] = {"1", "2", "3", "4", "5"};
+        for (int i = 0; i < 5; i++) {
+            nk_console_card(carousel, titles[i], NULL);
+        }
+        for (int selected = 0; selected < 5; selected += 2) {
+            nk_console_set_active_widget(carousel->children[selected]);
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "carousel_looks", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+
+            // The tiles are clipped to the space between the arrows, with the whole focused tile within it.
+            const struct nk_command* cmd = NULL;
+            float above = 0;
+            float arrows[4];
+            int arrow_count = 0;
+            float selected_x = -1;
+            nk_foreach(cmd, ctx) {
+                if (cmd->type == NK_COMMAND_TRIANGLE_FILLED) {
+                    const struct nk_command_triangle_filled* arrow = (const struct nk_command_triangle_filled*)cmd;
+                    assert(arrow_count < 4);
+                    arrows[arrow_count++] = arrow->a.x;
+                    arrows[arrow_count++] = arrow->b.x;
+                }
+                else if (cmd->type == NK_COMMAND_TEXT) {
+                    const struct nk_command_text* text = (const struct nk_command_text*)cmd;
+                    if (strcmp(text->string, "Above") == 0) {
+                        above = text->x;
+                    }
+                    else if (strcmp(text->string, titles[selected]) == 0) {
+                        selected_x = text->x;
+                    }
+                }
+            }
+            assert(selected_x >= 0);
+            assert(arrow_count == (selected == 2 ? 4 : 2));
+            assert(selected != 0 || selected_x == above);
+            for (int i = 0; i < arrow_count; i++) {
+                assert(arrows[i] < selected_x - 5 || arrows[i] > selected_x + 90);
+            }
+            test_end_frame(ctx);
+        }
+        nk_console_free(nav);
+    }
+
     // nk_console_carousel() with the mouse: the wheel scrolls, hovering focuses, and clicking clicks.
     {
         nk_console* nav = nk_console_init(ctx);
@@ -1224,10 +1273,10 @@ int main() {
         nk_console_button(nav, "Below");
         test_render_frame(nav, NULL, NK_KEY_NONE);
 
-        // A point within the second tile: below the window title, past the window and group padding.
+        // A point within the second tile: below the window title, past the window padding.
         float header = ctx->style.font->height + ctx->style.window.header.padding.y * 2.0f + ctx->style.window.header.label_padding.y * 2.0f;
-        float x = ctx->style.window.padding.x + ctx->style.window.group_padding.x + 150.0f;
-        float y = header + ctx->style.window.padding.y + ctx->style.window.group_padding.y + 10.0f;
+        float x = ctx->style.window.padding.x + 150.0f;
+        float y = header + ctx->style.window.padding.y + 10.0f;
 
         // Hovering the tile focuses it.
         nk_input_begin(ctx);
