@@ -1213,6 +1213,12 @@ int main() {
         test_mouse_frame(mouse, 400, (int)y, nk_true);
         test_mouse_frame(mouse, 400, (int)y, nk_false);
         assert(huge_low == 0 && huge_high == 2147483647);
+
+        // Values that the user changes are kept in range.
+        huge_low = -5;
+        huge_high = -10;
+        test_mouse_frame(mouse, 400, 700, nk_false);
+        assert(huge_low == 0 && huge_high == 0);
         nk_console_free(mouse);
     }
 

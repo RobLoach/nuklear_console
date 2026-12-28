@@ -109,6 +109,20 @@ static void nk_console_range_set(nk_console* console, double value) {
 }
 
 /**
+ * Keep both values within the bounds and in order, as the user may change them at any time.
+ */
+static void nk_console_range_clamp(nk_console_range_data* data) {
+    if (data->low_int != NULL) {
+        *data->low_int = NK_CLAMP((int)data->min, *data->low_int, (int)data->max);
+        *data->high_int = NK_CLAMP(*data->low_int, *data->high_int, (int)data->max);
+    }
+    else {
+        *data->low_float = NK_CLAMP((float)data->min, *data->low_float, (float)data->max);
+        *data->high_float = NK_CLAMP(*data->low_float, *data->high_float, (float)data->max);
+    }
+}
+
+/**
  * Get where the given handle sits along the bar.
  */
 static float nk_console_range_handle_x(nk_console_range_data* data, struct nk_rect bar, nk_bool high) {
@@ -143,6 +157,7 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
     if (data->low_int == NULL && data->low_float == NULL) {
         return nk_rect(0, 0, 0, 0);
     }
+    nk_console_range_clamp(data);
 
     nk_console_layout_widget(console);
 
@@ -314,11 +329,10 @@ static nk_console* nk_console_range(nk_console* parent, const char* label, nk_co
 NK_API nk_console* nk_console_range_int(nk_console* parent, const char* label, int min, int* low, int* high, int max, int step) {
     nk_console* widget = nk_console_range(parent, label, NK_CONSOLE_RANGE_INT, min, max, step);
     if (widget != NULL && low != NULL && high != NULL) {
-        max = NK_MAX(min, max);
-        *low = NK_CLAMP(min, *low, max);
-        *high = NK_CLAMP(*low, *high, max);
-        ((nk_console_range_data*)widget->data)->low_int = low;
-        ((nk_console_range_data*)widget->data)->high_int = high;
+        nk_console_range_data* data = (nk_console_range_data*)widget->data;
+        data->low_int = low;
+        data->high_int = high;
+        nk_console_range_clamp(data);
     }
     return widget;
 }
@@ -326,11 +340,10 @@ NK_API nk_console* nk_console_range_int(nk_console* parent, const char* label, i
 NK_API nk_console* nk_console_range_float(nk_console* parent, const char* label, float min, float* low, float* high, float max, float step) {
     nk_console* widget = nk_console_range(parent, label, NK_CONSOLE_RANGE_FLOAT, (double)min, (double)max, (double)step);
     if (widget != NULL && low != NULL && high != NULL) {
-        max = NK_MAX(min, max);
-        *low = NK_CLAMP(min, *low, max);
-        *high = NK_CLAMP(*low, *high, max);
-        ((nk_console_range_data*)widget->data)->low_float = low;
-        ((nk_console_range_data*)widget->data)->high_float = high;
+        nk_console_range_data* data = (nk_console_range_data*)widget->data;
+        data->low_float = low;
+        data->high_float = high;
+        nk_console_range_clamp(data);
     }
     return widget;
 }
