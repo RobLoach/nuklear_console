@@ -3364,6 +3364,15 @@ int main() {
         }
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(grid->columns >= 1);
+
+        // Without a least width either, it displays a single column.
+        nk_console* single = nk_console_grid(nav, 0);
+        nk_console_grid_set_min_column_width(single, 0);
+        nk_console_button(single, "Cell")->render = &test_grid_cell_render;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(test_grid_cell_bounds[0].w > 200.0f);
+        nk_console_free(single);
+
         nk_console_grid_set_min_column_width(grid, 90);
 
         // Narrow, wide, wide enough for a line that isn't full, and narrower than a single column.

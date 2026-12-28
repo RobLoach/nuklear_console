@@ -146,7 +146,7 @@ NK_API nk_console* nk_console_grid(nk_console* parent, int columns) {
     grid->type = NK_CONSOLE_GRID;
     grid->render = nk_console_grid_render;
     grid->selectable = nk_true;
-    grid->columns = columns;
+    grid->columns = NK_MAX(columns, 1);
     if (columns <= 0 && grid->ctx->style.font != NULL) {
         data->min_column_width = (int)(grid->ctx->style.font->height * 12.0f);
     }
