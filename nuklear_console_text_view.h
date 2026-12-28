@@ -23,7 +23,7 @@ extern "C" {
  * bottom edge, Up/Down move focus to the previous or next widget, while Left/Right always do. The mouse wheel scrolls
  * the text too.
  *
- * @param parent Where the element should be placed.
+ * @param parent Where the element should be placed. This can't be a row.
  * @param text The text to display. It is not copied, so it must remain valid while the widget uses it.
  * @param rows_visible The number of lines to show at any given time. Pass 0 to fill the remaining window height.
  * @return The new text view widget.
@@ -297,6 +297,7 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
 
 NK_API nk_console* nk_console_text_view(nk_console* parent, const char* text, int rows_visible) {
     NK_ASSERT(parent != NULL);
+    NK_ASSERT(parent->type != NK_CONSOLE_ROW);
 
     nk_console_text_view_data* data = (nk_console_text_view_data*)nk_console_malloc(nk_handle_ptr(NULL), NULL, sizeof(nk_console_text_view_data));
     if (data == NULL) {
