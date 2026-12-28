@@ -2991,6 +2991,19 @@ int main() {
         test_tap_key(menu, NK_KEY_DOWN, nk_false);
         assert(menu->activeWidget == items[1]);
 
+        // Wrapping applies to the other windows too.
+        nk_console* popup = nk_console_window(menu, "Popup", nk_rect(0, 0, 200, 200), NK_WINDOW_TITLE);
+        nk_console* popup_first = nk_console_button(popup, "First");
+        nk_console* popup_last = nk_console_button(popup, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(popup->activeWidget == popup_last);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(popup->activeWidget == popup_first);
+        nk_console_free(popup);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        nk_console_set_active_widget(items[1]);
+
         // Holding Up stops at the first, without wrapping when it's released.
         float saved_dt = ctx->delta_time_seconds;
         ctx->delta_time_seconds = 1.0f;

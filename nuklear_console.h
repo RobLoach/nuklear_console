@@ -1350,7 +1350,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         else if (up_pushed || down_pushed || (up_held && up_down_repeat_fire) || (down_held && up_down_repeat_fire)) {
             int direction = (up_pushed || (up_held && up_down_repeat_fire)) ? -1 : 1;
             nk_console* target = nk_console_find_selectable_sibling(widget, direction, 1);
-            if (target == NULL && data->wrap && !up_down_repeated && (up_pushed || down_pushed)) {
+            if (target == NULL && nk_console_get_wrap(widget) && !up_down_repeated && (up_pushed || down_pushed)) {
                 target = nk_console_find_selectable_sibling(widget, -direction, -1);
             }
             if (target != NULL) {
@@ -2359,19 +2359,11 @@ NK_API int nk_console_get_gamepad_num(nk_console* console) {
 }
 
 NK_API void nk_console_set_wrap(nk_console* console, nk_bool wrap) {
-    nk_console* top = nk_console_get_top(console);
-    NK_ASSERT(top != NULL);
-    nk_console_top_data* data = (nk_console_top_data*)top->data;
-    NK_ASSERT(data != NULL);
-    data->wrap = wrap;
+    nk_console_window_main_data(console)->wrap = wrap;
 }
 
 NK_API nk_bool nk_console_get_wrap(nk_console* console) {
-    nk_console* top = nk_console_get_top(console);
-    NK_ASSERT(top != NULL);
-    nk_console_top_data* data = (nk_console_top_data*)top->data;
-    NK_ASSERT(data != NULL);
-    return data->wrap;
+    return nk_console_window_main_data(console)->wrap;
 }
 
 NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
