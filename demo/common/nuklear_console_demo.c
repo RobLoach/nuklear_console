@@ -374,7 +374,8 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
     // Cards: tall buttons with a title, a subtitle line, and an optional image.
     struct nk_console* cards = nk_console_button(basics, "Cards");
     {
-        struct nk_console* image_card = nk_console_card_image(cards, "Slot 1", "3h 12m - Forest", image);
+        struct nk_console* image_card = nk_console_card(cards, "Slot 1", "3h 12m - Forest");
+        nk_console_button_set_image(image_card, image);
         nk_console_add_event(image_card, NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);
         nk_console_set_height(image_card, 96);
         nk_console_add_event(nk_console_card(cards, "Slot 2", "45m - Cave"), NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_show_message);

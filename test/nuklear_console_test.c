@@ -963,11 +963,9 @@ int main() {
         nk_console_card_set_subtitle(card, NULL);
         assert(nk_console_card_get_subtitle(card) == NULL);
 
-        // nk_console_card_image()
-        nk_console* image_card = nk_console_card_image(console, "Slot 2", "1h 05m - Cave", pntr_image_nk(image_value));
-        assert(image_card != NULL);
-        assert(image_card->type == NK_CONSOLE_CARD);
-        assert(((nk_console_button_data*)image_card->data)->has_image == nk_true);
+        // The button functions work on cards.
+        nk_console* image_card = nk_console_card(console, "Slot 2", "1h 05m - Cave");
+        nk_console_button_set_image(image_card, pntr_image_nk(image_value));
         assert(nk_console_button_get_image(image_card).handle.ptr == pntr_image_nk(image_value).handle.ptr);
 
         // A disabled card renders faded.

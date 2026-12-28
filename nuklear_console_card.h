@@ -17,7 +17,8 @@ extern "C" {
  * Add a card widget to @p parent: a tall, selectable tile with a title and a subtitle line below it.
  *
  * A card is a button, so clicking it triggers NK_CONSOLE_EVENT_CLICKED, and widgets added to it make up a menu
- * that is shown when it is clicked. The button functions, like nk_console_button_set_image(), work on cards.
+ * that is shown when it is clicked. The button functions work on cards too: nk_console_button_set_image() displays an
+ * image on the left side, scaled to a square as tall as the card's content.
  * Use nk_console_set_height() to change how tall the card is.
  *
  * @param parent Where the card should be placed.
@@ -27,20 +28,6 @@ extern "C" {
  * @return The new card widget.
  */
 NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const char* subtitle);
-
-/**
- * Add a card widget with an image displayed on its left side.
- *
- * @param parent Where the card should be placed.
- * @param title The title of the card.
- * @param subtitle The line of text displayed below the title, or NULL for none. The string must outlive the card.
- * @param image The image to display, scaled to a square as tall as the card's content.
- *
- * @return The new card widget.
- *
- * @see nk_console_card()
- */
-NK_API nk_console* nk_console_card_image(nk_console* parent, const char* title, const char* subtitle, struct nk_image image);
 
 /**
  * Set the line of text displayed below the card's title.
@@ -179,13 +166,6 @@ NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const 
         card->height = (int)(style->font->height * 3.0f + (style->button.border + style->button.padding.y) * 2.0f);
     }
 
-    return card;
-}
-
-NK_API nk_console* nk_console_card_image(nk_console* parent, const char* title, const char* subtitle, struct nk_image image) {
-    nk_console* card = nk_console_card(parent, title, subtitle);
-    if (card == NULL) return NULL;
-    nk_console_button_set_image(card, image);
     return card;
 }
 
