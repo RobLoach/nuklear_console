@@ -278,8 +278,9 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     // Nuklear stretches symbols to fill the button, so pad the arrows to keep them square.
     struct nk_vec2 button_padding = ctx->style.button.padding;
     struct nk_rect button_bounds = nk_widget_bounds(ctx);
-    float arrow_padding = (button_bounds.w - button_bounds.h) / 2.0f + button_padding.y;
-    ctx->style.button.padding.x = NK_MAX(button_padding.x, arrow_padding);
+    float arrow_size = NK_MIN(button_bounds.w, button_bounds.h);
+    ctx->style.button.padding.x = (button_bounds.w - arrow_size) / 2.0f + button_padding.y;
+    ctx->style.button.padding.y = (button_bounds.h - arrow_size) / 2.0f + button_padding.y;
 
     // Previous page, which is disabled on the first page.
     nk_bool previous_disabled = pagination->disabled || page <= 0;
@@ -293,12 +294,6 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
 
     // Highlight the page indicator when the pagination controls are focused.
     nk_bool active = nk_console_is_active_widget(pagination);
-    struct nk_style_item normal_active = ctx->style.selectable.normal_active;
-    struct nk_color text_normal_active = ctx->style.selectable.text_normal_active;
-    if (active) {
-        ctx->style.selectable.normal_active = ctx->style.selectable.hover_active;
-        ctx->style.selectable.text_normal_active = ctx->style.selectable.text_hover_active;
-    }
     if (pagination->disabled) {
         nk_widget_disable_begin(ctx);
     }
@@ -306,8 +301,6 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     if (pagination->disabled) {
         nk_widget_disable_end(ctx);
     }
-    ctx->style.selectable.normal_active = normal_active;
-    ctx->style.selectable.text_normal_active = text_normal_active;
 
     // Next page, which is disabled on the last page.
     nk_bool next_disabled = pagination->disabled || page >= count - 1;
@@ -324,10 +317,10 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     // Cover all three widgets.
     widget_bounds.w = next_bounds.x + next_bounds.w - widget_bounds.x;
 
-    if (previous_clicked && !previous_disabled) {
+    if (previous_clicked) {
         nk_console_pagination_step(pagination, -1);
     }
-    else if (next_clicked && !next_disabled) {
+    else if (next_clicked) {
         nk_console_pagination_step(pagination, 1);
     }
 

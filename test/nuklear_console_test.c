@@ -2211,10 +2211,11 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
-    // The page arrows aren't stretched to the width of their buttons, and leave the button style as it was.
-    {
+    // The page arrows aren't stretched to the size of their buttons, and leave the button style as it was.
+    for (int height = 0; height <= 200; height += 200) {
         nk_console* nav = nk_console_init(ctx);
         nk_console* pagination = nk_console_pagination(nav, 1);
+        nk_console_set_height(pagination, height);
         nk_console_button(pagination, "A");
         nk_console_button(pagination, "B");
         struct nk_vec2 padding = ctx->style.button.padding;
