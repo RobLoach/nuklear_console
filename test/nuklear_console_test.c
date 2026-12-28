@@ -3135,8 +3135,8 @@ int main() {
     {
         nk_console* nav = nk_console_init(ctx);
         nk_console* bar = nk_console_action_bar(nav);
-        nk_console_button(bar, "OK");
         nk_console_set_height(bar, 60);
+        nk_console_button(bar, "OK");
         nk_console* list_view = nk_console_list_view(nav, "action_bar_lv", 3, 5, list_view_get_label);
         nk_console_button(nav, "After");
         nk_console_list_view_set_searchable(list_view, nk_true);

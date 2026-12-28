@@ -40,6 +40,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console);
 extern "C" {
 #endif
 
+static nk_bool nk_console_is_action_bar(nk_console* widget);
+
 static nk_console* nk_console_row_active_child(nk_console* row) {
     NK_ASSERT(row != NULL);
     NK_ASSERT(row->data != NULL);
@@ -163,6 +165,7 @@ NK_API void nk_console_row_end(nk_console* row) {
     }
 
     // Set up the row data based on the available children.
+    int height = row->height;
     row->columns = 0;
     row->selectable = nk_true; // As long as a child is. See nk_console_selectable().
     row->height = 0;
@@ -177,6 +180,11 @@ NK_API void nk_console_row_end(nk_console* row) {
 
         // Calculate the maximum amount of columns that are in the row
         row->columns += child->columns;
+    }
+
+    // An action bar keeps the height it's given, as it already grows to fit its tallest button when it's rendered.
+    if (nk_console_is_action_bar(row)) {
+        row->height = height;
     }
 
     // Make sure we start on a selectable child by default.
