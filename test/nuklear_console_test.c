@@ -3313,6 +3313,36 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_radial() cuts off labels that are too long, rather than having them overlap.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* radial = nk_console_radial(nav, "A label that is too long for the centre");
+        for (int i = 0; i < 4; i++) {
+            nk_console_button(radial, "A label that is too long for the wheel");
+        }
+        nk_console_set_active_parent(radial);
+        nk_console_render_window(nav, "radial_labels", nk_rect(0, 0, 300, 300), NK_WINDOW_BORDER);
+        struct nk_rect labels[5];
+        int count = 0;
+        const struct nk_command* cmd = NULL;
+        nk_foreach(cmd, ctx) {
+            if (cmd->type == NK_COMMAND_TEXT) {
+                const struct nk_command_text* text = (const struct nk_command_text*)cmd;
+                assert(count < 5);
+                labels[count++] = nk_rect(text->x, text->y, ctx->style.font->width(ctx->style.font->userdata, text->height, text->string, text->length), text->height);
+            }
+        }
+        assert(count == 5);
+        for (int i = 0; i < 4; i++) {
+            assert(labels[i].x >= 0 && labels[i].x + labels[i].w <= 300);
+            for (int j = i + 1; j < 5; j++) {
+                assert(!NK_INTERSECT(labels[i].x, labels[i].y, labels[i].w, labels[i].h, labels[j].x, labels[j].y, labels[j].w, labels[j].h));
+            }
+        }
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
     // nk_console_radial() with eight items selects diagonals by combining arrow keys.
     {
         nk_console* nav = nk_console_init(ctx);

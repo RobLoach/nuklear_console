@@ -296,11 +296,11 @@ static struct nk_color nk_console_radial_color(struct nk_style_item item, struct
 }
 
 /**
- * Draw the given text centred on a point.
+ * Draw the given text centred on a point, cutting it off when it's wider than @p max_width.
  *
  * @internal
  */
-static void nk_console_radial_draw_text(struct nk_context* ctx, const char* text, int length, float x, float y, struct nk_color bg, struct nk_color fg) {
+static void nk_console_radial_draw_text(struct nk_context* ctx, const char* text, int length, float x, float y, float max_width, struct nk_color bg, struct nk_color fg) {
     const struct nk_user_font* font = ctx->style.font;
     if (text == NULL || font == NULL) {
         return;
@@ -309,6 +309,10 @@ static void nk_console_radial_draw_text(struct nk_context* ctx, const char* text
         length = nk_strlen(text);
     }
     float width = font->width(font->userdata, font->height, text, length);
+    if (width > max_width) {
+        // Nuklear includes the character that the width cuts through.
+        width = NK_MAX(max_width - font->height, 0.0f);
+    }
     nk_draw_text(nk_window_get_canvas(ctx), nk_rect(x - width * 0.5f, y - font->height * 0.5f, width, font->height), text, length, font, bg, fg);
 }
 
@@ -334,14 +338,14 @@ static void nk_console_radial_draw(nk_console* radial, int count, float cx, floa
         nk_fill_arc(canvas, cx, cy, radius, angle - step * 0.5f, angle + step * 0.5f, nk_console_radial_item(radial, i) == data->selected ? hover : normal);
     }
 
-    // Segment dividers, and the outer edge.
+    // Segment dividers, in the highlight's colour as the border's is often the same as the segment's, and the outer edge.
     for (int i = 0; count > 1 && i < count; i++) {
         float angle = nk_console_radial_sector_angle(i, count) - step * 0.5f;
         float dx = nk_console_radial_cos(angle);
         float dy = nk_console_radial_sin(angle);
-        nk_stroke_line(canvas, cx + dx * inner, cy + dy * inner, cx + dx * radius, cy + dy * radius, border, style->border_color);
+        nk_stroke_line(canvas, cx + dx * inner, cy + dy * inner, cx + dx * radius, cy + dy * radius, border, hover);
     }
-    nk_stroke_circle(canvas, nk_rect(cx - radius, cy - radius, radius * 2.0f, radius * 2.0f), border, style->border_color);
+    nk_stroke_circle(canvas, nk_rect(cx - radius, cy - radius, radius * 2.0f + 1.0f, radius * 2.0f + 1.0f), border, style->border_color);
 
     // Labels, placed midway along each segment.
     float label_radius = (radius + inner) * 0.5f;
@@ -353,26 +357,30 @@ static void nk_console_radial_draw(nk_console* radial, int count, float cx, floa
         if (!nk_console_selectable(item)) {
             text.a = (nk_byte)(text.a / 2);
         }
+        float dy = nk_console_radial_sin(angle);
         float x = cx + nk_console_radial_cos(angle) * label_radius;
-        float y = cy + nk_console_radial_sin(angle) * label_radius;
-        nk_console_radial_draw_text(ctx, item->label, item->label_length, x, y, index == data->selected ? hover : normal, text);
+        float y = cy + dy * label_radius;
+
+        // Beside the centre, there's only the width of the ring. There's more room above and below it.
+        nk_console_radial_draw_text(ctx, item->label, item->label_length, x, y, (radius - inner) * (1.0f + dy * dy), index == data->selected ? hover : normal, text);
 
         // Checkboxes show their state above the label.
         if (item->type == NK_CONSOLE_CHECKBOX) {
-            float box = ctx->style.font->height * 0.75f;
-            struct nk_rect rect = nk_rect(x - box * 0.5f, y - ctx->style.font->height * 0.75f - box, box, box);
+            float box = ctx->style.font->height;
+            struct nk_rect rect = nk_rect(x - box * 0.5f, y - box * 1.75f, box, box);
             nk_stroke_rect(canvas, rect, 0.0f, 1.0f, text);
             if (*((nk_console_checkbox_data*)item->data)->value_bool) {
-                nk_fill_rect(canvas, nk_rect(rect.x + 2.0f, rect.y + 2.0f, box - 4.0f, box - 4.0f), 0.0f, text);
+                nk_fill_rect(canvas, nk_rect(rect.x + box * 0.25f, rect.y + box * 0.25f, box * 0.5f, box * 0.5f), 0.0f, text);
             }
         }
     }
 
     // The centre shows the highlighted item's label, or the radial's own.
-    nk_fill_circle(canvas, nk_rect(cx - inner, cy - inner, inner * 2.0f, inner * 2.0f), background);
-    nk_stroke_circle(canvas, nk_rect(cx - inner, cy - inner, inner * 2.0f, inner * 2.0f), border, style->border_color);
+    struct nk_rect bounds = nk_rect(cx - inner, cy - inner, inner * 2.0f + 1.0f, inner * 2.0f + 1.0f);
+    nk_fill_circle(canvas, bounds, background);
+    nk_stroke_circle(canvas, bounds, border, style->border_color);
     nk_console* centre = data->selected >= 0 ? radial->children[data->selected] : radial;
-    nk_console_radial_draw_text(ctx, centre->label, centre->label_length, cx, cy, background, ctx->style.text.color);
+    nk_console_radial_draw_text(ctx, centre->label, centre->label_length, cx, cy, inner * 2.0f, background, ctx->style.text.color);
 }
 
 /**
@@ -406,10 +414,12 @@ static void nk_console_radial_render_wheel(nk_console* radial) {
     nk_layout_row_dynamic(ctx, size, 1);
     struct nk_rect bounds;
     enum nk_widget_layout_states state = nk_widget(&bounds, ctx);
-    float cx = bounds.x + bounds.w * 0.5f;
-    float cy = bounds.y + bounds.h * 0.5f;
-    float radius = NK_MIN(bounds.w, bounds.h) * 0.5f - 1.0f;
-    float inner = radius * NK_CONSOLE_RADIAL_INNER_RADIUS;
+
+    // Use whole pixels, as rounding separates the outlines from what they surround.
+    float cx = (float)(int)(bounds.x + bounds.w * 0.5f);
+    float cy = (float)(int)(bounds.y + bounds.h * 0.5f);
+    float radius = (float)(int)(NK_MIN(bounds.w, bounds.h) * 0.5f - 1.0f);
+    float inner = (float)(int)(radius * NK_CONSOLE_RADIAL_INNER_RADIUS);
     int count = nk_console_radial_update(radial);
     nk_bool input = !top_data->input_processed;
     nk_bool clicked = nk_false;
