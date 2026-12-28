@@ -3183,7 +3183,6 @@ int main() {
         assert(text_view != NULL);
         assert(text_view->type == NK_CONSOLE_TEXT_VIEW);
         assert(nk_console_selectable(text_view));
-        assert(strcmp(nk_console_text_view_text(text_view), "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\n\nLine 10\r\nLine 11\nLine 12\n") == 0);
         nk_console_text_view_data* tv_data = (nk_console_text_view_data*)text_view->data;
 
         // Twelve lines don't fit in three, so it can scroll.
@@ -3248,7 +3247,6 @@ int main() {
         // Long paragraphs are word-wrapped into more lines than fit.
         static const char* long_text = "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.";
         nk_console_text_view_set_text(text_view, long_text);
-        assert(nk_console_text_view_text(text_view) == long_text);
         assert(tv_data->scroll_y == 0);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(tv_data->max_scroll > 0);
@@ -3457,6 +3455,14 @@ int main() {
         nk_console_window_focus(empty);
         test_render_frame(nav, NULL, NK_KEY_NONE);
         test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_focused_window(nav) == empty);
+
+        // Paging past the end stays in the text view.
+        nk_console_text_view_data* text_data = (nk_console_text_view_data*)text->data;
+        for (int i = 0; i < 8; i++) {
+            test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        }
+        assert(text_data->scroll_y > 0 && text_data->scroll_y == text_data->max_scroll);
         assert(nk_console_focused_window(nav) == empty);
         test_tap_ctrl_tab(nav, nk_true);
         assert(nk_console_focused_window(nav) == window);

@@ -7,7 +7,6 @@
 typedef struct nk_console_text_view_data {
     const char* text; /** The text to display. Not copied, so it must outlive the widget. */
     nk_uint rows_visible; /** The number of lines to display at once. 0 fills the remaining window height. */
-    nk_uint scroll_x; /** Horizontal scroll offset of the group. Unused, as the text is wrapped. */
     nk_uint scroll_y; /** Vertical scroll offset, in pixels. */
     nk_uint max_scroll; /** The largest vertical scroll offset, as of the last render. */
 } nk_console_text_view_data;
@@ -40,14 +39,6 @@ NK_API nk_console* nk_console_text_view(nk_console* parent, const char* text, in
  * @param text The new text to display. It is not copied, so it must remain valid while the widget uses it.
  */
 NK_API void nk_console_text_view_set_text(nk_console* text_view, const char* text);
-
-/**
- * Get the text that is displayed in the Text View.
- *
- * @param text_view The Text View widget.
- * @return The text that is being displayed.
- */
-NK_API const char* nk_console_text_view_text(nk_console* text_view);
 
 /**
  * Render a Text View widget.
@@ -109,35 +100,6 @@ static int nk_console_text_view_wrap(const struct nk_user_font* font, const char
     return i;
 }
 
-/**
- * Move focus to the nearest selectable sibling in the given direction.
- *
- * dir == -1 for the previous sibling, dir == +1 for the next
- */
-static void nk_console_text_view_focus_sibling(nk_console* widget, nk_console_top_data* top_data, int dir) {
-    if (widget->parent == NULL) {
-        return;
-    }
-    int count = (int)cvector_size(widget->parent->children);
-    int idx = nk_console_get_widget_index(widget);
-    for (idx += dir; idx >= 0 && idx < count; idx += dir) {
-        nk_console* t = widget->parent->children[idx];
-        if (nk_console_selectable(t)) {
-            nk_console_set_active_widget(t);
-            top_data->scroll_to_widget = t;
-            break;
-        }
-    }
-}
-
-NK_API const char* nk_console_text_view_text(nk_console* text_view) {
-    NK_ASSERT(text_view != NULL);
-    NK_ASSERT(text_view->data != NULL);
-    NK_ASSERT(text_view->type == NK_CONSOLE_TEXT_VIEW);
-    nk_console_text_view_data* data = (nk_console_text_view_data*)text_view->data;
-    return data->text;
-}
-
 NK_API void nk_console_text_view_set_text(nk_console* text_view, const char* text) {
     NK_ASSERT(text_view != NULL);
     NK_ASSERT(text_view->data != NULL);
@@ -190,7 +152,8 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
     nk_layout_row_dynamic(ctx, box_height, 1);
     struct nk_rect widget_bounds = nk_layout_widget_bounds(ctx);
 
-    if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, "", NK_WINDOW_BORDER)) {
+    nk_uint scroll_x = 0; // The text is wrapped, so it never scrolls sideways.
+    if (nk_group_scrolled_offset_begin(ctx, &scroll_x, &data->scroll_y, "", NK_WINDOW_BORDER)) {
         nk_layout_row_dynamic(ctx, line_height, 1);
 
         // nk_text() pads the text on both sides.
@@ -264,18 +227,16 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
         nk_uint page_step = rows_visible > 1 ? (rows_visible - 1) * line_step : line_step;
         nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && repeat_fire);
         nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && repeat_fire);
-        nk_bool page_up = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&ctx->input, NK_KEY_SCROLL_UP);
-        nk_bool page_down = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB) || nk_input_is_key_pressed(&ctx->input, NK_KEY_SCROLL_DOWN);
 
         // LB/RB page through the text, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
         if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
             top_data->input_processed = nk_true;
         }
-        else if (page_up && data->scroll_y > 0) {
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&ctx->input, NK_KEY_SCROLL_UP)) {
             data->scroll_y = data->scroll_y > page_step ? data->scroll_y - page_step : 0;
             top_data->input_processed = nk_true;
         }
-        else if (page_down && data->scroll_y < data->max_scroll) {
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB) || nk_input_is_key_pressed(&ctx->input, NK_KEY_SCROLL_DOWN)) {
             data->scroll_y = NK_MIN(data->max_scroll, data->scroll_y + page_step);
             top_data->input_processed = nk_true;
         }
@@ -287,43 +248,43 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
             data->scroll_y = data->max_scroll;
             top_data->input_processed = nk_true;
         }
-        else if (up_pushed && !page_up) {
+        else if (up_pushed) {
             if (data->scroll_y > 0) {
                 data->scroll_y = data->scroll_y > line_step ? data->scroll_y - line_step : 0;
             }
             else {
                 // At the top: move focus to the previous sibling widget.
-                nk_console_text_view_focus_sibling(widget, top_data, -1);
+                nk_console_list_view_focus_sibling(widget, top_data, -1);
             }
             top_data->input_processed = nk_true;
         }
-        else if (down_pushed && !page_down) {
+        else if (down_pushed) {
             if (data->scroll_y < data->max_scroll) {
                 data->scroll_y = NK_MIN(data->max_scroll, data->scroll_y + line_step);
             }
             else {
                 // At the bottom: move focus to the next sibling widget.
-                nk_console_text_view_focus_sibling(widget, top_data, +1);
+                nk_console_list_view_focus_sibling(widget, top_data, +1);
             }
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
             // Move focus to the previous sibling widget.
-            nk_console_text_view_focus_sibling(widget, top_data, -1);
+            nk_console_list_view_focus_sibling(widget, top_data, -1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
             // Move focus to the next sibling widget.
-            nk_console_text_view_focus_sibling(widget, top_data, +1);
+            nk_console_list_view_focus_sibling(widget, top_data, +1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A) && !widget->disabled) {
             nk_console_trigger_event(widget, NK_CONSOLE_EVENT_CLICKED);
             top_data->input_processed = nk_true;
         }
-        else if (!up_held && !down_held) {
-            // Back, and paging past the edges, behave like any other widget.
-            nk_console_check_up_down(widget);
+        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B)) {
+            nk_console_navigate_back(widget->parent);
+            top_data->input_processed = nk_true;
         }
     }
 
