@@ -33,17 +33,6 @@ extern "C" {
  */
 NK_API nk_console* nk_console_action_bar(nk_console* parent);
 
-/**
- * Render the action bar's buttons as a row.
- *
- * Called by the active parent's render, after the rest of its widgets, with the layout pinned to the bottom of the window.
- *
- * @param bar The action bar to render.
- *
- * @return The bounds of the action bar.
- */
-NK_API struct nk_rect nk_console_action_bar_render(nk_console* bar);
-
 #if defined(__cplusplus)
 }
 #endif
@@ -67,6 +56,17 @@ NK_API struct nk_rect nk_console_action_bar_render(nk_console* bar);
 extern "C" {
 #endif
 
+static struct nk_rect nk_console_action_bar_render(nk_console* bar);
+
+/**
+ * Get whether or not the given widget is an action bar, which is a row that's pinned to the bottom of the window.
+ *
+ * @internal
+ */
+static nk_bool nk_console_is_action_bar(nk_console* widget) {
+    return widget->render == &nk_console_action_bar_render;
+}
+
 /**
  * Get the given parent's action bar, which is always its last child.
  *
@@ -74,10 +74,7 @@ extern "C" {
  */
 static nk_console* nk_console_action_bar_find(nk_console* parent) {
     size_t count = cvector_size(parent->children);
-    if (count == 0 || parent->children[count - 1] == NULL || parent->children[count - 1]->type != NK_CONSOLE_ACTION_BAR) {
-        return NULL;
-    }
-    return parent->children[count - 1];
+    return (count > 0 && nk_console_is_action_bar(parent->children[count - 1])) ? parent->children[count - 1] : NULL;
 }
 
 /**
@@ -87,7 +84,7 @@ static nk_console* nk_console_action_bar_find(nk_console* parent) {
  */
 static nk_console* nk_console_action_bar_find_pinned(nk_console* parent) {
     nk_console* bar = nk_console_action_bar_find(parent);
-    if (bar == NULL || bar->ctx == NULL || bar->ctx->current == NULL || cvector_size(bar->children) == 0 || !nk_console_is_visible(bar)) {
+    if (bar == NULL || bar->ctx->current == NULL || cvector_size(bar->children) == 0 || !nk_console_is_visible(bar)) {
         return NULL;
     }
     return bar;
@@ -121,14 +118,10 @@ static float nk_console_action_bar_row_height(nk_console* bar) {
  */
 static nk_console* nk_console_action_bar_last_widget(nk_console* bar) {
     nk_console_action_bar_data* data = (nk_console_action_bar_data*)bar->data;
-    if (data->last_widget == NULL || bar->parent == NULL) {
-        return NULL;
-    }
-
     // The widget may have been freed since, so only use it when it's still a child.
     for (size_t i = 0; i < cvector_size(bar->parent->children); ++i) {
         nk_console* child = bar->parent->children[i];
-        if (child == data->last_widget && child != bar && nk_console_selectable(child)) {
+        if (child == data->last_widget && nk_console_selectable(child)) {
             return child;
         }
     }
@@ -188,35 +181,25 @@ static nk_bool nk_console_action_bar_begin(nk_console* parent, struct nk_rect* c
  * Render the active parent's action bar, pinned to the bottom of the window, after the parent's other widgets.
  *
  * @param parent The active parent.
- * @param began The value that nk_console_action_bar_begin() returned.
  * @param content_clip The content region saved by nk_console_action_bar_begin().
  *
  * @internal
  */
-static void nk_console_action_bar_end(nk_console* parent, nk_bool began, struct nk_rect content_clip) {
+static void nk_console_action_bar_end(nk_console* parent, struct nk_rect content_clip) {
+    // Restore the content region, so that the bar can be drawn below the content.
+    struct nk_context* ctx = parent->ctx;
+    struct nk_panel* layout = ctx->current->layout;
+    layout->clip = content_clip;
+    nk_push_scissor(&ctx->current->buffer, content_clip);
+
+    // The bar may have been removed while rendering the other widgets.
     nk_console* bar = nk_console_action_bar_find_pinned(parent);
     if (bar == NULL) {
-        // The bar may have been removed while rendering, so still restore the content region.
-        if (began && parent->ctx != NULL && parent->ctx->current != NULL) {
-            parent->ctx->current->layout->clip = content_clip;
-            nk_push_scissor(&parent->ctx->current->buffer, content_clip);
-        }
         return;
     }
 
-    struct nk_context* ctx = bar->ctx;
-    struct nk_window* win = ctx->current;
-    struct nk_panel* layout = win->layout;
-    float row_height = nk_console_action_bar_row_height(bar);
-    if (!began) {
-        content_clip = layout->clip;
-    }
-
-    // Restore the content region, so that the bar can be drawn below the content.
-    layout->clip = content_clip;
-    nk_push_scissor(&win->buffer, content_clip);
-
     // Reserve the bar's space at the end of the content, so the last widget can scroll above the bar.
+    float row_height = nk_console_action_bar_row_height(bar);
     nk_layout_row_dynamic(ctx, row_height, 1);
 
     // Move the layout to the bottom of the window, accounting for the scroll, as Nuklear offsets each row by it.
@@ -228,9 +211,7 @@ static void nk_console_action_bar_end(nk_console* parent, nk_bool began, struct 
     // Render the bar, with its style.
     struct nk_style saved_style;
     nk_bool style_pushed = nk_console_style_begin(bar, &saved_style);
-    if (bar->render != NULL) {
-        bar->render(bar);
-    }
+    nk_console_action_bar_render(bar);
     nk_console_style_end(bar, &saved_style, style_pushed);
 
     // Put the layout back at the end of the content, so the window measures and scrolls the content alone.
@@ -238,7 +219,7 @@ static void nk_console_action_bar_end(nk_console* parent, nk_bool began, struct 
     layout->row.height = content_row_height;
 }
 
-NK_API struct nk_rect nk_console_action_bar_render(nk_console* bar) {
+static struct nk_rect nk_console_action_bar_render(nk_console* bar) {
     NK_ASSERT(bar != NULL);
     NK_ASSERT(bar->data != NULL);
 
@@ -267,7 +248,7 @@ NK_API struct nk_rect nk_console_action_bar_render(nk_console* bar) {
 NK_API nk_console* nk_console_action_bar(nk_console* parent) {
     NK_ASSERT(parent != NULL);
     // Rows, trees and tabs are never active parents, so their action bar would never be shown.
-    NK_ASSERT(parent->type != NK_CONSOLE_ROW && parent->type != NK_CONSOLE_TREE && parent->type != NK_CONSOLE_TAB && parent->type != NK_CONSOLE_ACTION_BAR);
+    NK_ASSERT(parent->type != NK_CONSOLE_ROW && parent->type != NK_CONSOLE_TREE && parent->type != NK_CONSOLE_TAB);
 
     // Each parent has only one action bar.
     nk_console* bar = nk_console_action_bar_find(parent);
@@ -287,7 +268,7 @@ NK_API nk_console* nk_console_action_bar(nk_console* parent) {
     bar = nk_console_label(parent, NULL);
     bar->data = data;
     bar->alignment = NK_TEXT_ALIGN_CENTERED;
-    bar->type = NK_CONSOLE_ACTION_BAR;
+    bar->type = NK_CONSOLE_ROW;
     bar->render = nk_console_action_bar_render;
     bar->columns = 0;
     bar->selectable = nk_false;

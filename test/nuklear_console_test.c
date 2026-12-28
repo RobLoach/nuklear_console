@@ -1850,7 +1850,6 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TEXT_VIEW), "text_view") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CONTEXT_MENU), "context_menu") == 0);
-        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_ACTION_BAR), "action_bar") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
@@ -3010,7 +3009,7 @@ int main() {
         nk_console* first = nk_console_button(nav, "First");
         nk_console* bar = nk_console_action_bar(nav);
         assert(bar != NULL);
-        assert(bar->type == NK_CONSOLE_ACTION_BAR);
+        assert(bar->type == NK_CONSOLE_ROW);
         assert(bar->parent == nav);
 
         // Each parent has one action bar, which isn't focusable until it has buttons.

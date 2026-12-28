@@ -87,7 +87,6 @@ typedef enum {
     NK_CONSOLE_TIME,
     NK_CONSOLE_TEXT_VIEW,
     NK_CONSOLE_CONTEXT_MENU,
-    NK_CONSOLE_ACTION_BAR,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -827,7 +826,6 @@ static nk_bool nk_console_string_set(char** string, const char* text, int length
     return nk_true;
 }
 
-#include "nuklear_console_action_bar.h"
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
@@ -841,6 +839,7 @@ static nk_console* nk_console_find_first_selectable(nk_console* parent);
 static nk_console* nk_console_row_active_child(nk_console* row);
 static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds);
 
+#include "nuklear_console_action_bar.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -1460,13 +1459,12 @@ static nk_console* nk_console_find_nearest_selectable(nk_console* parent, size_t
 NK_API nk_bool nk_console_selectable(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
-    // Buttons are added to an action bar after they're created, so only its children decide whether it's selectable.
-    if ((!widget->selectable && widget->type != NK_CONSOLE_ACTION_BAR) || widget->disabled || !nk_console_is_visible(widget)) {
+    if (!widget->selectable || widget->disabled || !nk_console_is_visible(widget)) {
         return nk_false;
     }
 
-    // A row, or an action bar, is only selectable when one of its children is.
-    if (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_ACTION_BAR) {
+    // A row is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
                 return nk_true;
@@ -1557,7 +1555,6 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TIME: return "time";
         case NK_CONSOLE_TEXT_VIEW: return "text_view";
         case NK_CONSOLE_CONTEXT_MENU: return "context_menu";
-        case NK_CONSOLE_ACTION_BAR: return "action_bar";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -1871,11 +1868,13 @@ static void nk_console_render_top(nk_console* console) {
         struct nk_rect content_clip = nk_rect(0, 0, 0, 0);
         nk_bool action_bar = nk_console_action_bar_begin(data->active_parent, &content_clip);
         for (size_t i = 0; i < cvector_size(data->active_parent->children); ++i) {
-            if (data->active_parent->children[i]->type != NK_CONSOLE_ACTION_BAR) {
+            if (!nk_console_is_action_bar(data->active_parent->children[i])) {
                 nk_console_render(data->active_parent->children[i]);
             }
         }
-        nk_console_action_bar_end(data->active_parent, action_bar, content_clip);
+        if (action_bar) {
+            nk_console_action_bar_end(data->active_parent, content_clip);
+        }
     }
     nk_console_check_empty_parent(console, data);
 
@@ -2160,7 +2159,7 @@ NK_API void nk_console_free(nk_console* console) {
             cvector_erase(parent->children, i);
 
             // Keep the row's active child index pointing at the same widget.
-            if ((parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_ACTION_BAR) && parent->data != NULL) {
+            if (parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
                 nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
                 if (row_data->activeChild > (int)i) {
                     row_data->activeChild--;
@@ -2198,7 +2197,7 @@ NK_API void nk_console_free(nk_console* console) {
             if (p == console) {
                 // A context menu's parent is the widget it was opened from, so leave to the widget's parent instead.
                 nk_console* destination = console->type == NK_CONSOLE_CONTEXT_MENU ? parent->parent : parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS || destination->type == NK_CONSOLE_ACTION_BAR)) {
+                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2351,8 +2350,8 @@ NK_API void nk_console_layout_widget(nk_console* widget) {
         return;
     }
 
-    // If we're rendering a row or an action bar, use the parent's columns to determine the width of the widget.
-    if (widget->parent != NULL && (widget->parent->type == NK_CONSOLE_ROW || widget->parent->type == NK_CONSOLE_ACTION_BAR)) {
+    // If we're rendering a row, use the parent's columns to determine the width of the widget.
+    if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_ROW) {
         // Calculate how wide the widget's column should be.
         if (widget->parent->columns > 0) { // Avoid division by 0
             nk_layout_row_push(widget->ctx, (float)widget->columns / (float)widget->parent->columns);
@@ -2422,12 +2421,12 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row, tree or action bar. These can't act as
+    // Traverse up until we're not on a row or tree. Rows and trees can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE || target->type == NK_CONSOLE_ACTION_BAR)) {
+    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
@@ -2438,7 +2437,7 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS || destination->type == NK_CONSOLE_ACTION_BAR)) {
+    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
@@ -2636,16 +2635,16 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
     child->parent = parent;
 
     // Keep the action bar as the last child, so it stays below the widgets added after it.
-    size_t children_size = cvector_size(parent->children);
-    if (children_size > 0 && parent->children[children_size - 1] != NULL && parent->children[children_size - 1]->type == NK_CONSOLE_ACTION_BAR) {
-        cvector_insert(parent->children, children_size - 1, child);
+    nk_console* bar = nk_console_action_bar_find(parent);
+    if (bar != NULL) {
+        cvector_insert(parent->children, cvector_size(parent->children) - 1, child);
     }
     else {
         cvector_push_back(parent->children, child);
     }
 
-    // If we added a child to a row or an action bar, make sure to let it know a new widget was added.
-    if (parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_ACTION_BAR) {
+    // If we added a child to a row, make sure to let the row know a new widget was added.
+    if (parent->type == NK_CONSOLE_ROW) {
         struct nk_console_row_data* data = (struct nk_console_row_data*)parent->data;
         if (data != NULL && data->widgets_added == nk_true) {
             nk_console_row_end(parent);
