@@ -3337,6 +3337,36 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_grid() without a set amount of columns displays as many as fit.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* grid = nk_console_grid(nav, 0);
+        for (int i = 0; i < 7; i++) {
+            nk_console_button(grid, "Cell")->render = &test_grid_cell_render;
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(grid->columns >= 1);
+        nk_console_grid_set_min_column_width(grid, 90);
+
+        // Narrow, wide, wide enough for a line that isn't full, and narrower than a single column.
+        const float widths[] = {300, 500, 2000, 60};
+        const int columns[] = {3, 5, 7, 1};
+        for (int i = 0; i < 4; i++) {
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "grid_width_test", nk_rect(0, 0, widths[i], 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+            assert(grid->columns == columns[i]);
+            assert(columns[i] == 1 || test_grid_cell_bounds[0].w >= 90.0f);
+        }
+
+        // Down follows the current columns: 0 1 2 / 3 4 5 / 6.
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_focused(nav) == grid->children[3]);
+        nk_console_free(nav);
+    }
+
     // nk_console_set_active_widget() and nk_console_get_focused() look into nk_console_grid().
     {
         nk_console* nav = nk_console_init(ctx);

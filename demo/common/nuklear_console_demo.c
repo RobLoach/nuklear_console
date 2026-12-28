@@ -608,7 +608,7 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
     {
         grid_button->tooltip = "Save slots in a grid, navigated with up, down, left and right.";
 
-        struct nk_console* grid = nk_console_grid(grid_button, 3);
+        struct nk_console* grid = nk_console_grid(grid_button, 0); // As many columns as fit.
         nk_console_set_height(grid, 64);
         nk_console_button(grid, "Slot 1");
         nk_console_button(grid, "Slot 2");

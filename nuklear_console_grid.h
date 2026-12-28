@@ -5,6 +5,7 @@
 
 typedef struct nk_console_grid_data {
     nk_console_row_data row; /** The row data. Kept first, so that the row functions work on grids. */
+    int min_column_width; /** When set, the grid displays as many columns that are at least this wide as fit. */
 } nk_console_grid_data;
 
 #if defined(__cplusplus)
@@ -18,11 +19,19 @@ extern "C" {
  * focus between the cells, and up or down leave the grid at its top and bottom lines.
  *
  * @param parent The parent of which to create the new grid.
- * @param columns The amount of columns in each line of the grid.
+ * @param columns The amount of columns in each line of the grid, or 0 to display as many as fit.
  *
  * @return The new grid.
  */
 NK_API nk_console* nk_console_grid(nk_console* parent, int columns);
+
+/**
+ * Have the grid display as many columns as fit, adapting to the width that is available.
+ *
+ * @param grid The grid to change.
+ * @param width The least width of a column, in pixels. Defaults to 12 times the height of the font.
+ */
+NK_API void nk_console_grid_set_min_column_width(nk_console* grid, int width);
 
 /**
  * Render the grid and all of its children.
@@ -138,7 +147,17 @@ NK_API nk_console* nk_console_grid(nk_console* parent, int columns) {
     grid->render = nk_console_grid_render;
     grid->selectable = nk_true;
     grid->columns = columns;
+    if (columns <= 0 && grid->ctx->style.font != NULL) {
+        data->min_column_width = (int)(grid->ctx->style.font->height * 12.0f);
+    }
     return grid;
+}
+
+NK_API void nk_console_grid_set_min_column_width(nk_console* grid, int width) {
+    NK_ASSERT(grid != NULL);
+    NK_ASSERT(grid->type == NK_CONSOLE_GRID);
+    NK_ASSERT(grid->data != NULL);
+    ((nk_console_grid_data*)grid->data)->min_column_width = width;
 }
 
 NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
@@ -148,8 +167,16 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
     nk_console_row_data* data = (nk_console_row_data*)console->data;
     nk_console* top = nk_console_get_top(console);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
-    int columns = nk_console_grid_columns(console);
     int numChildren = (int)cvector_size(console->children);
+
+    // Fit as many columns as the available width allows, without leaving any of them empty.
+    int min_column_width = ((nk_console_grid_data*)console->data)->min_column_width;
+    if (min_column_width > 0) {
+        float spacing = console->ctx->style.window.spacing.x;
+        int fits = (int)((nk_layout_widget_bounds(console->ctx).w + spacing) / ((float)min_column_width + spacing));
+        console->columns = NK_CLAMP(1, fits, NK_MAX(numChildren, 1));
+    }
+    int columns = nk_console_grid_columns(console);
 
     // Every line is as tall as the tallest child, taking each child's style into account.
     float line_height = nk_console_layout_height(console);
