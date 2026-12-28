@@ -212,7 +212,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
         if (console->columns > 0) {
             float x_percent = (input->mouse.pos.x - widget_bounds.x) / widget_bounds.w;
             float column_width_percent = 0.0f;
-            for (int i = 0; i < numChildren; i++) {
+            // The focus event may have freed children, so check the size again.
+            for (int i = 0; i < (int)cvector_size(console->children); i++) {
                 int widget_columns = console->children[i]->columns;
                 if (widget_columns <= 0) {
                     widget_columns = 1;
@@ -226,7 +227,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
         }
 
         // Ensure the new active child is actually selectable.
-        if (!nk_console_selectable(nk_console_row_active_child(console))) {
+        nk_console* hovered_child = nk_console_row_active_child(console);
+        if (hovered_child != NULL && !nk_console_selectable(hovered_child)) {
             nk_console_row_pick_nearest_selectable_child(console);
         }
     }
@@ -249,7 +251,7 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
             // Find the desired destination based on the current row child widths.
             float desired_destination_percent = 0.0f;
-            for (int i = 0; i < data->activeChild; i++) {
+            for (int i = 0; i < data->activeChild && i < (int)cvector_size(console->children); i++) {
                 desired_destination_percent += (float)console->children[i]->columns / (float)console->columns;
             }
 
@@ -272,12 +274,12 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
     }
 
     // Set the active widget to the active child of the row.
-    if (!console->disabled && nk_console_is_active_widget(console) && numChildren > 0) {
+    if (!console->disabled && nk_console_is_active_widget(console) && cvector_size(console->children) > 0) {
         console->activeWidget = nk_console_row_active_child(console);
     }
 
-    // Render all the children
-    for (int i = 0; i < numChildren; ++i) {
+    // Render all the children. A child may be freed while rendering, so check the size each time.
+    for (int i = 0; i < (int)cvector_size(console->children); ++i) {
         nk_console* child = console->children[i];
         if (child->render != NULL && nk_console_is_visible(child)) {
             // Children are rendered directly rather than through nk_console_render(),

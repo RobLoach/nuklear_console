@@ -241,6 +241,8 @@ typedef struct nk_console_top_data {
     nk_bool focus_changed; /** True for the rest of the frame when the focus changed to another window. */
     nk_bool windows_begun; /** True once the windows are prepared for the current frame. */
     int window_count; /** The number of windows created, used to name them. */
+    nk_bool rendering; /** True while widgets are rendering in any window, so nk_console_free() defers releasing their memory. */
+    struct nk_console** pending_free; /** Widgets freed while rendering, released once rendering finishes. @see nk_console_free() */
 } nk_console_top_data;
 
 #if defined(__cplusplus)
@@ -250,7 +252,13 @@ extern "C" {
 /** @defgroup console Console lifecycle */
 /** Initialize a top-level console for the given Nuklear context. @return The root console widget. */
 NK_API nk_console* nk_console_init(struct nk_context* context);
-/** Free the console and all its children. */
+/**
+ * Free the console and all its children.
+ *
+ * Safe to call from event handlers while rendering: the widget is detached right away, and its memory is released once
+ * rendering finishes. Windows are closed instead, as with nk_console_window_close(). The top-level console must not be
+ * freed while it, or any of its windows, is rendering.
+ */
 NK_API void nk_console_free(nk_console* console);
 /** Render the console inside the current Nuklear window. When using nk_console_window(), call nk_console_render_windows() after nk_end(). */
 NK_API void nk_console_render(nk_console* console);
@@ -1679,6 +1687,7 @@ static void nk_console_update_drag_scroll(nk_console* console, nk_console_top_da
  */
 static void nk_console_render_top(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)console->data;
+    nk_console_top_data* main_data = nk_console_window_main_data(console);
     if (console->ctx->current != NULL) {
         data->window_name = console->ctx->current->name;
     }
@@ -1688,6 +1697,7 @@ static void nk_console_render_top(nk_console* console) {
 
     // Only the focused window receives input.
     data->input_processed = !nk_console_window_has_input(console);
+    main_data->rendering = nk_true;
     nk_console_axis_update(console);
     if (!data->input_processed) {
         nk_console_window_touch_drag(console, data);
@@ -1704,6 +1714,13 @@ static void nk_console_render_top(nk_console* console) {
     nk_console_check_empty_parent(console, data);
 
     nk_console_process_post_render_events(console);
+
+    // Release the widgets that were freed while rendering. Each one removes itself from the list.
+    main_data->rendering = nk_false;
+    while (cvector_size(main_data->pending_free) > 0) {
+        nk_console_free(main_data->pending_free[cvector_size(main_data->pending_free) - 1]);
+    }
+
     // Update drag scroll bounds so they're valid when called directly (e.g. SDL/GLFW) rather than via nk_console_render_window.
     nk_console_update_drag_scroll(console, data);
 }
@@ -1933,6 +1950,25 @@ NK_API void nk_console_free(nk_console* console) {
         return;
     }
     nk_handle handle = {0};
+    nk_console* top = nk_console_get_top(console);
+    nk_console_top_data* top_data = top != console ? (nk_console_top_data*)top->data : NULL;
+
+    // While rendering, the widget may still be in use, so detach it now and release it once rendering finishes.
+    nk_console_top_data* main_data = nk_console_window_main_data(console);
+    nk_bool deferred = main_data != NULL && main_data->rendering;
+    if (deferred) {
+        NK_ASSERT(console->type != NK_CONSOLE_PARENT && "The top-level console can't be freed while rendering");
+        if (console->type == NK_CONSOLE_WINDOW) {
+            nk_console_window_close(console);
+            return;
+        }
+        for (size_t i = 0; i < cvector_size(main_data->pending_free); ++i) {
+            if (main_data->pending_free[i] == console) {
+                return;
+            }
+        }
+        cvector_push_back(main_data->pending_free, console);
+    }
 
     // Free the additional windows, or remove this one from the main console.
     if (console->type == NK_CONSOLE_PARENT && console->data != NULL) {
@@ -1972,9 +2008,7 @@ NK_API void nk_console_free(nk_console* console) {
     }
 
     // Make sure the top doesn't keep dangling pointers to this widget.
-    nk_console* top = nk_console_get_top(console);
-    if (top != console && top->data != NULL) {
-        nk_console_top_data* top_data = (nk_console_top_data*)top->data;
+    if (top_data != NULL) {
         if (top_data->scroll_to_widget == console) {
             top_data->scroll_to_widget = NULL;
         }
@@ -1991,6 +2025,35 @@ NK_API void nk_console_free(nk_console* console) {
                 }
                 nk_console_set_active_parent(destination);
                 break;
+            }
+        }
+    }
+    if (deferred) {
+        // Trees and tabs show widgets that are still in the parent, so detach those too.
+        if (console->type == NK_CONSOLE_TREE || console->type == NK_CONSOLE_TAB || console->type == NK_CONSOLE_TABS) {
+            nk_console_free_children(console);
+        }
+        return;
+    }
+
+    if (top_data != NULL) {
+        // The widget is no longer pending. Release its pending children first, as they still refer to it.
+        for (size_t i = cvector_size(main_data->pending_free); i-- > 0;) {
+            if (main_data->pending_free[i] == console) {
+                cvector_erase(main_data->pending_free, i);
+            }
+            else if (main_data->pending_free[i]->parent == console) {
+                nk_console_free(main_data->pending_free[i]);
+                i = cvector_size(main_data->pending_free);
+            }
+        }
+
+        // Drop its post-render events that haven't been invoked, as they're stored on the top.
+        for (size_t i = cvector_size(top->events); i-- > 0;) {
+            if (top->events[i].type == NK_CONSOLE_EVENT_POST_RENDER_ONCE && top->events[i].widget == console) {
+                nk_console_event_handler handler = top->events[i];
+                cvector_erase(top->events, i);
+                nk_console_event_handler_destroy(console, &handler);
             }
         }
     }
@@ -2017,6 +2080,7 @@ NK_API void nk_console_free(nk_console* console) {
                 cvector_free(data->messages);
                 data->messages = NULL;
             }
+            cvector_free(data->pending_free);
         }
 
         nk_console_mfree(handle, console->data);
