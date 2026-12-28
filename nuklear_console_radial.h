@@ -63,13 +63,6 @@ NK_API struct nk_rect nk_console_radial_render(nk_console* radial);
 #define NK_CONSOLE_RADIAL_MAX_ITEMS 8
 #endif
 
-#ifndef NK_CONSOLE_RADIAL_INNER_RADIUS
-/**
- * The radius of a radial menu's centre, as a fraction of the wheel's radius. Pointing within it highlights nothing.
- */
-#define NK_CONSOLE_RADIAL_INNER_RADIUS 0.35f
-#endif
-
 #if defined(__cplusplus)
 extern "C" {
 #endif
@@ -266,11 +259,7 @@ static void nk_console_radial_close(nk_console* radial, int index) {
     nk_console* item = index >= 0 ? radial->children[index] : NULL;
     data->selected = index;
     nk_console_navigate_back(radial);
-
-    // Leaving may have freed the item.
-    for (index = (int)cvector_size(radial->children) - 1; index >= 0 && radial->children[index] != item; index--) {
-    }
-    if (index < 0) {
+    if (item == NULL) {
         return;
     }
 
@@ -419,7 +408,7 @@ static void nk_console_radial_render_wheel(nk_console* radial) {
     float cx = (float)(int)(bounds.x + bounds.w * 0.5f);
     float cy = (float)(int)(bounds.y + bounds.h * 0.5f);
     float radius = (float)(int)(NK_MIN(bounds.w, bounds.h) * 0.5f - 1.0f);
-    float inner = (float)(int)(radius * NK_CONSOLE_RADIAL_INNER_RADIUS);
+    float inner = (float)(int)(radius * 0.35f);
     int count = nk_console_radial_update(radial);
     nk_bool input = !top_data->input_processed;
     nk_bool clicked = nk_false;

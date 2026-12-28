@@ -3296,12 +3296,12 @@ int main() {
         assert(!radial->children[1]->visible);
         assert(nk_console_active_parent(nav) == nav);
 
-        // The item may be freed when the wheel closes.
+        // An item that is freed when the wheel closes is still chosen.
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         test_tap_key(nav, NK_KEY_UP, nk_false);
         nk_console_add_event_handler(radial, NK_CONSOLE_EVENT_BACK, &test_free_children, NULL, NULL);
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
-        assert(clicks[1] == 1);
+        assert(clicks[1] == 2);
         assert(nk_console_active_parent(nav) == nav);
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
 

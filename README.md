@@ -227,7 +227,6 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
 - `NK_CONSOLE_RADIAL_MAX_ITEMS`: Maximum number of items shown on a radial menu's wheel. Defaults to `8`.
-- `NK_CONSOLE_RADIAL_INNER_RADIUS`: Radius of a radial menu's centre, as a fraction of the wheel's radius, where pointing highlights nothing. Defaults to `0.35f`.
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.
