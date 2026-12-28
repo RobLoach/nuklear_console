@@ -1583,6 +1583,12 @@ static void nk_console_tooltip_display(nk_console* console, const char* text) {
     ctx->input.mouse.pos.x = windowbounds.x;
     ctx->input.mouse.pos.y = windowbounds.y + windowbounds.h - text_height - style->window.padding.y * 2.0f - style->window.border;
 
+    // Show the tooltip above the action bar, rather than covering it.
+    nk_console* bar = nk_console_action_bar_find_pinned(nk_console_active_parent(console));
+    if (bar != NULL) {
+        ctx->input.mouse.pos.y -= nk_console_action_bar_row_height(bar) + style->window.spacing.y * 2.0f;
+    }
+
     nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
 
     // Reset scroll on tooltip change. Relies on pointer identity — works for string

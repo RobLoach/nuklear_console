@@ -3079,6 +3079,20 @@ int main() {
         assert(nav->activeWidget == bar);
         assert(bar_data->row.activeChild == 0);
 
+        // A tooltip is shown above the bar, rather than covering it.
+        nk_console_set_tooltip(first, "Tooltip");
+        nk_console_set_active_widget(first);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        const struct nk_window* win = nk_window_find(ctx, "tap_test");
+        const struct nk_window* tooltip = win->popup.win;
+        assert(tooltip != NULL);
+        assert(tooltip->bounds.y + ctx->style.font->height <= clip.y + clip.h - ctx->style.window.spacing.y - win->layout->row.min_height);
+        test_end_frame(ctx);
+        test_mouse_frame_at(nav, clip.x + clip.w * 0.1f, bar_y, -1);
+
         // Clicking a bar button with the mouse, rather than the content scrolled behind it.
         test_mouse_frame_at(nav, clip.x + clip.w * 0.1f, bar_y, 1);
         test_mouse_frame_at(nav, clip.x + clip.w * 0.1f, bar_y, 0);
