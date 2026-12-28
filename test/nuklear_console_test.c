@@ -3504,6 +3504,26 @@ int main() {
         }
         assert(clicks == 1);
 
+        // Clicking on the widgets behind a modal window does nothing there either.
+        nk_console* popup = nk_console_focused_window(nav);
+        nk_console_window_set_modal(popup, nk_true);
+        nk_console_window_set_bounds(popup, nk_rect(400, 0, 100, 100));
+        main_clicks = 0;
+        for (int i = 0; i < 60; i++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 20, i / 3 * 5);
+            nk_input_button(ctx, NK_BUTTON_LEFT, 20, i / 3 * 5, i % 3 == 1);
+            nk_input_end(ctx);
+            if (nk_begin(ctx, "own_window", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE)) {
+                nk_console_render(nav);
+            }
+            nk_end(ctx);
+            nk_console_render_windows(nav);
+            test_end_frame(ctx);
+        }
+        assert(main_clicks == 0);
+        assert(cvector_size(nav_data->windows) == 1);
+
         // Freeing the console frees its windows.
         nk_console_free(nav);
     }
