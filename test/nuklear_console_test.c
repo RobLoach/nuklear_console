@@ -2737,6 +2737,26 @@ int main() {
         nk_console_free(dlg);
     }
 
+    // A confirm dialog created in a row, within a tab of another window, leaves no gap and returns to the row.
+    {
+        nk_console* dlg = nk_console_init(ctx);
+        nk_console* window = nk_console_window(dlg, "Window", nk_rect(0, 100, 300, 300), NK_WINDOW_TITLE);
+        nk_console* row = nk_console_row_begin(nk_console_tab(nk_console_tabs(window), "Tab"));
+        nk_console* confirm = nk_console_confirm(row, "Quit game?", NULL, NULL, NULL, NULL, NULL);
+        nk_console* quit = nk_console_button_onclick_handler(row, "Quit", nk_console_confirm_onclick, confirm, NULL);
+        nk_console_row_end(row);
+        assert(row->columns == 1);
+        nk_console_set_active_widget(quit);
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        test_tap_key(dlg, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(window) == confirm);
+        assert(nk_console_get_focused(dlg) == ((nk_console_confirm_data*)confirm->data)->no);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(window) == window);
+        assert(nk_console_get_focused(dlg) == quit);
+        nk_console_free(dlg);
+    }
+
     // Showing a confirm dialog from a scrolled screen scrolls up to its question.
     {
         nk_console* dlg = nk_console_init(ctx);

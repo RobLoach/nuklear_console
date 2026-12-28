@@ -178,7 +178,10 @@ NK_API nk_console* nk_console_confirm(nk_console* parent, const char* text, cons
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_confirm_data));
 
-    // The dialog itself isn't displayed in the parent, only its children are when it's shown.
+    // The dialog itself isn't displayed in the parent, only its children are when it's shown, so don't leave a gap in rows.
+    while (parent->type == NK_CONSOLE_ROW) {
+        parent = parent->parent;
+    }
     nk_console* confirm = nk_console_label(parent, text);
     confirm->type = NK_CONSOLE_CONFIRM;
     confirm->data = (void*)data;
