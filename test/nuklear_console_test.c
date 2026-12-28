@@ -3637,6 +3637,23 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Rows that are scrolled out of a scroll group don't take focus from the mouse moving below the group.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* group = nk_console_scroll_group(nav, 3);
+        nk_console* first = nk_console_button(group, "First");
+        for (int i = 0; i < 20; i++) {
+            nk_console* row = nk_console_row_begin(group);
+            nk_console_button(row, "Row");
+            nk_console_row_end(row);
+        }
+        test_mouse_frame(nav, 290, 5, nk_false);
+        test_mouse_frame(nav, 150, 300, nk_false);
+        test_mouse_frame(nav, 150, 310, nk_false);
+        assert(nk_console_get_focused(nav) == first);
+        nk_console_free(nav);
+    }
+
     // A list view within a scroll group moves through its items before leaving the group.
     {
         nk_console* nav = nk_console_init(ctx);
