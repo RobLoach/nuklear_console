@@ -285,15 +285,9 @@ void nk_console_demo_context_menu_action(struct nk_console* action, void* user_d
     nk_console_show_message(action, message);
 }
 
-static void nk_console_demo_context_menu_free_target(struct nk_console* target, void* user_data) {
-    NK_UNUSED(user_data);
-    nk_console_free(target);
-}
-
 void nk_console_demo_context_menu_delete(struct nk_console* action, void* user_data) {
     NK_UNUSED(user_data);
-    // Freeing the target also frees its context menu, so wait until rendering is done.
-    nk_console_add_event(nk_console_context_menu_get_target(action), NK_CONSOLE_EVENT_POST_RENDER_ONCE, &nk_console_demo_context_menu_free_target);
+    nk_console_free(nk_console_context_menu_get_target(action));
 }
 
 /**

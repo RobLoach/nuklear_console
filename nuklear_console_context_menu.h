@@ -13,9 +13,6 @@ extern "C" {
  * with the existing widget functions, like nk_console_button_onclick(). Choosing an action triggers its callback and
  * closes the menu, while Back closes it and returns focus to @p widget. The menu is freed along with @p widget.
  *
- * An action's callback must not free @p widget directly, as the menu and the action are freed with it. Defer that with
- * NK_CONSOLE_EVENT_POST_RENDER_ONCE instead.
- *
  * @code
  * nk_console* menu = nk_console_context_menu(widget);
  * nk_console_button_onclick(menu, "Rename", &on_rename);

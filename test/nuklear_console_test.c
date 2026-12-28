@@ -127,21 +127,13 @@ static void test_rename_on_click(nk_console* widget, void* user_data) {
 }
 
 /**
- * Free the given widget. Used as a NK_CONSOLE_EVENT_POST_RENDER_ONCE callback.
- */
-static void test_context_menu_free_target(nk_console* widget, void* user_data) {
-    (void)user_data;
-    nk_console_free(widget);
-}
-
-/**
- * A context menu action that deletes the widget the menu was opened from, once rendering is done.
+ * A context menu action that deletes the widget the menu was opened from.
  */
 static void test_context_menu_delete(nk_console* action, void* user_data) {
     (void)user_data;
     nk_console* target = nk_console_context_menu_get_target(action);
     assert(target != NULL);
-    nk_console_add_event(target, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &test_context_menu_free_target);
+    nk_console_free(target);
 }
 
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
