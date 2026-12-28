@@ -124,22 +124,23 @@ static void nk_console_gamepad_tester_draw_button(const nk_console_gamepad_teste
     nk_bool down = nk_gamepad_is_button_down(diagram->gamepads, diagram->gamepad_number, button);
     struct nk_color fill = down ? diagram->on : diagram->off;
     if (rounding < 0.0f) {
-        nk_fill_circle(diagram->canvas, rect, fill);
-        nk_stroke_circle(diagram->canvas, rect, 1.0f, diagram->outline);
+        // Renderers don't always line up a circle's stroke with its fill, so fill both.
+        nk_fill_circle(diagram->canvas, rect, diagram->outline);
+        nk_fill_circle(diagram->canvas, nk_shrink_rect(rect, 1.0f), fill);
     }
     else {
         nk_fill_rect(diagram->canvas, rect, rounding * diagram->scale, fill);
         nk_stroke_rect(diagram->canvas, rect, rounding * diagram->scale, 1.0f, diagram->outline);
     }
 
-    // Only draw the label when it fits inside the button.
-    const struct nk_user_font* font = diagram->font;
-    if (label == NULL || font == NULL || font->width == NULL) {
+    if (label == NULL) {
         return;
     }
+    const struct nk_user_font* font = diagram->font;
     int len = nk_strlen(label);
     float text_width = font->width(font->userdata, font->height, label, len);
-    if (text_width > rect.w || font->height > rect.h) {
+    if (text_width * 1.4f > rect.w || font->height > rect.h) {
+        // It doesn't fit inside the button's round corners.
         return;
     }
     struct nk_rect text_rect = nk_rect(rect.x + (rect.w - text_width) / 2.0f, rect.y + (rect.h - font->height) / 2.0f, text_width, font->height);

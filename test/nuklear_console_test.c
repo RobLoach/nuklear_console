@@ -1197,10 +1197,10 @@ int main() {
         assert(test_count_filled_circles(nav, ctx->style.text.color, 0) == unlit + 2);
 
         // Holding a stick down lights up its ring, which is wider than any other circle.
-        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 0);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 15) == 0);
         nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_true);
         gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
-        assert(test_count_filled_circles(nav, ctx->style.text.color, 17) == 2);
+        assert(test_count_filled_circles(nav, ctx->style.text.color, 15) == 2);
         nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_L3, nk_false);
         gamepads.gamepads[1].buttons_prev = gamepads.gamepads[1].buttons;
 
