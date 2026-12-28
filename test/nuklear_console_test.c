@@ -2649,6 +2649,22 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Choosing Yes can free the screen that the dialog belongs to.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* screen = nk_console_button(nav, "Screen");
+        nk_console_button(screen, "Item");
+        nk_console* confirm = nk_console_confirm(screen, "Delete?", NULL, NULL, &test_free_user_data, NULL, screen);
+        nk_console_set_active_parent(screen);
+        nk_console_confirm_show(confirm);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(nav->children) == 0);
+        nk_console_free(nav);
+    }
+
     // nk_console_confirm()
     {
         nk_console* dlg = nk_console_init(ctx);
