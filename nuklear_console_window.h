@@ -275,11 +275,6 @@ static void nk_console_windows_begin(nk_console* main_console) {
     }
     data->windows_begun = nk_true;
     if (cvector_size(data->windows) == 0) {
-        // Restore the main window when the last window was freed between frames.
-        if (data->focus_changed) {
-            data->focus_changed = nk_false;
-            nk_console_window_apply_focus(main_console);
-        }
         return;
     }
     data->focus_changed = nk_false;
@@ -411,6 +406,9 @@ static void nk_console_window_detach(nk_console* window) {
     if (data->focused_window == window) {
         nk_console_window_focus(window_data->opener != NULL ? window_data->opener : main_console);
     }
+
+    // Restore the focus after the next frame, as Nuklear has the other windows read-only until the closed one is gone.
+    data->focus_changed = nk_true;
 }
 
 /**
