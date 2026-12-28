@@ -2182,7 +2182,7 @@ NK_API void nk_console_free(nk_console* console) {
                 if (console->type == NK_CONSOLE_CONTEXT_MENU && parent->parent != NULL) {
                     destination = parent->parent;
                 }
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2423,7 +2423,7 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }

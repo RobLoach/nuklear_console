@@ -3712,6 +3712,19 @@ int main() {
         test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
         assert(nk_console_get_focused(nav) == right);
 
+        // A tab's menu returns to the tabs, whether it's left or freed.
+        nk_console* tabs = nk_console_tabs(nav);
+        nk_console* tab = nk_console_tab(tabs, "Tab");
+        nk_console_button(nk_console_context_menu(tab), "Close");
+        nk_console_context_menu_open(tab);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_get_focused(nav) == tab);
+        nk_console_context_menu_open(tab);
+        nk_console_free(tab->context_menu);
+        assert(nk_console_active_parent(nav) == nav);
+        nk_console_free(tabs);
+
         // Disabled widgets don't open their context menu.
         nk_console_set_disabled(right, nk_true);
         assert(nk_console_context_menu_check(right) == nk_false);
