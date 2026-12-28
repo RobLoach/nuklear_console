@@ -204,24 +204,6 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
- * Render two frames of the given console, pressing and then releasing the left mouse button at the point.
- */
-static void test_click_at(nk_console* console, float x, float y) {
-    struct nk_context* ctx = console->ctx;
-    nk_input_begin(ctx);
-    nk_input_motion(ctx, (int)x, (int)y);
-    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_true);
-    nk_input_end(ctx);
-    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), 0);
-    test_end_frame(ctx);
-    nk_input_begin(ctx);
-    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_false);
-    nk_input_end(ctx);
-    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), 0);
-    test_end_frame(ctx);
-}
-
-/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -390,13 +372,13 @@ int main() {
         assert(changed == 4);
 
         // Clicking the switch toggles it.
-        test_click_at(screen, 150.0f, 10.0f);
+        test_click(screen, 150, 35);
         assert(screen->activeWidget == widget);
         assert(value == nk_true);
         assert(changed == 5);
 
         // Clicking elsewhere leaves it alone.
-        test_click_at(screen, 150.0f, 700.0f);
+        test_click(screen, 150, 700);
         assert(value == nk_true);
         assert(changed == 5);
 
@@ -405,7 +387,7 @@ int main() {
         nk_console_set_active_widget(widget);
         test_tap_key(screen, NK_KEY_ENTER, nk_false);
         test_tap_key(screen, NK_KEY_LEFT, nk_false);
-        test_click_at(screen, 150.0f, 10.0f);
+        test_click(screen, 150, 35);
         assert(value == nk_true);
         assert(changed == 5);
 
