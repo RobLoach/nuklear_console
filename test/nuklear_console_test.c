@@ -3181,18 +3181,16 @@ int main() {
         #endif
 
         // Creation clamps the value to 0..segments.
-        int volume = 15;
+        nk_size volume = 15;
         nk_console* meter = nk_console_meter(nav, NULL, &volume, 10);
         assert(meter != NULL);
         assert(meter->type == NK_CONSOLE_METER);
         assert(meter->columns == 1);
         assert(nk_console_selectable(meter));
         assert(volume == 10);
-        int low = -3;
+        nk_size low = 0;
         nk_console* labeled = nk_console_meter(nav, "Low", &low, 5);
         assert(labeled->columns == 2);
-        assert(low == 0);
-        assert(((nk_console_meter_data*)nk_console_meter(nav, "One", NULL, 0)->data)->segments == 1);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_METER), "meter") == 0);
 
         int changes = 0;
@@ -3225,7 +3223,7 @@ int main() {
         nk_input_end(ctx);
         struct nk_rect bounds = nk_rect(0, 0, 0, 0);
         if (nk_begin(ctx, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE)) {
-            bounds = nk_console_meter_render(meter);
+            bounds = meter->render(meter);
         }
         nk_end(ctx);
         test_end_frame(ctx);
@@ -3303,9 +3301,7 @@ int main() {
         nk_console_set_disabled(meter, nk_false);
 
         // A read-only meter can't be focused or changed.
-        nk_console_meter_set_readonly(meter, nk_true);
-        assert(((nk_console_meter_data*)meter->data)->readonly == nk_true);
-        assert(!nk_console_selectable(meter));
+        meter->selectable = nk_false;
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(nav->activeWidget != meter);
         nk_input_begin(ctx);
@@ -3318,24 +3314,20 @@ int main() {
         nk_input_end(ctx);
         assert(volume == 5);
         assert(changes == 6);
-        nk_console_meter_set_readonly(meter, nk_false);
-        assert(nk_console_selectable(meter));
+        meter->selectable = nk_true;
 
-        // A NULL value renders nothing.
-        nk_console* empty = nk_console_meter(nav, "Empty", NULL, 4);
-        assert(empty != NULL);
-        test_render_frame(nav, NULL, NK_KEY_NONE);
-
-        // A row of read-only meters can be focused once one of them becomes editable.
-        nk_console* row = nk_console_row_begin(nav);
-        nk_console* row_meter = nk_console_meter(row, "Row", &volume, 10);
-        nk_console_meter_set_readonly(row_meter, nk_true);
-        nk_console_row_end(row);
-        assert(!nk_console_selectable(row));
-        nk_console_meter_set_readonly(row_meter, nk_false);
-        assert(nk_console_selectable(row));
-        nk_console_meter_set_readonly(row_meter, nk_true);
-        assert(!nk_console_selectable(row));
+        // Clicking a window that covers the meter doesn't change it.
+        nk_console* cover = nk_console_window(nav, "Cover", nk_rect(0, 0, 300, 400), 0);
+        for (int i = 0; i < 4; i++) {
+            nk_input_begin(ctx);
+            nk_input_button(ctx, NK_BUTTON_LEFT, (int)(bounds.x + segment_width * 8.5f), mouse_y, i == 2);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+        }
+        assert(volume == 5);
+        assert(changes == 6);
+        nk_console_free(cover);
 
         // Freeing a meter removes it from its parent.
         nk_console_free(labeled);

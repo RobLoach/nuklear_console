@@ -132,8 +132,7 @@ nk_console* nk_console_knob_int(nk_console* parent, const char* label, int min, 
 nk_console* nk_console_knob_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
 nk_console* nk_console_label(nk_console* parent, const char* text);
 nk_console* nk_console_list_view(nk_console* parent, const char* id, int rows_visible, nk_uint item_count, nk_console_list_view_get_label get_label_callback);
-nk_console* nk_console_meter(nk_console* parent, const char* label, int* value, int segments);
-void nk_console_meter_set_readonly(nk_console* meter, nk_bool readonly);
+nk_console* nk_console_meter(nk_console* parent, const char* label, nk_size* current, nk_size segments);
 nk_console* nk_console_progress(nk_console* parent, const char* text, nk_size* current, nk_size max);
 nk_console* nk_console_property_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_property_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);

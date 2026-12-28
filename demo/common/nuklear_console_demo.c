@@ -58,7 +58,7 @@ static float options_brightness = 1.0f;
 static int options_master_volume = 80;
 static int options_music_volume = 60;
 static int options_sfx_volume = 70;
-static int options_voice_volume = 7;
+static nk_size options_voice_volume = 7;
 static nk_bool options_mute = nk_false;
 static int options_jump_gamepad_number = 0;
 static enum nk_gamepad_button options_jump_gamepad_button = NK_GAMEPAD_BUTTON_A;
@@ -73,7 +73,7 @@ static int options_language = 0;
 
 // Progress
 static nk_size progressValue = 50;
-static int meter_health = 6;
+static nk_size meter_health = 6;
 
 // Combobox
 static int weapon = 1;
@@ -451,7 +451,8 @@ static void nuklear_console_demo_values(struct nk_console* gallery) {
         nk_console_progress(progressbar, "Progress", &progressValue, 100);
         nk_console_progress(progressbar, "Progress (Disabled)", &progressValue, 100)
             ->disabled = nk_true;
-        nk_console_meter_set_readonly(nk_console_meter(progressbar, "Health (Read-only)", &meter_health, 10), nk_true);
+        nk_console_meter(progressbar, "Health (Read-only)", &meter_health, 10)
+            ->selectable = nk_false;
         nk_console_demo_back(progressbar);
     }
 

@@ -132,7 +132,7 @@ NK_API struct nk_rect nk_console_progress_render(nk_console* console) {
     }
 
     // Display the widget
-    if (nk_progress(console->ctx, data->value_size, data->max_size, nk_true)) {
+    if (console->type == NK_CONSOLE_METER ? nk_console_meter_bar(console->ctx, data->value_size, data->max_size, console->selectable) : nk_progress(console->ctx, data->value_size, data->max_size, nk_true)) {
         nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
     }
 
