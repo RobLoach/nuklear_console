@@ -201,6 +201,17 @@ static nk_console* nk_console_sidebar_detail_widget(nk_console* item) {
 }
 
 /**
+ * Get the Sidebar's focused widget: the one within the selected item, or the item itself while the list is focused.
+ */
+static nk_console* nk_console_sidebar_focused(nk_console* sidebar) {
+    nk_console_sidebar_data* data = (nk_console_sidebar_data*)sidebar->data;
+    if (data == NULL || data->selected == NULL) {
+        return NULL;
+    }
+    return data->detail_focused ? data->selected->activeWidget : data->selected;
+}
+
+/**
  * When the given widget is within a Sidebar item, select the item and focus the widget within it, so that navigating back
  * to the Sidebar returns to where the user was.
  */
@@ -267,10 +278,11 @@ static nk_bool nk_console_sidebar_pane_overflows(struct nk_context* ctx) {
 /**
  * Get whether the mouse moved over the given bounds within the current pane, which is scrolled by the given offset.
  */
-static nk_bool nk_console_sidebar_mouse_hovering(struct nk_context* ctx, struct nk_rect bounds, nk_uint scroll_y) {
+static nk_bool nk_console_sidebar_mouse_hovering(nk_console* top, struct nk_rect bounds, nk_uint scroll_y) {
+    struct nk_context* ctx = top->ctx;
     struct nk_input* input = &ctx->input;
     bounds.y -= (float)scroll_y;
-    return nk_input_is_mouse_moved(input) && nk_input_is_mouse_hovering_rect(input, ctx->current->layout->clip) && nk_input_is_mouse_hovering_rect(input, bounds);
+    return nk_input_is_mouse_moved(input) && !nk_console_window_is_covered(top) && nk_input_is_mouse_hovering_rect(input, ctx->current->layout->clip) && nk_input_is_mouse_hovering_rect(input, bounds);
 }
 
 /**
@@ -279,7 +291,8 @@ static nk_bool nk_console_sidebar_mouse_hovering(struct nk_context* ctx, struct 
 static void nk_console_sidebar_render_list(nk_console* sidebar, nk_bool list_focused) {
     nk_console_sidebar_data* data = (nk_console_sidebar_data*)sidebar->data;
     struct nk_context* ctx = sidebar->ctx;
-    nk_console_top_data* top_data = (nk_console_top_data*)nk_console_get_top(sidebar)->data;
+    nk_console* top = nk_console_get_top(sidebar);
+    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
 
     nk_flags flags = data->list_overflow ? 0 : (nk_flags)NK_WINDOW_NO_SCROLLBAR;
     if (!nk_group_scrolled_offset_begin(ctx, &data->list_scroll_x, &data->list_scroll_y, "sidebar", flags)) {
@@ -326,7 +339,7 @@ static void nk_console_sidebar_render_list(nk_console* sidebar, nk_bool list_foc
             nk_console_sidebar_switch(sidebar, item);
             nk_console_sidebar_focus(sidebar, nk_false);
         }
-        else if (!disabled && !top_data->input_processed && nk_console_sidebar_mouse_hovering(ctx, bounds, data->list_scroll_y)) {
+        else if (!disabled && !top_data->input_processed && nk_console_sidebar_mouse_hovering(top, bounds, data->list_scroll_y)) {
             nk_console_sidebar_focus(sidebar, nk_false);
             top_data->input_processed = nk_true;
         }
@@ -354,19 +367,13 @@ static void nk_console_sidebar_render_list(nk_console* sidebar, nk_bool list_foc
 static void nk_console_sidebar_render_detail(nk_console* sidebar) {
     nk_console_sidebar_data* data = (nk_console_sidebar_data*)sidebar->data;
     struct nk_context* ctx = sidebar->ctx;
-    nk_console_top_data* top_data = (nk_console_top_data*)nk_console_get_top(sidebar)->data;
+    nk_console* top = nk_console_get_top(sidebar);
+    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     nk_console* item = data->selected;
 
     nk_flags flags = data->detail_overflow ? 0 : (nk_flags)NK_WINDOW_NO_SCROLLBAR;
     if (!nk_group_scrolled_offset_begin(ctx, &data->detail_scroll_x, &data->detail_scroll_y, "sidebar_detail", flags)) {
         return;
-    }
-
-    // While the list is focused, none of the item's widgets are active, so they don't take any input.
-    nk_bool detail_focused = data->detail_focused;
-    nk_console* remembered = item->activeWidget;
-    if (!detail_focused) {
-        item->activeWidget = NULL;
     }
 
     for (size_t i = 0; i < cvector_size(item->children); ++i) {
@@ -394,7 +401,7 @@ static void nk_console_sidebar_render_detail(nk_console* sidebar) {
         nk_console_style_end(child, &saved_style, style_pushed);
 
         // Hovering over a widget focuses it.
-        if (!sidebar->disabled && !top_data->input_processed && nk_console_selectable(child) && nk_console_sidebar_mouse_hovering(ctx, bounds, data->detail_scroll_y)) {
+        if (!sidebar->disabled && !top_data->input_processed && nk_console_selectable(child) && nk_console_sidebar_mouse_hovering(top, bounds, data->detail_scroll_y)) {
             nk_console_set_active_widget(child);
             nk_console_sidebar_focus(sidebar, nk_true);
             top_data->input_processed = nk_true;
@@ -404,11 +411,6 @@ static void nk_console_sidebar_render_detail(nk_console* sidebar) {
         if (data->scroll_to_active && data->detail_focused && child == item->activeWidget) {
             nk_console_sidebar_scroll_to(ctx, bounds, &data->detail_scroll_y);
         }
-    }
-
-    // Restore the widget that was focused within the item, unless the mouse focused another.
-    if (!detail_focused && item->activeWidget == NULL) {
-        item->activeWidget = remembered;
     }
 
     data->detail_overflow = nk_console_sidebar_pane_overflows(ctx);

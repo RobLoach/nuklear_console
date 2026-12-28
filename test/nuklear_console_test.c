@@ -2540,6 +2540,53 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
+    // The focused widget is found within a sidebar, and LB/RB (Shift+Up/Down) switch the tabs around it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* tabs = nk_console_tabs(nav);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* sidebar = nk_console_sidebar(tab_a);
+        nk_console* item = nk_console_sidebar_item(sidebar, "Item");
+        nk_console* row = nk_console_row_begin(item);
+        nk_console* button = nk_console_button(row, "Button");
+        nk_console_row_end(row);
+        nk_console_button(nk_console_tab(tabs, "B"), "B1");
+        nk_console_set_active_widget(sidebar);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_get_focused(nav) == item);
+        assert(!nk_console_is_active_widget(row));
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_get_focused(nav) == button);
+        assert(nk_console_is_active_widget(row));
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
+        nk_console_free(nav);
+    }
+
+    // Hovering an item's widget focuses it, but not through a window covering it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sidebar = nk_console_sidebar(nav);
+        nk_console* item = nk_console_sidebar_item(sidebar, "Item");
+        for (int i = 0; i < 10; i++) {
+            nk_console_button(item, "Button");
+        }
+        test_mouse_frame(nav, 290, 5, nk_false);
+        test_mouse_frame(nav, 200, 200, nk_false);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        nk_console* hovered = item->activeWidget;
+        assert(nk_console_get_focused(nav) == hovered && hovered != item->children[0]);
+
+        nk_console_window(nav, "Cover", nk_rect(50, 60, 200, 300), NK_WINDOW_TITLE);
+        test_mouse_frame(nav, 200, 100, nk_false);
+        nk_console_window_focus(nav);
+        test_mouse_frame(nav, 200, 100, nk_false);
+        test_mouse_frame(nav, 200, 105, nk_false);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(item->activeWidget == hovered);
+        nk_console_free(nav);
+    }
+
     // A sidebar fills the window's height, without making the window scroll.
     {
         nk_console* nav = nk_console_init(ctx);
