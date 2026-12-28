@@ -51,6 +51,11 @@ static void test_event_counter(nk_console* widget, void* user_data) {
     }
 }
 
+static void test_hide(nk_console* widget, void* user_data) {
+    (void)user_data;
+    widget->visible = nk_false;
+}
+
 typedef struct test_post_render_once_data {
     nk_console* widget;
     int callback_count;
@@ -3276,10 +3281,29 @@ int main() {
         assert(clicks[3] == 0);
         assert(nk_console_active_parent(nav) == radial);
 
-        // Freeing the highlighted item clears the highlight when no other item takes its place.
+        // Freeing the highlighted item highlights the nearest one, and freeing others keeps the highlight on its item.
         nk_console_free(disabled);
         test_render_frame(nav, NULL, NK_KEY_NONE);
-        assert(nk_console_radial_selected_index(radial) == -1);
+        assert(nk_console_radial_selected_index(radial) == 2);
+        nk_console_free(radial->children[0]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // An item may free or hide items when it's chosen.
+        nk_console_add_event_handler(radial->children[1], NK_CONSOLE_EVENT_CLICKED, &test_hide, NULL, NULL);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[2] == 1);
+        assert(!radial->children[1]->visible);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // The item may be freed when the wheel closes.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        nk_console_add_event_handler(radial, NK_CONSOLE_EVENT_BACK, &test_free_children, NULL, NULL);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[1] == 1);
+        assert(nk_console_active_parent(nav) == nav);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
 
         // Freeing the open radial returns to its parent.
         nk_console_free(radial);

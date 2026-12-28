@@ -241,20 +241,40 @@ static void nk_console_radial_highlight(nk_console* radial, int index) {
 }
 
 /**
+ * Highlight the focused item, whose index changes as items are freed or hidden, and count the items on the wheel.
+ *
+ * @internal
+ */
+static int nk_console_radial_update(nk_console* radial) {
+    nk_console* item = radial->activeWidget;
+    nk_console_radial_highlight(radial, item != NULL && nk_console_is_visible(item) ? nk_console_get_widget_index(item) : -1);
+
+    int count = 0;
+    while (count < NK_CONSOLE_RADIAL_MAX_ITEMS && nk_console_radial_item(radial, count) >= 0) {
+        count++;
+    }
+    return count;
+}
+
+/**
  * Close the wheel, choosing the given item, or nothing when @p index is -1.
  *
  * @internal
  */
 static void nk_console_radial_close(nk_console* radial, int index) {
     nk_console_radial_data* data = (nk_console_radial_data*)radial->data;
+    nk_console* item = index >= 0 ? radial->children[index] : NULL;
     data->selected = index;
     nk_console_navigate_back(radial);
+
+    // Leaving may have freed the item.
+    for (index = (int)cvector_size(radial->children) - 1; index >= 0 && radial->children[index] != item; index--) {
+    }
     if (index < 0) {
         return;
     }
 
     // Act on the item: toggle a checkbox, trigger its click event, or open it when it has children of its own.
-    nk_console* item = radial->children[index];
     if (item->type == NK_CONSOLE_CHECKBOX) {
         nk_bool* value = ((nk_console_checkbox_data*)item->data)->value_bool;
         *value = !*value;
@@ -390,23 +410,18 @@ static void nk_console_radial_render_wheel(nk_console* radial) {
     float cy = bounds.y + bounds.h * 0.5f;
     float radius = NK_MIN(bounds.w, bounds.h) * 0.5f - 1.0f;
     float inner = radius * NK_CONSOLE_RADIAL_INNER_RADIUS;
-    int count = 0;
-    while (count < NK_CONSOLE_RADIAL_MAX_ITEMS && nk_console_radial_item(radial, count) >= 0) {
-        count++;
-    }
+    int count = nk_console_radial_update(radial);
+    nk_bool input = !top_data->input_processed;
+    nk_bool clicked = nk_false;
 
-    // The highlighted item may have been freed or hidden since the last frame.
-    if (data->selected >= (int)cvector_size(radial->children) || (data->selected >= 0 && !nk_console_is_visible(radial->children[data->selected]))) {
-        nk_console_radial_highlight(radial, -1);
-    }
-
-    if (!top_data->input_processed) {
+    if (input) {
         // Find the item under the mouse. The centre has none.
         struct nk_input* in = &ctx->input;
         float x = in->mouse.pos.x - cx;
         float y = in->mouse.pos.y - cy;
         float distance = x * x + y * y;
         nk_bool hovered = distance <= radius * radius && !nk_console_window_is_covered(top);
+        clicked = hovered && nk_input_is_mouse_released(in, NK_BUTTON_LEFT) && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, bounds);
         int target = distance <= inner * inner ? -1 : nk_console_radial_item(radial, nk_console_radial_sector(x, y, count));
 
         // The wheel reads the sticks itself, and the triggers aren't directions on it.
@@ -417,34 +432,37 @@ static void nk_console_radial_render_wheel(nk_console* radial) {
             nk_console_radial_highlight(radial, nk_console_radial_item(radial, nk_console_radial_sector(x, y, count)));
             top_data->input_processed = nk_true;
         }
-        else if (hovered && nk_input_is_mouse_moved(in) && target != data->selected) {
+        else if (((hovered && nk_input_is_mouse_moved(in)) || clicked) && target != data->selected) {
             nk_console_radial_highlight(radial, target);
         }
 
-        // Back cancels, as does clicking the centre. A, Enter or a click chooses.
-        nk_bool clicked = hovered && nk_input_is_mouse_released(in, NK_BUTTON_LEFT) && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, bounds);
-        if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B) || (clicked && target < 0)) {
-            nk_console_radial_close(radial, -1);
-        }
-        else if (clicked || nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A)) {
-            int index = clicked ? target : data->selected;
-            if (index >= 0 && nk_console_selectable(radial->children[index])) {
-                nk_console_radial_close(radial, index);
-            }
-            top_data->input_processed = nk_true;
-        }
+        // The focus events may have changed the items.
+        count = nk_console_radial_update(radial);
     }
 
     if (state != NK_WIDGET_INVALID) {
         nk_console_radial_draw(radial, count, cx, cy, radius, inner);
     }
 
-    // Show the highlighted item's tooltip while the wheel stays open.
-    if (top_data->active_parent == radial && data->selected >= 0) {
+    // Show the highlighted item's tooltip.
+    if (data->selected >= 0) {
         nk_console_check_tooltip(radial->children[data->selected]);
     }
 
     nk_console_style_end(radial, &saved_style, style_pushed);
+
+    // Back cancels, as does clicking the centre. A, Enter or a click chooses. This comes last, as it may change the items.
+    if (input) {
+        if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B) || (clicked && data->selected < 0)) {
+            nk_console_radial_close(radial, -1);
+        }
+        else if (clicked || nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A)) {
+            if (data->selected >= 0 && nk_console_selectable(radial->children[data->selected])) {
+                nk_console_radial_close(radial, data->selected);
+            }
+            top_data->input_processed = nk_true;
+        }
+    }
 }
 
 NK_API struct nk_rect nk_console_radial_render(nk_console* radial) {
