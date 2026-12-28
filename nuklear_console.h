@@ -813,6 +813,7 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1690,7 +1691,7 @@ static void nk_console_ensure_active_widget(nk_console* parent) {
  */
 static void nk_console_check_empty_parent(nk_console* console, nk_console_top_data* data) {
     nk_console* active = data->active_parent->activeWidget;
-    if (data->input_processed || (active != NULL && nk_console_selectable(active))) {
+    if (data->input_processed || (active != NULL && data->active_parent->type != NK_CONSOLE_RADIAL && nk_console_selectable(active))) {
         return;
     }
 

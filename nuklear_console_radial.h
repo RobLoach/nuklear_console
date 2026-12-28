@@ -8,6 +8,8 @@ typedef struct nk_console_radial_data {
     nk_console_button_data button; /* Inherited from button */
     int selected; /** The highlighted item while open, or the chosen item once closed. -1 when there is none. */
     nk_bool open; /** Internal: whether the wheel was displayed, so that it resets its highlight when reopened. */
+    int held; /** Internal: the d-pad buttons or arrow keys that were held in the last frame, as a bitmask. */
+    float release_timer; /** Internal: seconds until the buttons that are still held apply, after releasing another. */
 } nk_console_radial_data;
 
 #if defined(__cplusplus)
@@ -17,8 +19,8 @@ extern "C" {
 /**
  * Add a radial quick-select menu to @p parent: a button that opens a wheel of up to NK_CONSOLE_RADIAL_MAX_ITEMS items.
  *
- * Add items to the returned widget with the existing functions, like nk_console_button_onclick(). While the wheel is
- * open, the left analog stick, the d-pad or arrow keys (combine two for diagonals), or the mouse highlight an item.
+ * Add buttons or checkboxes to the returned widget as its items. Hidden items are left off of the wheel. While it is
+ * open, either analog stick, the d-pad or arrow keys (combine two for diagonals), or the mouse highlight an item.
  * A, Enter or a click chooses it, triggering its NK_CONSOLE_EVENT_CLICKED and the radial's NK_CONSOLE_EVENT_CHANGED,
  * and returns to the previous menu. Back, or clicking the centre, closes the wheel without choosing anything.
  * NK_CONSOLE_EVENT_BACK is triggered on the radial whenever the wheel closes.
@@ -40,31 +42,9 @@ NK_API nk_console* nk_console_radial(nk_console* parent, const char* label);
 NK_API int nk_console_radial_selected_index(nk_console* radial);
 
 /**
- * Get the wheel sector that the given direction points at.
- *
- * Sector 0 is centred straight up, and the sectors continue clockwise.
- *
- * @param x The horizontal direction, positive to the right.
- * @param y The vertical direction, positive downwards.
- * @param count The number of sectors in the wheel.
- *
- * @return The sector index, or -1 when there is no direction or no sectors.
- */
-NK_API int nk_console_radial_sector(float x, float y, int count);
-
-/**
  * Render the button that opens the radial's wheel. @return The bounding rect.
  */
 NK_API struct nk_rect nk_console_radial_render(nk_console* radial);
-
-/**
- * Render the radial's open wheel and handle its input. Called by the console while the radial is the active parent.
- *
- * @param radial The radial widget.
- *
- * @return The bounds of the wheel.
- */
-NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial);
 
 #if defined(__cplusplus)
 }
@@ -138,15 +118,33 @@ static float nk_console_radial_sector_angle(int sector, int count) {
 }
 
 /**
- * The number of items shown on the wheel.
+ * Get the index of the item shown in the given sector, skipping hidden items, or -1 when there is none.
  *
  * @internal
  */
-static int nk_console_radial_count(nk_console* radial) {
-    return NK_MIN((int)cvector_size(radial->children), NK_CONSOLE_RADIAL_MAX_ITEMS);
+static int nk_console_radial_item(nk_console* radial, int sector) {
+    for (int i = 0; sector >= 0 && i < (int)cvector_size(radial->children); i++) {
+        if (nk_console_is_visible(radial->children[i]) && sector-- == 0) {
+            return i;
+        }
+    }
+    return -1;
 }
 
-NK_API int nk_console_radial_sector(float x, float y, int count) {
+/**
+ * Get the wheel sector that the given direction points at.
+ *
+ * Sector 0 is centred straight up, and the sectors continue clockwise.
+ *
+ * @param x The horizontal direction, positive to the right.
+ * @param y The vertical direction, positive downwards.
+ * @param count The number of sectors in the wheel.
+ *
+ * @return The sector index, or -1 when there is no direction or no sectors.
+ *
+ * @internal
+ */
+static int nk_console_radial_sector(float x, float y, int count) {
     if (count <= 0 || (x == 0.0f && y == 0.0f)) {
         return -1;
     }
@@ -173,39 +171,60 @@ NK_API int nk_console_radial_selected_index(nk_console* radial) {
 }
 
 /**
- * Get the direction the left analog stick or the d-pad/arrow keys point in.
+ * Get the direction to highlight, from the analog sticks, or the d-pad or arrow keys.
  *
  * @return nk_true when a direction is given, nk_false otherwise.
  *
  * @internal
  */
-static nk_bool nk_console_radial_direction(nk_console* top, float* x, float* y) {
-    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
+static nk_bool nk_console_radial_direction(nk_console* radial, float* x, float* y) {
+    nk_console_radial_data* data = (nk_console_radial_data*)radial->data;
 
-    // Left analog stick
-    if (top_data->gamepads != NULL) {
-        *x = nk_gamepad_get_axis(top_data->gamepads, top_data->gamepad_num, NK_GAMEPAD_AXIS_LEFT_X);
-        *y = nk_gamepad_get_axis(top_data->gamepads, top_data->gamepad_num, NK_GAMEPAD_AXIS_LEFT_Y);
+    // Analog sticks
+    struct nk_gamepads* gamepads = nk_console_get_gamepads(radial);
+    int gamepad_num = nk_console_get_gamepad_num(radial);
+    for (int axis = NK_GAMEPAD_AXIS_LEFT_X; axis <= NK_GAMEPAD_AXIS_RIGHT_X; axis += 2) {
+        *x = nk_gamepad_get_axis(gamepads, gamepad_num, (enum nk_gamepad_axis)axis);
+        *y = nk_gamepad_get_axis(gamepads, gamepad_num, (enum nk_gamepad_axis)(axis + 1));
         if (*x * *x + *y * *y > NK_CONSOLE_AXIS_DEADZONE * NK_CONSOLE_AXIS_DEADZONE) {
             return nk_true;
         }
     }
 
-    // Held d-pad buttons or arrow keys, combining them for the diagonals.
-    *x = (float)(nk_console_button_down(top, NK_GAMEPAD_BUTTON_RIGHT) - nk_console_button_down(top, NK_GAMEPAD_BUTTON_LEFT));
-    *y = (float)(nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN) - nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP));
-    if (*x != 0.0f || *y != 0.0f) {
-        return nk_true;
+    // D-pad buttons or arrow keys, including those tapped within the frame.
+    int held = 0;
+    int tapped = 0;
+    for (int button = NK_GAMEPAD_BUTTON_UP; button <= NK_GAMEPAD_BUTTON_RIGHT; button++) {
+        if (nk_console_button_down(radial, button)) {
+            held |= 1 << button;
+        }
+        else if (nk_console_button_pushed(radial, button)) {
+            tapped |= 1 << button;
+        }
     }
+    tapped &= ~data->held;
 
-    // Tapped d-pad buttons or arrow keys, which were released within the frame.
-    *x = (float)(nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT) - nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT));
-    *y = (float)(nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) - nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP));
-    return *x != 0.0f || *y != 0.0f;
+    // Pressing applies right away. Releasing waits, as the two buttons of a diagonal are rarely released together.
+    nk_bool changed = ((held & ~data->held) | tapped) != 0;
+    if (changed) {
+        data->release_timer = 0.0f;
+    }
+    else if (held != data->held) {
+        data->release_timer = 0.1f;
+    }
+    else if (data->release_timer > 0.0f) {
+        data->release_timer -= radial->ctx->delta_time_seconds;
+        changed = data->release_timer <= 0.0f;
+    }
+    data->held = held;
+    held |= tapped;
+    *x = (float)(((held >> NK_GAMEPAD_BUTTON_RIGHT) & 1) - ((held >> NK_GAMEPAD_BUTTON_LEFT) & 1));
+    *y = (float)(((held >> NK_GAMEPAD_BUTTON_DOWN) & 1) - ((held >> NK_GAMEPAD_BUTTON_UP) & 1));
+    return changed && (*x != 0.0f || *y != 0.0f);
 }
 
 /**
- * Highlight the given item on the wheel, focusing it.
+ * Highlight the given item on the wheel, focusing it, or nothing when @p index is -1.
  *
  * @internal
  */
@@ -214,6 +233,10 @@ static void nk_console_radial_highlight(nk_console* radial, int index) {
     data->selected = index;
     if (index >= 0) {
         nk_console_set_active_widget(radial->children[index]);
+    }
+    else {
+        nk_console_trigger_event(radial->activeWidget, NK_CONSOLE_EVENT_BLUR);
+        radial->activeWidget = NULL;
     }
 }
 
@@ -230,8 +253,13 @@ static void nk_console_radial_close(nk_console* radial, int index) {
         return;
     }
 
-    // Act on the item like a button: trigger its click event, or open it when it has children of its own.
+    // Act on the item: toggle a checkbox, trigger its click event, or open it when it has children of its own.
     nk_console* item = radial->children[index];
+    if (item->type == NK_CONSOLE_CHECKBOX) {
+        nk_bool* value = ((nk_console_checkbox_data*)item->data)->value_bool;
+        *value = !*value;
+        nk_console_trigger_event(item, NK_CONSOLE_EVENT_CHANGED);
+    }
     if (nk_console_trigger_event(item, NK_CONSOLE_EVENT_CLICKED) == nk_false && item->children != NULL) {
         nk_console_set_active_parent(item);
     }
@@ -283,7 +311,7 @@ static void nk_console_radial_draw(nk_console* radial, int count, float cx, floa
     // Segments
     for (int i = 0; i < count; i++) {
         float angle = nk_console_radial_sector_angle(i, count);
-        nk_fill_arc(canvas, cx, cy, radius, angle - step * 0.5f, angle + step * 0.5f, i == data->selected ? hover : normal);
+        nk_fill_arc(canvas, cx, cy, radius, angle - step * 0.5f, angle + step * 0.5f, nk_console_radial_item(radial, i) == data->selected ? hover : normal);
     }
 
     // Segment dividers, and the outer edge.
@@ -298,13 +326,26 @@ static void nk_console_radial_draw(nk_console* radial, int count, float cx, floa
     // Labels, placed midway along each segment.
     float label_radius = (radius + inner) * 0.5f;
     for (int i = 0; i < count; i++) {
-        nk_console* item = radial->children[i];
+        int index = nk_console_radial_item(radial, i);
+        nk_console* item = radial->children[index];
         float angle = nk_console_radial_sector_angle(i, count);
-        struct nk_color text = i == data->selected ? style->text_hover : style->text_normal;
+        struct nk_color text = index == data->selected ? style->text_hover : style->text_normal;
         if (!nk_console_selectable(item)) {
             text.a = (nk_byte)(text.a / 2);
         }
-        nk_console_radial_draw_text(ctx, item->label, item->label_length, cx + nk_console_radial_cos(angle) * label_radius, cy + nk_console_radial_sin(angle) * label_radius, i == data->selected ? hover : normal, text);
+        float x = cx + nk_console_radial_cos(angle) * label_radius;
+        float y = cy + nk_console_radial_sin(angle) * label_radius;
+        nk_console_radial_draw_text(ctx, item->label, item->label_length, x, y, index == data->selected ? hover : normal, text);
+
+        // Checkboxes show their state above the label.
+        if (item->type == NK_CONSOLE_CHECKBOX) {
+            float box = ctx->style.font->height * 0.75f;
+            struct nk_rect rect = nk_rect(x - box * 0.5f, y - ctx->style.font->height * 0.75f - box, box, box);
+            nk_stroke_rect(canvas, rect, 0.0f, 1.0f, text);
+            if (*((nk_console_checkbox_data*)item->data)->value_bool) {
+                nk_fill_rect(canvas, nk_rect(rect.x + 2.0f, rect.y + 2.0f, box - 4.0f, box - 4.0f), 0.0f, text);
+            }
+        }
     }
 
     // The centre shows the highlighted item's label, or the radial's own.
@@ -314,7 +355,12 @@ static void nk_console_radial_draw(nk_console* radial, int count, float cx, floa
     nk_console_radial_draw_text(ctx, centre->label, centre->label_length, cx, cy, background, ctx->style.text.color);
 }
 
-NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial) {
+/**
+ * Render the radial's open wheel and handle its input. Called by the console while the radial is the active parent.
+ *
+ * @internal
+ */
+static void nk_console_radial_render_wheel(nk_console* radial) {
     NK_ASSERT(radial != NULL);
     NK_ASSERT(radial->data != NULL);
     nk_console_radial_data* data = (nk_console_radial_data*)radial->data;
@@ -329,7 +375,9 @@ NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial) {
     // Start with nothing highlighted whenever the wheel opens.
     if (!data->open) {
         data->open = nk_true;
-        data->selected = -1;
+        data->held = 0;
+        data->release_timer = 0.0f;
+        nk_console_radial_highlight(radial, -1);
     }
 
     // Lay out a square wheel, as large as the window allows.
@@ -342,56 +390,46 @@ NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial) {
     float cy = bounds.y + bounds.h * 0.5f;
     float radius = NK_MIN(bounds.w, bounds.h) * 0.5f - 1.0f;
     float inner = radius * NK_CONSOLE_RADIAL_INNER_RADIUS;
-    int count = nk_console_radial_count(radial);
+    int count = 0;
+    while (count < NK_CONSOLE_RADIAL_MAX_ITEMS && nk_console_radial_item(radial, count) >= 0) {
+        count++;
+    }
 
-    // The highlighted item may have been freed since the last frame.
-    if (data->selected >= count) {
-        data->selected = -1;
+    // The highlighted item may have been freed or hidden since the last frame.
+    if (data->selected >= (int)cvector_size(radial->children) || (data->selected >= 0 && !nk_console_is_visible(radial->children[data->selected]))) {
+        nk_console_radial_highlight(radial, -1);
     }
 
     if (!top_data->input_processed) {
+        // Find the item under the mouse. The centre has none.
         struct nk_input* in = &ctx->input;
-        float x, y;
+        float x = in->mouse.pos.x - cx;
+        float y = in->mouse.pos.y - cy;
+        float distance = x * x + y * y;
+        nk_bool hovered = distance <= radius * radius && !nk_console_window_is_covered(top);
+        int target = distance <= inner * inner ? -1 : nk_console_radial_item(radial, nk_console_radial_sector(x, y, count));
 
-        // Highlight with the analog stick, d-pad or arrow keys.
-        if (nk_console_radial_direction(top, &x, &y)) {
-            nk_console_radial_highlight(radial, nk_console_radial_sector(x, y, count));
+        // The wheel reads the sticks itself, and the triggers aren't directions on it.
+        top_data->axis_up_fired = top_data->axis_down_fired = top_data->axis_left_fired = top_data->axis_right_fired = nk_false;
+
+        // Highlight with the analog sticks, d-pad, arrow keys or mouse.
+        if (nk_console_radial_direction(radial, &x, &y)) {
+            nk_console_radial_highlight(radial, nk_console_radial_item(radial, nk_console_radial_sector(x, y, count)));
             top_data->input_processed = nk_true;
         }
-        // Highlight with the mouse, relative to the centre. The centre highlights nothing.
-        else if (nk_input_is_mouse_moved(in) && nk_input_is_mouse_hovering_rect(in, bounds)) {
-            x = in->mouse.pos.x - cx;
-            y = in->mouse.pos.y - cy;
-            float distance = x * x + y * y;
-            if (distance <= radius * radius) {
-                nk_console_radial_highlight(radial, distance > inner * inner ? nk_console_radial_sector(x, y, count) : -1);
-            }
+        else if (hovered && nk_input_is_mouse_moved(in) && target != data->selected) {
+            nk_console_radial_highlight(radial, target);
         }
 
-        // Back cancels.
-        if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B)) {
+        // Back cancels, as does clicking the centre. A, Enter or a click chooses.
+        nk_bool clicked = hovered && nk_input_is_mouse_released(in, NK_BUTTON_LEFT) && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, bounds);
+        if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B) || (clicked && target < 0)) {
             nk_console_radial_close(radial, -1);
         }
-        // A or Enter chooses the highlighted item.
-        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A)) {
-            if (data->selected >= 0 && data->selected < count && nk_console_selectable(radial->children[data->selected])) {
-                nk_console_radial_close(radial, data->selected);
-            }
-            top_data->input_processed = nk_true;
-        }
-        // Clicking chooses the item under the mouse, while clicking the centre cancels.
-        else if (nk_input_is_mouse_released(in, NK_BUTTON_LEFT) && nk_input_is_mouse_click_in_rect(in, NK_BUTTON_LEFT, bounds)) {
-            x = in->mouse.pos.x - cx;
-            y = in->mouse.pos.y - cy;
-            float distance = x * x + y * y;
-            if (distance <= inner * inner) {
-                nk_console_radial_close(radial, -1);
-            }
-            else if (distance <= radius * radius) {
-                int index = nk_console_radial_sector(x, y, count);
-                if (index >= 0 && nk_console_selectable(radial->children[index])) {
-                    nk_console_radial_close(radial, index);
-                }
+        else if (clicked || nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A)) {
+            int index = clicked ? target : data->selected;
+            if (index >= 0 && nk_console_selectable(radial->children[index])) {
+                nk_console_radial_close(radial, index);
             }
             top_data->input_processed = nk_true;
         }
@@ -402,12 +440,11 @@ NK_API struct nk_rect nk_console_radial_render_wheel(nk_console* radial) {
     }
 
     // Show the highlighted item's tooltip while the wheel stays open.
-    if (top_data->active_parent == radial && data->selected >= 0 && data->selected < count) {
+    if (top_data->active_parent == radial && data->selected >= 0) {
         nk_console_check_tooltip(radial->children[data->selected]);
     }
 
     nk_console_style_end(radial, &saved_style, style_pushed);
-    return bounds;
 }
 
 NK_API struct nk_rect nk_console_radial_render(nk_console* radial) {

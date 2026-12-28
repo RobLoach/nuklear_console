@@ -136,7 +136,6 @@ nk_console* nk_console_progress(nk_console* parent, const char* text, nk_size* c
 nk_console* nk_console_property_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_property_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
 nk_console* nk_console_radial(nk_console* parent, const char* label);
-int nk_console_radial_sector(float x, float y, int count);
 int nk_console_radial_selected_index(nk_console* radial);
 nk_console* nk_console_radio(nk_console* parent, const char* label, int* selected);
 nk_console* nk_console_row_begin(nk_console* parent);
