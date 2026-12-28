@@ -825,6 +825,9 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static nk_bool nk_console_up_down_repeated(nk_console_top_data* data);
+static nk_bool nk_console_move_focus(nk_console* widget, int direction, int steps);
+static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1252,6 +1255,29 @@ static nk_bool nk_console_move_focus(nk_console* widget, int direction, int step
 }
 
 /**
+ * Whether or not the Up/Down that's held, or released this frame, already repeated. Call this before updating the hold timers.
+ *
+ * Keys and buttons are pushed when released, so a push isn't fresh when the hold already repeated, which leaves the timers apart. The stick is
+ * pushed right away, and again for every repeat.
+ *
+ * @internal
+ */
+static nk_bool nk_console_up_down_repeated(nk_console_top_data* data) {
+    return data->up_down_hold_timer != data->up_down_repeat_timer || data->axis_ud.hold_timer > 0;
+}
+
+/**
+ * Move focus to the previous or next selectable sibling, wrapping around the ends when enabled and allowed.
+ *
+ * @internal
+ */
+static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap) {
+    if (!nk_console_move_focus(widget, direction, 1) && can_wrap && nk_console_get_wrap(widget)) {
+        nk_console_move_focus(widget, -direction, -1);
+    }
+}
+
+/**
  * Allow the user to move up and down between widgets.
  *
  * Up/Down move to the previous/next selectable widget, LB/RB (Shift+Up/Down) and PageUp/PageDown move by 5 selectable widgets, and Home/End move
@@ -1263,9 +1289,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
-    // Keys and buttons are pushed when released, so a push isn't fresh when the hold already repeated, which leaves the timers apart. The stick
-    // is pushed right away, and again for every repeat.
-    nk_bool up_down_repeated = data->up_down_hold_timer != data->up_down_repeat_timer || data->axis_ud.hold_timer > 0;
+    nk_bool up_down_repeated = nk_console_up_down_repeated(data);
 
     // Handle hold-to-accelerate timers for up/down navigation.
     nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
@@ -1316,9 +1340,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         // Up/Down, which only wrap around on a fresh push, rather than while held.
         else if (up_pushed || down_pushed || up_down_repeat_fire) {
             direction = up_pushed || (up_held && up_down_repeat_fire) ? -1 : 1;
-            if (!nk_console_move_focus(widget, direction, 1) && !up_down_repeat_fire && !up_down_repeated && nk_console_get_wrap(widget)) {
-                nk_console_move_focus(widget, -direction, -1);
-            }
+            nk_console_move_up_down(widget, direction, !up_down_repeat_fire && !up_down_repeated);
             data->input_processed = nk_true;
         }
         // Home/End

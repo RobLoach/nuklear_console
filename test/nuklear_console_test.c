@@ -3474,6 +3474,34 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Wrapping applies at the ends of a list view, but not while Down is held.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* list_view = nk_console_list_view(menu, "wrap_list", 3, 2, &list_view_get_label);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == list_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+
+        nk_console_set_active_widget(list_view);
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+        }
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == list_view);
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_free(menu);
+    }
+
     // nk_console_window()
     {
         nk_console* nav = nk_console_init(ctx);
