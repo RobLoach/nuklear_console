@@ -382,6 +382,14 @@ int main() {
         assert(value == nk_true);
         assert(changed == 5);
 
+        // Dragging onto it, like when scrolling by touch, doesn't toggle it.
+        test_mouse_frame(screen, 150, 700, nk_true);
+        test_mouse_frame(screen, 150, 35, nk_true);
+        test_mouse_frame(screen, 150, 35, nk_false);
+        assert(screen->activeWidget == widget);
+        assert(value == nk_true);
+        assert(changed == 5);
+
         // A disabled toggle ignores input.
         nk_console_set_disabled(widget, nk_true);
         nk_console_set_active_widget(widget);

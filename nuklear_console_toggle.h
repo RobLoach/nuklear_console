@@ -54,7 +54,8 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
         return nk_false;
     }
 
-    nk_bool clicked = state == NK_WIDGET_VALID && nk_input_mouse_clicked(&ctx->input, NK_BUTTON_LEFT, bounds);
+    // Like nk_checkbox_label(), the click must also start on the switch, so that dragging to scroll leaves it alone.
+    nk_bool clicked = state == NK_WIDGET_VALID && nk_input_is_mouse_released(&ctx->input, NK_BUTTON_LEFT) && nk_input_has_mouse_click_in_button_rect(&ctx->input, NK_BUTTON_LEFT, bounds);
     if (clicked) {
         *active = !*active;
     }
