@@ -2620,6 +2620,26 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Navigating a sidebar's item while it's scrolled out of the window scrolls back to it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sidebar = nk_console_sidebar(nav);
+        nk_console* item = nk_console_sidebar_item(sidebar, "Item");
+        nk_console_button(item, "First");
+        nk_console* second = nk_console_button(item, "Second");
+        for (int i = 0; i < 100; i++) {
+            nk_console_button(nav, "Below");
+        }
+        nk_console_sidebar_set_detail_focused(sidebar, nk_true);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        nk_console_window_find(nav)->scrollbar.y = 1200;
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_focused(nav) == second);
+        nk_console_free(nav);
+    }
+
     // A sidebar fills the window's height, without making the window scroll.
     {
         nk_console* nav = nk_console_init(ctx);

@@ -306,6 +306,11 @@ static void nk_console_sidebar_render_detail(nk_console* sidebar) {
 
     nk_flags flags = data->detail_overflow ? 0 : (nk_flags)NK_WINDOW_NO_SCROLLBAR;
     if (!nk_group_scrolled_offset_begin(ctx, &data->detail_scroll_x, &data->detail_scroll_y, "sidebar_detail", flags)) {
+        // The pane isn't rendered while it's scrolled out of the window, so scroll back to it to navigate its widgets.
+        if (data->detail_focused && !top_data->input_processed && (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B))) {
+            top_data->scroll_to_widget = sidebar;
+            top_data->input_processed = nk_true;
+        }
         return;
     }
 
