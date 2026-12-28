@@ -3298,6 +3298,18 @@ int main() {
         nk_input_end(ctx);
         assert(volume == 5);
         assert(changes == 6);
+
+        // Its filled segments stay brighter than the empty ones in the default style, which would be the darkest when dimmed too.
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "meter_test", nk_rect(0, 0, 300, 800), 0);
+        int empty_segments = 0;
+        const struct nk_command* cmd;
+        nk_foreach(cmd, ctx) {
+            empty_segments += cmd->type == NK_COMMAND_RECT_FILLED && ((const struct nk_command_rect_filled*)cmd)->color.r == ctx->style.progress.normal.data.color.r;
+        }
+        assert(empty_segments >= 5);
+        test_end_frame(ctx);
         nk_console_set_disabled(meter, nk_false);
 
         // A read-only meter can't be focused or changed.

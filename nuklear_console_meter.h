@@ -77,7 +77,9 @@ NK_API nk_bool nk_console_meter_bar(struct nk_context* ctx, nk_size* current, nk
     // Pick the segment colors from the progress style, so themes apply.
     const struct nk_style_progress* style = &ctx->style.progress;
     struct nk_color filled = nk_rgb_factor(nk_console_meter_color(&style->cursor_normal, ctx->style.slider.bar_filled), style->color_factor);
-    struct nk_color empty = nk_rgb_factor(nk_console_meter_color(&style->normal, ctx->style.slider.bar_normal), style->color_factor);
+
+    // The empty segments aren't dimmed when disabled, as they could end up standing out more than the filled ones.
+    struct nk_color empty = nk_console_meter_color(&style->normal, ctx->style.slider.bar_normal);
 
     // Fit the segments with a small gap between each of them, dropping the gap when they get too thin.
     float gap = bounds.w / (float)segments > NK_CONSOLE_METER_GAP + 1.0f ? NK_CONSOLE_METER_GAP : 0.0f;
