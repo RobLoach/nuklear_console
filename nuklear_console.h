@@ -986,6 +986,7 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
     }
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
+    nk_console_widget_type parent_type = parent->type; // The events below may free the parent.
 
     // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
     if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
@@ -1013,6 +1014,16 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
         nk_console_trigger_event(parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
         parent->activeWidget = widget;
         nk_console_trigger_event(widget, NK_CONSOLE_EVENT_FOCUS);
+        if (parent_type == NK_CONSOLE_SIDEBAR) {
+            nk_console_sidebar_changed(parent);
+        }
+    }
+
+    // Focusing a widget within a sidebar's item also selects the item, and focuses the sidebar.
+    if (parent_type == NK_CONSOLE_SIDEBAR_ITEM) {
+        nk_console* sidebar = parent->parent;
+        nk_console_set_active_widget(parent);
+        nk_console_sidebar_focus(sidebar, nk_true);
     }
 }
 
@@ -2101,7 +2112,14 @@ NK_API void nk_console_free(nk_console* console) {
             // Move focus to the nearest selectable sibling, preferring the one that took its place.
             if (parent->activeWidget == console) {
                 parent->activeWidget = NULL;
-                nk_console_set_active_widget(nk_console_find_nearest_selectable(parent, i, i));
+                nk_console* nearest = nk_console_find_nearest_selectable(parent, i, i);
+                if (parent->type == NK_CONSOLE_SIDEBAR_ITEM) {
+                    // The sidebar might not be focused, so don't focus it.
+                    parent->activeWidget = nearest;
+                }
+                else {
+                    nk_console_set_active_widget(nearest);
+                }
             }
             break;
         }
@@ -2335,8 +2353,8 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
     }
 
     // Leaving a sidebar item's widgets returns focus to the list of items first.
-    if (leaving_parent->type == NK_CONSOLE_SIDEBAR_ITEM && nk_console_sidebar_detail_focused(leaving_parent->parent)) {
-        nk_console_sidebar_set_detail_focused(leaving_parent->parent, nk_false);
+    if (leaving_parent->type == NK_CONSOLE_SIDEBAR_ITEM && nk_console_sidebar_focused(leaving_parent->parent) != leaving_parent) {
+        nk_console_sidebar_focus(leaving_parent->parent, nk_false);
         data->input_processed = nk_true;
         return;
     }
@@ -2350,20 +2368,16 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
-    // Verify the destination, and find the target.
+    // Verify the destination, and find the target. Focus returns to the widget being left, which may be deeper.
+    nk_console* leaving = target;
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
     while (destination != top && nk_console_renders_children(destination)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
 
-    // When leaving a widget within a sidebar, focus returns to that widget within the sidebar.
-    if (target->type == NK_CONSOLE_SIDEBAR) {
-        nk_console_sidebar_reveal(leaving_parent);
-    }
-
     nk_console_set_active_parent(destination);
-    nk_console_set_active_widget(target);
+    nk_console_set_active_widget(leaving);
     if (data != NULL) {
         data->scroll_to_widget = target;
         data->input_processed = nk_true;
