@@ -132,20 +132,15 @@ NK_API nk_console* nk_console_context_menu_get_target(nk_console* widget) {
 NK_API nk_bool nk_console_context_menu_open(nk_console* widget) {
     NK_ASSERT(widget != NULL);
     nk_console* menu = widget->context_menu;
-    if (menu == NULL) {
+    nk_console* first = menu != NULL ? nk_console_find_first_selectable(menu) : NULL;
+    if (first == NULL) {
         return nk_false;
     }
 
     // Focus the first action each time the menu opens.
-    for (size_t i = 0; i < cvector_size(menu->children); i++) {
-        if (menu->children[i] != NULL && nk_console_selectable(menu->children[i])) {
-            nk_console_set_active_widget(menu->children[i]);
-            nk_console_set_active_parent(menu);
-            return nk_true;
-        }
-    }
-
-    return nk_false;
+    nk_console_set_active_widget(first);
+    nk_console_set_active_parent(menu);
+    return nk_true;
 }
 
 NK_API void nk_console_context_menu_close(nk_console* menu) {

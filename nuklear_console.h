@@ -833,6 +833,7 @@ static int nk_console_home_end_direction(const struct nk_input* input, nk_bool (
 static nk_bool nk_console_move_focus(nk_console* widget, int direction, int steps);
 static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap);
 static nk_bool nk_console_window_is_covered(nk_console* top);
+static nk_console* nk_console_find_first_selectable(nk_console* parent);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
