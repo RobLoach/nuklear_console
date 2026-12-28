@@ -165,9 +165,9 @@ static nk_bool nk_console_action_bar_begin(nk_console* parent, struct nk_rect* c
         top_data->input_processed = nk_true;
     }
 
-    // Clip the content above the bar.
+    // Clip the content above the bar, with some spacing between them.
     struct nk_window* win = bar->ctx->current;
-    float bar_height = nk_console_action_bar_row_height(bar) + bar->ctx->style.window.spacing.y;
+    float bar_height = nk_console_action_bar_row_height(bar) + bar->ctx->style.window.spacing.y * 2.0f;
     *content_clip = win->layout->clip;
     win->layout->clip.h = NK_MAX(0.0f, win->layout->clip.h - bar_height);
     nk_push_scissor(&win->buffer, win->layout->clip);
@@ -197,7 +197,7 @@ static void nk_console_action_bar_end(nk_console* parent, struct nk_rect content
 
     // Reserve the bar's space at the end of the content, so the last widget can scroll above the bar.
     float row_height = nk_console_action_bar_row_height(bar);
-    nk_layout_row_dynamic(ctx, row_height, 1);
+    nk_layout_row_dynamic(ctx, row_height + ctx->style.window.spacing.y, 1);
 
     // Move the layout to the bottom of the window, accounting for the scroll, as Nuklear offsets each row by it.
     float content_end = layout->at_y;
