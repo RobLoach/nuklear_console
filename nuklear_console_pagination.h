@@ -275,6 +275,12 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     nk_layout_row(ctx, NK_DYNAMIC, nk_console_layout_height(pagination), 3, ratios);
     struct nk_rect widget_bounds = nk_layout_widget_bounds(ctx);
 
+    // Nuklear stretches symbols to fill the button, so pad the arrows to keep them square.
+    struct nk_vec2 button_padding = ctx->style.button.padding;
+    struct nk_rect button_bounds = nk_widget_bounds(ctx);
+    float arrow_padding = (button_bounds.w - button_bounds.h) / 2.0f + button_padding.y;
+    ctx->style.button.padding.x = NK_MAX(button_padding.x, arrow_padding);
+
     // Previous page, which is disabled on the first page.
     nk_bool previous_disabled = pagination->disabled || page <= 0;
     if (previous_disabled) {
@@ -310,6 +316,7 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     }
     struct nk_rect next_bounds = nk_layout_widget_bounds(ctx);
     nk_bool next_clicked = nk_button_symbol(ctx, NK_SYMBOL_TRIANGLE_RIGHT);
+    ctx->style.button.padding = button_padding;
     if (next_disabled) {
         nk_widget_disable_end(ctx);
     }

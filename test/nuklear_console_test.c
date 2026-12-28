@@ -2211,6 +2211,33 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
     }
 
+    // The page arrows aren't stretched to the width of their buttons, and leave the button style as it was.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* pagination = nk_console_pagination(nav, 1);
+        nk_console_button(pagination, "A");
+        nk_console_button(pagination, "B");
+        struct nk_vec2 padding = ctx->style.button.padding;
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "pagination_arrows", nk_rect(0, 0, 600, 400), NK_WINDOW_TITLE);
+        assert(ctx->style.button.padding.x == padding.x && ctx->style.button.padding.y == padding.y);
+        int arrows = 0;
+        const struct nk_command* cmd;
+        nk_foreach(cmd, ctx) {
+            if (cmd->type == NK_COMMAND_TRIANGLE_FILLED) {
+                const struct nk_command_triangle_filled* t = (const struct nk_command_triangle_filled*)cmd;
+                int w = NK_MAX(NK_MAX(t->a.x, t->b.x), t->c.x) - NK_MIN(NK_MIN(t->a.x, t->b.x), t->c.x);
+                int h = NK_MAX(NK_MAX(t->a.y, t->b.y), t->c.y) - NK_MIN(NK_MIN(t->a.y, t->b.y), t->c.y);
+                assert(w > 0 && NK_ABS(w - h) <= 1);
+                arrows++;
+            }
+        }
+        assert(arrows == 2);
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
     // nk_console_pagination() with a huge page size shows everything on a single page.
     {
         nk_console* screen = nk_console_button(console, "Pagination Single Page Screen");
