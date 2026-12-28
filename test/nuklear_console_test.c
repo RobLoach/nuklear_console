@@ -3411,6 +3411,15 @@ int main() {
         assert(nav->activeWidget == grid);
         assert(nk_console_get_focused(nav) == grid->children[3]);
 
+        // A cell that lost focus before it was rendered doesn't take input.
+        int clicked = 0;
+        nk_console_add_event_handler(grid->children[2], NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked, NULL);
+        nk_console* below = nk_console_button(nav, "Below");
+        nk_console_set_active_widget(grid->children[2]);
+        nk_console_set_active_widget(below);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicked == 0);
+
         // Clicking a cell can free the cells after it.
         nk_console_set_active_widget(grid->children[0]);
         nk_console_add_event(grid->children[0], NK_CONSOLE_EVENT_CLICKED, &test_free_next_siblings);

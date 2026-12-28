@@ -200,10 +200,8 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
         nk_console_check_up_down(console);
     }
 
-    // Set the active widget to the active child of the grid.
-    if (!console->disabled && nk_console_is_active_widget(console) && numChildren > 0) {
-        console->activeWidget = nk_console_row_active_child(console);
-    }
+    // Set the active widget to the active child of the grid, while the grid is focused.
+    console->activeWidget = !console->disabled && nk_console_is_active_widget(console) ? nk_console_row_active_child(console) : NULL;
 
     struct nk_rect grid_bounds = nk_rect(0, 0, 0, 0);
     struct nk_rect active_bounds = nk_rect(0, 0, 0, 0);
