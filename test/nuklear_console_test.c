@@ -1840,6 +1840,18 @@ int main() {
         assert(data->editing == nk_true);
         assert(data->cursor == 0);
 
+        // Only the slot being edited is outlined in the text color, as the default style's active and hover colors look alike.
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(initials_console, "initials_colors", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        int outlined = 0;
+        const struct nk_command* cmd;
+        nk_foreach(cmd, ctx) {
+            outlined += cmd->type == NK_COMMAND_RECT && ((const struct nk_command_rect*)cmd)->color.r == ctx->style.button.text_hover.r;
+        }
+        assert(outlined == 1);
+        test_end_frame(ctx);
+
         // Up cycles to the next character, without moving focus.
         test_tap_key(initials_console, NK_KEY_UP, nk_false);
         assert(name[0] == 'B');

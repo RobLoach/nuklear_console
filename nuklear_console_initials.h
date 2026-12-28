@@ -322,9 +322,15 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
             // The slot being edited is shown as active, and the others as hovered while focused.
             struct nk_color background = nk_console_initials_style_color(ctx, &style->normal);
             struct nk_color text = style->text_normal;
+            struct nk_color border_color = style->border_color;
+            float border = style->border;
             if (data->editing && i == data->cursor) {
                 background = nk_console_initials_style_color(ctx, &style->active);
                 text = style->text_active;
+
+                // Outline it too, as the active and hover colors may be nearly the same, like in Nuklear's default style.
+                border_color = style->text_hover;
+                border = NK_MAX(border, 2.0f);
             }
             else if (active) {
                 background = nk_console_initials_style_color(ctx, &style->hover);
@@ -334,8 +340,8 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
             text = nk_rgb_factor(text, style->color_factor_text);
 
             nk_fill_rect(canvas, slot, style->rounding, background);
-            if (style->border > 0) {
-                nk_stroke_rect(canvas, slot, style->rounding, style->border, nk_rgb_factor(style->border_color, style->color_factor_background));
+            if (border > 0) {
+                nk_stroke_rect(canvas, slot, style->rounding, border, nk_rgb_factor(border_color, style->color_factor_background));
             }
 
             // Center the character within the slot.
