@@ -3547,6 +3547,56 @@ int main() {
         nk_console_free(nav);
     }
 
+    // The focused widget is found within nested scroll groups, and LB/RB (Shift+Up/Down) switch the tabs around them.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* tabs = nk_console_tabs(nav);
+        nk_console* tab_a = nk_console_tab(tabs, "A");
+        nk_console* outer = nk_console_scroll_group(tab_a, 6);
+        nk_console* inner = nk_console_scroll_group(outer, 3);
+        nk_console* item = nk_console_button(inner, "Item");
+        nk_console_button(nk_console_tab(tabs, "B"), "B1");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == outer);
+        assert(nk_console_get_focused(nav) == item);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 1);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(nk_console_tabs_selected_index(tabs) == 0);
+        assert(nk_console_get_focused(nav) == item);
+        nk_console_free(nav);
+    }
+
+    // Hovering a widget in a nested scroll group focuses all of the groups, but not through a window covering them.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* outer = nk_console_scroll_group(nav, 0);
+        nk_console* inner = nk_console_scroll_group(outer, 10);
+        nk_console* items[10];
+        for (int i = 0; i < 10; i++) {
+            items[i] = nk_console_button(inner, "Item");
+        }
+        test_mouse_frame(nav, 290, 5, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above && outer->activeWidget == inner);
+        test_mouse_frame(nav, 150, 200, nk_false);
+        assert(nav->activeWidget == outer);
+        nk_console* hovered = inner->activeWidget;
+        assert(nk_console_get_focused(nav) == hovered && hovered != items[0]);
+
+        nk_console_window(nav, "Cover", nk_rect(50, 60, 200, 300), NK_WINDOW_TITLE);
+        test_mouse_frame(nav, 150, 100, nk_false);
+        nk_console_window_focus(nav);
+        test_mouse_frame(nav, 150, 100, nk_false);
+        test_mouse_frame(nav, 150, 105, nk_false);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(inner->activeWidget == hovered);
+        nk_console_free(nav);
+    }
+
     // A list view within a scroll group moves through its items before leaving the group.
     {
         nk_console* nav = nk_console_init(ctx);

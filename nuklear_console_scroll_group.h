@@ -99,10 +99,12 @@ static void nk_console_scroll_group_enter(nk_console* group, int direction) {
  * Focus the group within its parents, keeping the widget focused within the group.
  */
 static void nk_console_scroll_group_focus(nk_console* group) {
-    for (nk_console* g = group; g->parent != NULL && g->parent->activeWidget != g; g = g->parent) {
-        nk_console_trigger_event(g->parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
-        g->parent->activeWidget = g;
-        nk_console_trigger_event(g, NK_CONSOLE_EVENT_FOCUS);
+    for (nk_console* g = group; g->parent != NULL; g = g->parent) {
+        if (g->parent->activeWidget != g) {
+            nk_console_trigger_event(g->parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
+            g->parent->activeWidget = g;
+            nk_console_trigger_event(g, NK_CONSOLE_EVENT_FOCUS);
+        }
         if (g->parent->type != NK_CONSOLE_SCROLL_GROUP) {
             break;
         }
@@ -172,7 +174,7 @@ NK_API struct nk_rect nk_console_scroll_group_render(nk_console* group) {
     if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, group->label != NULL ? group->label : "", flags)) {
         struct nk_panel* layout = ctx->current->layout;
         struct nk_input* input = &ctx->input;
-        nk_bool mouse_moved = nk_input_is_mouse_moved(input) && nk_input_is_mouse_hovering_rect(input, layout->clip);
+        nk_bool mouse_moved = nk_input_is_mouse_moved(input) && !nk_console_window_is_covered(top) && nk_input_is_mouse_hovering_rect(input, layout->clip);
 
         for (size_t i = 0; i < cvector_size(group->children); ++i) {
             nk_console* child = group->children[i];
