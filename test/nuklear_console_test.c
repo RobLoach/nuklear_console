@@ -3311,12 +3311,12 @@ int main() {
         nk_console_free(nav);
     }
 
-    // Freeing a tree, tabs or a tab while rendering also detaches the widgets they show, so they don't render again.
-    for (int i = 0; i < 3; ++i) {
+    // Freeing a tree, tabs, a tab or a pagination while rendering also detaches the widgets they show, so they don't render again.
+    for (int i = 0; i < 4; ++i) {
         nk_console* nav = nk_console_init(ctx);
         nk_console* button = nk_console_button(nav, "Free");
-        nk_console* freed = i == 0 ? nk_console_tree(nav, "Tree", nk_true) : nk_console_tabs(nav);
-        nk_console* parent = i == 0 ? freed : nk_console_tab(freed, "Tab");
+        nk_console* freed = i == 0 ? nk_console_tree(nav, "Tree", nk_true) : i == 3 ? nk_console_pagination(nav, 2) : nk_console_tabs(nav);
+        nk_console* parent = i == 0 || i == 3 ? freed : nk_console_tab(freed, "Tab");
         nk_console_button(parent, "Shown");
         nk_console_add_event_handler(button, NK_CONSOLE_EVENT_CLICKED, &test_free_container, i == 2 ? parent : freed, NULL);
         test_render_frame(nav, NULL, NK_KEY_NONE);
