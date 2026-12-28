@@ -1355,6 +1355,14 @@ int main() {
         assert(combo_selected == 2);
         assert(combo->label_length == 1 && combo->label[0] == 'C');
 
+        // Changing it to another item shows that item's label.
+        combo_selected = 0;
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "combo_range_change", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        nk_clear(ctx);
+        assert(combo->label_length == 1 && combo->label[0] == 'A');
+
         // Pressing Left from out of range moves to the item before the last.
         combo_selected = 10;
         nk_input_begin(ctx);

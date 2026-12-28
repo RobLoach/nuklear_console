@@ -43,34 +43,33 @@ extern "C" {
 #endif
 
 /**
- * Clamp the caller-owned selected value to the available items, as nk_console_combobox_update() does.
+ * Clamp the selected value to the available items, and show the selected item's label.
  *
- * The application may write any value into the selected pointer after the combobox is created, so it is
- * validated wherever it is read. When the value is changed, the combobox label is updated to match.
+ * The application owns the selected value and may change it at any time, so call this before using it.
  *
- * @return The clamped selected index.
+ * @return The selected index, or 0 when there isn't one.
+ *
  * @internal
  */
-static int nk_console_combobox_clamp_selected(nk_console* combobox) {
-    nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
-    if (data->selected == NULL || combobox->children == NULL) {
+static int nk_console_combobox_apply_selected(nk_console* combobox) {
+    int* selected = ((nk_console_combobox_data*)combobox->data)->selected;
+    if (selected == NULL) {
         return 0;
     }
 
-    // Only the back button: no items to select.
-    int last = (int)cvector_size(combobox->children) - 2;
-    if (last < 0) {
-        *data->selected = 0;
-        return 0;
+    // The first child is the back button.
+    int count = (int)cvector_size(combobox->children) - 1;
+    if (*selected >= count) {
+        *selected = count - 1;
     }
-
-    if (*data->selected < 0 || *data->selected > last) {
-        *data->selected = *data->selected < 0 ? 0 : last;
-        combobox->label = combobox->children[*data->selected + 1]->label;
-        combobox->label_length = combobox->children[*data->selected + 1]->label_length;
+    if (*selected < 0) {
+        *selected = 0;
     }
-
-    return *data->selected;
+    if (*selected < count) {
+        combobox->label = combobox->children[*selected + 1]->label;
+        combobox->label_length = combobox->children[*selected + 1]->label_length;
+    }
+    return *selected;
 }
 
 /**
@@ -112,7 +111,7 @@ NK_API void nk_console_combobox_button_click(nk_console* button, void* user_data
  */
 NK_API void nk_console_combobox_button_main_click(nk_console* button, void* user_data) {
     NK_UNUSED(user_data);
-    int selected = nk_console_combobox_clamp_selected(button);
+    int selected = nk_console_combobox_apply_selected(button);
     if (button->children != NULL) {
         if ((int)cvector_size(button->children) > selected + 1) {
             nk_console_set_active_widget(button->children[selected + 1]);
@@ -150,9 +149,7 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
 
     // NULL items: clamp selected and leave only the back button.
     if (items_separated_by_separator == NULL) {
-        if (selected != NULL) {
-            *selected = 0;
-        }
+        nk_console_combobox_apply_selected(combobox);
         return;
     }
 
@@ -173,17 +170,7 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
     nk_console_button_onclick(combobox, button_text_start, &nk_console_combobox_button_click)
         ->label_length = text_length;
 
-    // Update selected value and combobox label
-    if (selected != NULL) {
-        if (*selected < 0) {
-            *selected = 0;
-        }
-        else if (*selected >= (int)cvector_size(combobox->children) - 1) {
-            *selected = (int)cvector_size(combobox->children) - 2;
-        }
-        combobox->label = combobox->children[*selected + 1]->label;
-        combobox->label_length = combobox->children[*selected + 1]->label_length;
-    }
+    nk_console_combobox_apply_selected(combobox);
 }
 
 NK_API nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected) {
@@ -218,7 +205,7 @@ NK_API struct nk_rect nk_console_combobox_render(nk_console* console) {
     nk_console_layout_widget(console);
 
     // The application may have changed the selected value since the last frame.
-    nk_console_combobox_clamp_selected(console);
+    nk_console_combobox_apply_selected(console);
 
     // Allow changing the value with left/right
     if (!console->disabled && nk_console_is_active_widget(console)) {
@@ -236,8 +223,7 @@ NK_API struct nk_rect nk_console_combobox_render(nk_console* console) {
 
             if (changed) {
                 top_data->input_processed = nk_true;
-                console->label = console->children[*data->selected + 1]->label;
-                console->label_length = console->children[*data->selected + 1]->label_length;
+                nk_console_combobox_apply_selected(console);
                 nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
             }
         }
