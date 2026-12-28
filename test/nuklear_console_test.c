@@ -2846,6 +2846,27 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Freeing the last window between frames leaves the main window clickable, whether or not the freed one had focus.
+    for (int i = 0; i < 2; ++i) {
+        nk_console* nav = nk_console_init(ctx);
+        int clicks = 0;
+        nk_console_button_onclick_handler(nav, "Main", &test_event_counter, &clicks, NULL);
+        nk_console* window = nk_console_window(nav, "Window", nk_rect(50, 300, 200, 200), NK_WINDOW_TITLE);
+        nk_console_button(window, "Button");
+        test_mouse_frame(nav, 0, 0, nk_false);
+        if (i == 1) {
+            nk_console_window_focus(nav);
+            test_mouse_frame(nav, 0, 0, nk_false);
+        }
+        nk_console_free(window);
+        test_mouse_frame(nav, 0, 0, nk_false);
+        for (int y = 0; y < 200 && clicks == 0; y += 5) {
+            test_click(nav, 150, y);
+        }
+        assert(clicks == 1);
+        nk_console_free(nav);
+    }
+
     // Freeing a widget drops its queued post-render events, but still destroys them.
     {
         nk_console* nav = nk_console_init(ctx);
