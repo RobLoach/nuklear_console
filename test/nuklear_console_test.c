@@ -2734,6 +2734,22 @@ int main() {
         assert(counts[1] == 4);
         assert(nk_console_active_parent(dlg) == dlg);
 
+        // The same goes for when another widget took the freed screen's address.
+        nk_console_confirm_show(confirm);
+        confirm_data->return_parent = nk_console_label(dlg, "Label");
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(dlg) == dlg);
+
+        // Showing a dialog again from one shown on top of it only asks once.
+        nk_console* second = nk_console_confirm(dlg, "Second?", NULL, NULL, NULL, NULL, NULL);
+        nk_console_confirm_show(confirm);
+        nk_console_confirm_show(second);
+        nk_console_confirm_show(confirm);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(dlg) == second);
+        test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(dlg) == dlg);
+
         nk_console_free(dlg);
     }
 

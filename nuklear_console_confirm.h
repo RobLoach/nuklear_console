@@ -98,10 +98,14 @@ static void nk_console_confirm_close(nk_console* confirm) {
     NK_ASSERT(data != NULL);
 
     // Fall back to the dialog's parent when it was made active without nk_console_confirm_show(), or when the parent
-    // to return to was freed while the dialog was shown.
+    // to return to was freed while the dialog was shown. A widget without children took a freed parent's address.
     nk_console* top = nk_console_get_top(confirm);
     nk_console* return_parent = data->return_parent;
-    if (return_parent == NULL || !nk_console_confirm_exists(top, return_parent)) {
+    if (return_parent == NULL || !nk_console_confirm_exists(top, return_parent) || return_parent->children == NULL) {
+        return_parent = confirm->parent;
+    }
+    // Don't return to another dialog that was answered in the meantime.
+    else if (return_parent->type == NK_CONSOLE_CONFIRM && ((nk_console_confirm_data*)return_parent->data)->return_parent == NULL) {
         return_parent = confirm->parent;
     }
     nk_console* return_widget = data->return_widget;
