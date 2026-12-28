@@ -1,6 +1,4 @@
 # The Widget Gallery, opened by path, and a few of its pages.
-#
-# A frame runs before each image check, as nuklear draws a frame before seeing the input in it.
 size 480 300
 frame 2
 navigate "Widget Gallery"

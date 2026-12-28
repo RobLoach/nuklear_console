@@ -1,6 +1,4 @@
 # Options: switching tabs, changing a setting, and going back.
-#
-# A frame runs before each image check, as nuklear draws a frame before seeing the input in it.
 size 480 300
 frame 2
 key down

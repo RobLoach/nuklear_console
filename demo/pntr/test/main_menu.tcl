@@ -1,6 +1,4 @@
 # The main menu, moving through it with the keyboard and a gamepad.
-#
-# A frame runs before each image check, as nuklear draws a frame before seeing the input in it.
 size 480 300
 frame 2
 assert {[page] eq ""}

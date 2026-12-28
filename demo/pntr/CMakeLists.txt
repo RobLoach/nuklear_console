@@ -31,9 +31,7 @@ find_package(pntr_app_starter)
 
 # Tests: each script in test/ drives the demo and compares it with the images in test/expected,
 # saving what's different to test/diff. They run from this directory, where the demo's
-# resources are. Build with -DTCL=ON, then run ctest. To update the images after a change on
-# purpose, run a script with --update, like:
-#     ./build/nuklear_console_demo_pntr_tcl --update --script=test/main_menu.tcl
+# resources are. See demo/README.md for how to run them.
 if (TCL AND NOT EMSCRIPTEN)
     # The images include the Theme option, which needs nuklear_tinted's own submodule.
     if (NOT EXISTS ${PROJECT_SOURCE_DIR}/../../vendor/nuklear_tinted/vendor/tinted-c/include/tinted_types.h)

@@ -39,9 +39,7 @@ bool Init(pntr_app* app) {
     appData->console = nuklear_console_demo_init(appData->ctx, app, pntr_image_nk(appData->image));
 
     #ifdef PNTR_APP_TCL
-    if (pntr_app_tcl(app) != NULL) {
-        nk_console_tcl_add_commands(appData->console, pntr_app_tcl(app)->tcl);
-    }
+    nk_console_tcl_add_commands(appData->console, pntr_app_tcl(app)->tcl);
     #endif
 
     return true;

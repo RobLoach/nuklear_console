@@ -68,9 +68,6 @@ if (TCL AND NOT EMSCRIPTEN)
     target_link_libraries(${project_name_tcl} PUBLIC ${LIBRARIES} pntr_tcl)
     target_compile_definitions(${project_name_tcl} PUBLIC PNTR_APP_TCL)
     set_property(TARGET ${project_name_tcl} PROPERTY C_STANDARD 99)
-    if (UNIX)
-        target_link_libraries(${project_name_tcl} PUBLIC m)
-    endif()
 
     # The same floating point math everywhere, so the test images match on every machine. Some,
     # like ARM, fuse multiplies and adds by default, which can move a pixel.

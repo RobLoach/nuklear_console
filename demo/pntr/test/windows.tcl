@@ -1,6 +1,4 @@
 # Windows: opening, switching between and closing them.
-#
-# A frame runs before each image check, as nuklear draws a frame before seeing the input in it.
 size 480 360
 frame 2
 navigate "Widget Gallery/Layout/Windows"
