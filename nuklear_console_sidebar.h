@@ -411,12 +411,6 @@ static struct nk_rect nk_console_sidebar_render(nk_console* sidebar) {
             }
         }
     }
-    else if (active && !top_data->input_processed && nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B)) {
-        // Back returns focus to the list, before the item's widgets have a chance to navigate back themselves.
-        data->detail_focused = nk_false;
-        data->scroll_to_active = nk_true;
-        top_data->input_processed = nk_true;
-    }
 
     // Lay out the list and the item's widgets side by side.
     float ratio[2];

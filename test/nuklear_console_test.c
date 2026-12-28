@@ -2579,6 +2579,31 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Back leaves a date's edit mode first, then the sidebar's item, and then the screen.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* screen = nk_console_button(nav, "Screen");
+        nk_console* sidebar = nk_console_sidebar(screen);
+        int year = 2024;
+        int month = 1;
+        int day = 1;
+        nk_console* date = nk_console_date(nk_console_sidebar_item(sidebar, "Item"), "Date", &year, &month, &day);
+        nk_console_set_active_parent(screen);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(((nk_console_datetime_data*)date->data)->editing);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!((nk_console_datetime_data*)date->data)->editing);
+        assert(nk_console_sidebar_detail_focused(sidebar));
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(!nk_console_sidebar_detail_focused(sidebar));
+        assert(nk_console_active_parent(nav) == screen);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        nk_console_free(nav);
+    }
+
     // A sidebar fills the window's height, without making the window scroll.
     {
         nk_console* nav = nk_console_init(ctx);

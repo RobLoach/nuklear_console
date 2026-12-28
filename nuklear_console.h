@@ -2334,6 +2334,13 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
+    // Leaving a sidebar item's widgets returns focus to the list of items first.
+    if (leaving_parent->type == NK_CONSOLE_SIDEBAR_ITEM && nk_console_sidebar_detail_focused(leaving_parent->parent)) {
+        nk_console_sidebar_set_detail_focused(leaving_parent->parent, nk_false);
+        data->input_processed = nk_true;
+        return;
+    }
+
     // Traverse up until we're not on a row, tree or sidebar. They can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
