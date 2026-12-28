@@ -243,8 +243,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
     hover_bounds.x -= (float)*console->ctx->current->layout->offset_x;
     hover_bounds.y -= (float)*console->ctx->current->layout->offset_y;
 
-    // Consume mouse movement before children have a chance to. Only within the content region, so a row scrolled
-    // behind an action bar doesn't take focus from it.
+    // Consume mouse movement before children have a chance to. Only within the content region, so a row that is
+    // scrolled out of view doesn't take focus.
     struct nk_input* input = &console->ctx->input;
     if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
         hover_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
