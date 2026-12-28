@@ -1768,12 +1768,6 @@ static void nk_console_render_top(nk_console* console) {
         nk_console_windows_begin(console);
     }
 
-    // Clicking on a window behind a modal one doesn't reach its widgets.
-    if (console->ctx->current != NULL && nk_console_window_blocked_by(console) != NULL) {
-        console->ctx->current->flags |= (nk_flags)NK_WINDOW_ROM;
-        console->ctx->current->layout->flags |= (nk_flags)NK_WINDOW_ROM;
-    }
-
     // Only the focused window receives input.
     data->input_processed = !nk_console_window_has_input(console);
     main_data->rendering = nk_true;
@@ -1783,6 +1777,13 @@ static void nk_console_render_top(nk_console* console) {
     }
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
+
+    // Clicking on a window behind a modal one doesn't reach its widgets. Displaying a message would have undone it.
+    if (console->ctx->current != NULL && nk_console_window_blocked_by(console) != NULL) {
+        console->ctx->current->flags |= (nk_flags)NK_WINDOW_ROM;
+        console->ctx->current->layout->flags |= (nk_flags)NK_WINDOW_ROM;
+        console->ctx->current->layout->flags &= ~(nk_flags)NK_WINDOW_REMOVE_ROM;
+    }
 
     if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);

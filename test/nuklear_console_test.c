@@ -3447,7 +3447,8 @@ int main() {
         }
         assert(cvector_size(nav_data->windows) == 2);
 
-        // The widgets behind it can't be clicked either, even when the windows don't overlap.
+        // The widgets behind it can't be clicked either, even when the windows don't overlap, or with a message shown.
+        nk_console_show_message(behind, "Message");
         nk_console_window_set_bounds(modal, nk_rect(150, 400, 100, 100));
         for (int y = 402; y < 500; y += 4) {
             test_mouse_frame(nav, 50, y, nk_false);
