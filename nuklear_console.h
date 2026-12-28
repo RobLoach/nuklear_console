@@ -825,6 +825,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 static nk_bool nk_console_window_is_covered(nk_console* top);
 static void nk_console_move_focus(nk_console* widget, int direction);
 static void nk_console_ensure_active_widget(nk_console* parent);
+static nk_console* nk_console_find_nearest_selectable(nk_console* parent, size_t next, size_t previous);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1009,14 +1010,9 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
         parent->activeWidget = widget;
 
         // Entering a scroll group from a sibling focuses its widget nearest to where focus came from.
-        if (widget->type == NK_CONSOLE_SCROLL_GROUP && widget->data != NULL && previous != NULL) {
-            int from = nk_console_get_widget_index(previous);
-            int to = nk_console_get_widget_index(widget);
-            if (from >= 0 && to >= 0) {
-                nk_console_scroll_group_enter(widget, from < to ? 1 : -1);
-            }
+        if (widget->type == NK_CONSOLE_SCROLL_GROUP && previous != NULL) {
+            nk_console_scroll_group_enter(widget, nk_console_get_widget_index(previous) < nk_console_get_widget_index(widget) ? 1 : -1);
         }
-
         nk_console_trigger_event(widget, NK_CONSOLE_EVENT_FOCUS);
     }
 }

@@ -6,7 +6,6 @@
  */
 typedef struct nk_console_scroll_group_data {
     int rows_visible; /** The number of rows to show, or 0 to fill the remaining window height. */
-    nk_flags flags; /** The Nuklear window flags used for the group, like NK_WINDOW_BORDER. */
     nk_uint scroll_x; /** The horizontal scroll offset of the group. */
     nk_uint scroll_y; /** The vertical scroll offset of the group. */
     nk_bool content_fits; /** True when all the children fit, so the scrollbar is hidden. */
@@ -31,15 +30,6 @@ extern "C" {
  */
 NK_API nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible);
 
-/**
- * Render a Scroll Group widget.
- *
- * @param group The Scroll Group widget to render.
- *
- * @return The bounds of the group.
- */
-NK_API struct nk_rect nk_console_scroll_group_render(nk_console* group);
-
 #if defined(__cplusplus)
 }
 #endif
@@ -55,32 +45,13 @@ extern "C" {
 #endif
 
 /**
- * Find the next selectable child of the group, starting after the given index and moving in the given direction.
- *
- * @param group The Scroll Group to search.
- * @param index The index to start from. Pass -1 with a direction of 1 to start from the first child.
- * @param direction 1 to search downwards, -1 to search upwards.
- *
- * @return The selectable child, or NULL when there are none.
- */
-static nk_console* nk_console_scroll_group_find_selectable(nk_console* group, int index, int direction) {
-    int count = (int)cvector_size(group->children);
-    for (int i = index + direction; i >= 0 && i < count; i += direction) {
-        if (group->children[i] != NULL && nk_console_selectable(group->children[i])) {
-            return group->children[i];
-        }
-    }
-    return NULL;
-}
-
-/**
  * Focus the first (direction = 1) or last (direction = -1) selectable widget in the group, when entering it.
  *
  * @internal
  */
 static void nk_console_scroll_group_enter(nk_console* group, int direction) {
-    int start = direction > 0 ? -1 : (int)cvector_size(group->children);
-    nk_console* target = nk_console_scroll_group_find_selectable(group, start, direction);
+    size_t start = direction > 0 ? 0 : cvector_size(group->children);
+    nk_console* target = nk_console_find_nearest_selectable(group, start, start);
     if (target == NULL) {
         return;
     }
@@ -90,7 +61,7 @@ static void nk_console_scroll_group_enter(nk_console* group, int direction) {
     nk_console_set_active_widget(target);
 
     // Entering a nested group lands on its edge too.
-    if (target->type == NK_CONSOLE_SCROLL_GROUP && target->data != NULL) {
+    if (target->type == NK_CONSOLE_SCROLL_GROUP) {
         nk_console_scroll_group_enter(target, direction);
     }
 }
@@ -126,11 +97,7 @@ static float nk_console_scroll_group_height(nk_console* group) {
 
     // Match Nuklear's minimum row height, plus the spacing between rows.
     float row_height = style->font->height + style->text.padding.y * 2.0f + style->window.min_row_height_padding * 2.0f + style->window.spacing.y;
-    float frame = style->window.group_padding.y * 2.0f;
-    if (data->flags & NK_WINDOW_BORDER) {
-        frame += style->window.group_border * 2.0f;
-    }
-
+    float frame = (style->window.group_padding.y + style->window.group_border) * 2.0f;
     if (data->rows_visible > 0) {
         return row_height * (float)data->rows_visible + frame;
     }
@@ -143,7 +110,7 @@ static float nk_console_scroll_group_height(nk_console* group) {
     return NK_MAX(remaining, row_height + frame);
 }
 
-NK_API struct nk_rect nk_console_scroll_group_render(nk_console* group) {
+static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
     NK_ASSERT(group != NULL);
     NK_ASSERT(group->data != NULL);
     nk_console_scroll_group_data* data = (nk_console_scroll_group_data*)group->data;
@@ -161,7 +128,7 @@ NK_API struct nk_rect nk_console_scroll_group_render(nk_console* group) {
     }
 
     // Hide the scrollbar when everything fits.
-    nk_flags flags = data->flags;
+    nk_flags flags = NK_WINDOW_BORDER;
     if (data->content_fits) {
         flags |= NK_WINDOW_NO_SCROLLBAR;
         data->scroll_y = 0;
@@ -260,7 +227,6 @@ NK_API nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible)
     }
     nk_zero(data, sizeof(nk_console_scroll_group_data));
     data->rows_visible = rows_visible < 0 ? 0 : rows_visible;
-    data->flags = NK_WINDOW_BORDER;
 
     nk_console* group = nk_console_label(parent, NULL);
     if (group == NULL) {
