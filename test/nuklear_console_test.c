@@ -3337,6 +3337,24 @@ int main() {
         nk_console_free(nav);
     }
 
+    // The last cell in a line of nk_console_grid() is as wide as the others, even after a cell with two widgets.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* grid = nk_console_grid(nav, 5);
+        int value = 1;
+        for (int i = 0; i < 5; i++) {
+            if (i == 3) {
+                nk_console_slider_int(grid, "Slider", 0, &value, 2, 1);
+            }
+            else {
+                nk_console_button(grid, "Cell")->render = &test_grid_cell_render;
+            }
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(NK_ABS(test_grid_cell_bounds[0].w - test_grid_cell_bounds[4].w) <= 1.0f);
+        nk_console_free(nav);
+    }
+
     // nk_console_grid() without a set amount of columns displays as many as fit.
     {
         nk_console* nav = nk_console_init(ctx);
