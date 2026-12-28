@@ -1778,7 +1778,7 @@ static void nk_console_render_breadcrumb(nk_console* console) {
     const struct nk_user_font* font = ctx->style.font;
     nk_layout_row_dynamic(ctx, 0, 1);
     float available = nk_layout_widget_bounds(ctx).w - ctx->style.text.padding.x * 2.0f;
-    available -= font->width(font->userdata, font->height, "... > ", 6);
+    const float ellipsis = font->width(font->userdata, font->height, "... > ", 6);
 
     // Fill the buffer from its end while walking up. Each label is followed by a separator, the last of which isn't displayed.
     char path[256];
@@ -1801,7 +1801,9 @@ static void nk_console_render_breadcrumb(nk_console* console) {
             NK_MEMCPY(path + next, widget->label, (nk_size)length);
             NK_MEMCPY(path + next + length, " > ", 3);
         }
-        if (!first && (next < 6 || font->width(font->userdata, font->height, path + next, end - next) > available)) {
+        // The outermost label doesn't need room for an ellipsis before it.
+        float room = widget->parent == console ? available : available - ellipsis;
+        if (!first && (next < 6 || font->width(font->userdata, font->height, path + next, end - next) > room)) {
             start -= 6;
             NK_MEMCPY(path + start, "... > ", 6);
             break;

@@ -1840,6 +1840,12 @@ int main() {
         nk_console_set_active_parent(longest);
         assert(test_draws_text(nav, "... > AAAAAAAA"));
 
+        // A path isn't cut off when it fits without the ellipsis.
+        nk_console* fits = nk_console_button(options, "Twenty-two characters.");
+        nk_console_button(fits, "Inside");
+        nk_console_set_active_parent(fits);
+        assert(test_draws_text(nav, "Options > Twenty-two characters."));
+
         // Other windows show theirs too, without their title.
         nk_console* popup = nk_console_window(nav, "Popup", nk_rect(0, 0, 200, 200), 0);
         nk_console* sound = nk_console_button(popup, "Sound");
