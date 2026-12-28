@@ -822,6 +822,8 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static void nk_console_move_focus(nk_console* widget, int direction);
+static void nk_console_ensure_active_widget(nk_console* parent);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1236,6 +1238,27 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
 }
 
 /**
+ * Move focus to the next (direction = 1) or previous (direction = -1) selectable sibling, moving out of scroll groups at their ends.
+ *
+ * @internal
+ */
+static void nk_console_move_focus(nk_console* widget, int direction) {
+    for (; widget->parent != NULL; widget = widget->parent) {
+        nk_console** siblings = widget->parent->children;
+        for (int i = nk_console_get_widget_index(widget) + direction; i >= 0 && i < (int)cvector_size(siblings); i += direction) {
+            if (siblings[i] != NULL && nk_console_selectable(siblings[i])) {
+                nk_console_set_active_widget(siblings[i]);
+                ((nk_console_top_data*)nk_console_get_top(widget)->data)->scroll_to_widget = siblings[i];
+                return;
+            }
+        }
+        if (widget->parent->type != NK_CONSOLE_SCROLL_GROUP) {
+            return;
+        }
+    }
+}
+
+/**
  * Allow the user to move up and down between widgets.
  */
 NK_API void nk_console_check_up_down(nk_console* widget) {
@@ -1317,30 +1340,12 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         }
         // Up
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            while (--widgetIndex >= 0) {
-                nk_console* target = widget->parent->children[widgetIndex];
-                if (target != NULL && nk_console_selectable(target)) {
-                    nk_console_set_active_widget(target);
-                    data->scroll_to_widget = target;
-                    break;
-                }
-            }
+            nk_console_move_focus(widget, -1);
             data->input_processed = nk_true;
         }
         // Down
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            if (widget->parent != NULL) {
-                while (++widgetIndex < (int)cvector_size(widget->parent->children)) {
-                    nk_console* target = widget->parent->children[widgetIndex];
-                    if (target != NULL && nk_console_selectable(target)) {
-                        nk_console_set_active_widget(target);
-                        data->scroll_to_widget = target;
-                        break;
-                    }
-                }
-            }
+            nk_console_move_focus(widget, 1);
             data->input_processed = nk_true;
         }
         // Back
@@ -1350,8 +1355,13 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
                 return;
             }
 
-            if (widget->parent != NULL) {
-                nk_console_navigate_back(widget->parent);
+            // Leave the menu that holds any scroll groups the widget is in.
+            nk_console* parent = widget->parent;
+            while (parent != NULL && parent->type == NK_CONSOLE_SCROLL_GROUP) {
+                parent = parent->parent;
+            }
+            if (parent != NULL) {
+                nk_console_navigate_back(parent);
             }
 
             data->input_processed = nk_true;

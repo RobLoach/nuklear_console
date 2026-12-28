@@ -198,24 +198,6 @@ static void nk_console_list_view_apply_scroll(nk_console_list_view_data* data, n
 }
 
 /**
- * Move focus to the nearest selectable sibling in the given direction.
- *
- * dir == -1 for the previous sibling, dir == +1 for the next
- */
-static void nk_console_list_view_focus_sibling(nk_console* widget, nk_console_top_data* top_data, int dir) {
-    int count = (int)cvector_size(widget->parent->children);
-    int idx = nk_console_get_widget_index(widget);
-    for (idx += dir; idx >= 0 && idx < count; idx += dir) {
-        nk_console* t = widget->parent->children[idx];
-        if (nk_console_selectable(t)) {
-            nk_console_set_active_widget(t);
-            top_data->scroll_to_widget = t;
-            break;
-        }
-    }
-}
-
-/**
  * Scroll so the row at display index sel_disp is visible near the bottom edge,
  * used when navigating downward (one row or a page at a time).
  */
@@ -471,7 +453,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             else {
                 // At top: move focus to the previous sibling widget.
-                nk_console_list_view_focus_sibling(widget, top_data, -1);
+                nk_console_move_focus(widget, -1);
             }
             top_data->input_processed = nk_true;
         }
@@ -485,18 +467,18 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             else {
                 // At bottom: move focus to the next sibling widget.
-                nk_console_list_view_focus_sibling(widget, top_data, +1);
+                nk_console_move_focus(widget, 1);
             }
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
             // Move focus to the previous sibling widget.
-            nk_console_list_view_focus_sibling(widget, top_data, -1);
+            nk_console_move_focus(widget, -1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
             // Move focus to the next sibling widget.
-            nk_console_list_view_focus_sibling(widget, top_data, +1);
+            nk_console_move_focus(widget, 1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A) && !widget->disabled) {
@@ -504,10 +486,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B)) {
-            if (widget->parent != NULL) {
-                nk_console_navigate_back(widget->parent);
-            }
-            top_data->input_processed = nk_true;
+            nk_console_check_up_down(widget);
         }
     }
 

@@ -55,22 +55,6 @@ extern "C" {
 #endif
 
 /**
- * Get the index of the given child within the group, or -1 when it isn't one of its children.
- */
-static int nk_console_scroll_group_child_index(nk_console* group, nk_console* child) {
-    if (child == NULL) {
-        return -1;
-    }
-    int count = (int)cvector_size(group->children);
-    for (int i = 0; i < count; i++) {
-        if (group->children[i] == child) {
-            return i;
-        }
-    }
-    return -1;
-}
-
-/**
  * Find the next selectable child of the group, starting after the given index and moving in the given direction.
  *
  * @param group The Scroll Group to search.
@@ -109,37 +93,6 @@ static void nk_console_scroll_group_enter(nk_console* group, int direction) {
     if (target->type == NK_CONSOLE_SCROLL_GROUP && target->data != NULL) {
         nk_console_scroll_group_enter(target, direction);
     }
-}
-
-/**
- * Determine whether moving in the given direction would leave the group, as there are no more selectable widgets.
- */
-static nk_bool nk_console_scroll_group_at_edge(nk_console* group, int direction) {
-    nk_console* active = group->activeWidget;
-    int index = nk_console_scroll_group_child_index(group, active);
-    if (index < 0) {
-        return nk_true;
-    }
-    if (nk_console_scroll_group_find_selectable(group, index, direction) != NULL) {
-        return nk_false;
-    }
-
-    // A nested group may still move within itself.
-    if (active->type == NK_CONSOLE_SCROLL_GROUP && active->data != NULL) {
-        return nk_console_scroll_group_at_edge(active, direction);
-    }
-
-    // A list view may still move to another item that its search doesn't filter out.
-    if (active->type == NK_CONSOLE_LIST_VIEW && active->data != NULL) {
-        nk_console_list_view_data* list = (nk_console_list_view_data*)active->data;
-        const char* filter = list->searchable ? list->search_buffer : NULL;
-        for (int i = (int)list->selected + direction; i >= 0 && i < (int)list->row_count; i += direction) {
-            if (nk_console_list_view_item_matches(list->get_label_callback(active, (nk_uint)i), filter)) {
-                return nk_false;
-            }
-        }
-    }
-    return nk_true;
 }
 
 /**
@@ -200,35 +153,9 @@ NK_API struct nk_rect nk_console_scroll_group_render(nk_console* group) {
     nk_layout_row_dynamic(ctx, height, 1);
     struct nk_rect widget_bounds = nk_layout_widget_bounds(ctx);
 
-    // The group remembers its focused widget while it isn't focused itself, so only act on it while it is.
-    if (!group->disabled && nk_console_is_active_widget(group)) {
-        // Move off of a widget that is no longer selectable, such as one that was disabled.
-        int index = nk_console_scroll_group_child_index(group, group->activeWidget);
-        if (index < 0) {
-            nk_console_set_active_widget(nk_console_scroll_group_find_selectable(group, -1, 1));
-        }
-        else if (!nk_console_selectable(group->activeWidget)) {
-            nk_console* replacement = nk_console_scroll_group_find_selectable(group, index, 1);
-            if (replacement == NULL) {
-                replacement = nk_console_scroll_group_find_selectable(group, index, -1);
-            }
-            nk_console_set_active_widget(replacement);
-        }
-
-        // Consume Back, and moving past the first or last widget, before the widgets have a chance to.
-        // A date or time widget being edited uses those buttons itself.
-        nk_console* active = group->activeWidget;
-        nk_bool editing = active != NULL && active->data != NULL && (active->type == NK_CONSOLE_DATE || active->type == NK_CONSOLE_TIME) &&
-                          ((nk_console_datetime_data*)active->data)->editing;
-        if (!top_data->input_processed && !editing) {
-            nk_bool up = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
-            nk_bool down = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
-            if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_B) || group->activeWidget == NULL ||
-                (up && nk_console_scroll_group_at_edge(group, -1)) ||
-                (down && nk_console_scroll_group_at_edge(group, 1))) {
-                nk_console_check_up_down(group);
-            }
-        }
+    // Keep a selectable widget focused within the group.
+    if (nk_console_is_active_widget(group)) {
+        nk_console_ensure_active_widget(group);
     }
 
     // Hide the scrollbar when everything fits.
