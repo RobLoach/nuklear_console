@@ -1214,6 +1214,15 @@ int main() {
         test_mouse_frame(mouse, 400, (int)y, nk_false);
         assert(huge_low == 0 && huge_high == 2147483647);
 
+        // Pressing a window that covers the range leaves it alone.
+        nk_console* cover = nk_console_window(mouse, "Cover", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+        test_mouse_frame(mouse, 20, (int)y, nk_false);
+        test_mouse_frame(mouse, 20, (int)y, nk_true);
+        test_mouse_frame(mouse, 150, (int)y, nk_true);
+        test_mouse_frame(mouse, 150, (int)y, nk_false);
+        assert(huge_low == 0 && huge_high == 2147483647);
+        nk_console_free(cover);
+
         // Values that the user changes are kept in range.
         huge_low = -5;
         huge_high = -10;

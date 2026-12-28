@@ -211,8 +211,8 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
         bar.h = style->bar_height;
         bar.y = bounds.y + bounds.h * 0.5f - bar.h * 0.5f;
 
-        // Dragging with the mouse moves the nearer handle.
-        if (state != NK_WIDGET_DISABLED && !console->disabled) {
+        // Dragging with the mouse moves the nearer handle. Unfocused windows are read-only.
+        if (state != NK_WIDGET_DISABLED && !console->disabled && (console->ctx->current->layout->flags & NK_WINDOW_ROM) == 0) {
             // Start dragging when pressed on the widget, then keep dragging even when the mouse leaves it.
             if (state == NK_WIDGET_VALID && nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, bounds, nk_true)) {
                 float low_distance = NK_ABS(in->mouse.pos.x - nk_console_range_handle_x(data, bar, nk_false));
@@ -235,7 +235,7 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
             }
             if (data->dragging && nk_input_is_mouse_down(in, NK_BUTTON_LEFT)) {
                 double value = (double)NK_CLAMP(0.0f, (in->mouse.pos.x - bar.x) / bar.w, 1.0f) * (data->max - data->min);
-                if (data->step > 0) {
+                if (data->step > 0 && value / data->step < 1e15) {
                     value = (double)(long long)(value / data->step + 0.5) * data->step;
                 }
                 nk_console_range_set(console, data->min + value);
