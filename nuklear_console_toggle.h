@@ -47,6 +47,13 @@ static struct nk_color nk_console_toggle_item_color(const struct nk_style_item* 
     return item->type == NK_STYLE_ITEM_COLOR ? item->data.color : fallback;
 }
 
+/**
+ * Get how much two colours differ.
+ */
+static int nk_console_toggle_contrast(struct nk_color a, struct nk_color b) {
+    return NK_ABS((int)a.r - (int)b.r) + NK_ABS((int)a.g - (int)b.g) + NK_ABS((int)a.b - (int)b.b);
+}
+
 NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* label, nk_bool* active, nk_bool focused) {
     struct nk_rect bounds;
     enum nk_widget_layout_states state = nk_widget(&bounds, ctx);
@@ -66,6 +73,14 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
     struct nk_color background_color = nk_rgb_factor(nk_console_toggle_item_color(&style->normal, style->border_color), style->color_factor);
     struct nk_color cursor_color = nk_rgb_factor(nk_console_toggle_item_color(focused ? &style->cursor_hover : &style->cursor_normal, style->border_color), style->color_factor);
     struct nk_color border_color = nk_rgb_factor(style->border_color, style->color_factor);
+
+    // Fill the switch with whichever colour stands out the most when it's on, as the cursor may be darker than its background.
+    struct nk_color window_color = nk_console_toggle_item_color(&ctx->style.window.fixed_background, ctx->style.window.background);
+    if (nk_console_toggle_contrast(background_color, window_color) > nk_console_toggle_contrast(cursor_color, window_color)) {
+        struct nk_color swap = background_color;
+        background_color = cursor_color;
+        cursor_color = swap;
+    }
     struct nk_color text_color = nk_rgb_factor(focused ? style->text_hover : style->text_normal, style->color_factor);
 
     // The switch is twice as wide as it is tall, aligned to the right.
@@ -80,13 +95,12 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
         nk_draw_text(canvas, label_bounds, label, nk_strlen(label), font, style->text_background, text_color);
     }
 
-    // Track: a bordered pill, filled with the cursor colour when on. The background stays visible around the fill, as
-    // the cursor colour may match the window.
+    // Track: a bordered pill, filled when on, or only outlined when off.
     nk_fill_rect(canvas, track, track.h / 2.0f, border_color);
     struct nk_rect inner = nk_rect(track.x + style->border, track.y + style->border, track.w - style->border * 2, track.h - style->border * 2);
-    nk_fill_rect(canvas, inner, inner.h / 2.0f, background_color);
-    if (*active) {
-        nk_fill_rect(canvas, nk_rect(inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2), inner.h / 2.0f - 1, cursor_color);
+    nk_fill_rect(canvas, inner, inner.h / 2.0f, cursor_color);
+    if (!*active) {
+        nk_fill_rect(canvas, nk_rect(inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2), inner.h / 2.0f - 1, background_color);
     }
 
     // Knob: a circle that slides to the right when on.

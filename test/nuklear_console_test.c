@@ -336,6 +336,35 @@ int main() {
         assert(checkbox != NULL);
     }
 
+    // The switch is filled with the colour that stands out from the window when it's on, whether the style's cursor is dark or bright.
+    for (int i = 0; i < 4; ++i) {
+        nk_bool on = i % 2 == 0;
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_toggle(nav, "Toggle", &on);
+        struct nk_style style = ctx->style;
+        struct nk_color bright = nk_rgb(250, 250, 250);
+        ctx->style.window.fixed_background = nk_style_item_color(nk_rgb(10, 10, 10));
+        ctx->style.checkbox.normal = ctx->style.checkbox.hover = ctx->style.checkbox.active = nk_style_item_color(i < 2 ? bright : nk_rgb(20, 20, 20));
+        ctx->style.checkbox.cursor_normal = ctx->style.checkbox.cursor_hover = nk_style_item_color(i < 2 ? nk_rgb(20, 20, 20) : bright);
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "toggle_colors", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+
+        // The knob is the only circle, and stands out from the track.
+        int knobs = 0;
+        const struct nk_command* cmd;
+        nk_foreach(cmd, ctx) {
+            if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
+                assert((((const struct nk_command_circle_filled*)cmd)->color.r == bright.r) == !on);
+                knobs++;
+            }
+        }
+        assert(knobs == 1);
+        ctx->style = style;
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
     // nk_console_toggle()
     {
         static nk_bool toggle_value = nk_true;
