@@ -137,7 +137,8 @@ NK_API nk_bool nk_console_context_menu_open(nk_console* widget) {
         return nk_false;
     }
 
-    // Focus the first action each time the menu opens.
+    // Focus the widget for when the menu closes, and the first action each time the menu opens.
+    nk_console_set_active_widget(widget);
     nk_console_set_active_widget(first);
     nk_console_set_active_parent(menu);
     return nk_true;

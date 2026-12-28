@@ -3706,6 +3706,12 @@ int main() {
         assert(nav->activeWidget == row);
         assert(((nk_console_row_data*)row->data)->activeChild == 1);
 
+        // Opening the menu of a widget that isn't focused returns to that widget too.
+        ((nk_console_row_data*)row->data)->activeChild = 0;
+        nk_console_context_menu_open(right);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_get_focused(nav) == right);
+
         // Disabled widgets don't open their context menu.
         nk_console_set_disabled(right, nk_true);
         assert(nk_console_context_menu_check(right) == nk_false);
