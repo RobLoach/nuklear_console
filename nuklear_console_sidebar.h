@@ -62,7 +62,7 @@ NK_API void nk_console_sidebar_set_selected(nk_console* item);
  *
  * @param sidebar The Sidebar widget.
  *
- * @return The selected item, or NULL when there are no items.
+ * @return The selected item, or NULL when there are none to select.
  */
 NK_API nk_console* nk_console_sidebar_get_selected_item(nk_console* sidebar);
 
