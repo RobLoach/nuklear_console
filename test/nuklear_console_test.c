@@ -1995,6 +1995,24 @@ int main() {
         assert(data->editing == nk_true);
         assert(initials_console->activeWidget == initials);
 
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Characters typed on a keyboard-backed gamepad don't act as its buttons once they're released.
+        nk_console_set_gamepads(initials_console, &gamepads);
+        gamepads.gamepads[1].available = nk_true;
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_B, nk_true);
+        test_render_frame(initials_console, "X", NK_KEY_NONE);
+        nk_gamepad_update(&gamepads);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        assert(data->editing == nk_true);
+        nk_gamepad_button(&gamepads, 1, NK_GAMEPAD_BUTTON_B, nk_true);
+        nk_gamepad_update(&gamepads);
+        test_render_frame(initials_console, NULL, NK_KEY_NONE);
+        assert(data->editing == nk_false);
+        nk_gamepad_update(&gamepads);
+        gamepads.gamepads[1].available = nk_false;
+        nk_console_set_gamepads(initials_console, NULL);
+        #endif
+
         // Clicking a window on top of a slot doesn't reach the slot.
         nk_console_set_active_widget(above);
         test_render_frame(initials_console, NULL, NK_KEY_NONE);

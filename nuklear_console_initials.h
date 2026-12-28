@@ -20,6 +20,7 @@ typedef struct nk_console_initials_data {
     int charset_length; /** The number of characters in the charset. */
     int cursor; /** The slot currently being edited. */
     nk_bool editing; /** Whether or not the slots are being edited. */
+    nk_bool typed; /** Whether or not characters were typed in the last frame. */
 } nk_console_initials_data;
 
 #if defined(__cplusplus)
@@ -197,8 +198,20 @@ static void nk_console_initials_edit(nk_console* console, nk_console_initials_da
         }
 
         // Consume the text so that a keyboard-backed gamepad doesn't act on it.
+        data->typed = nk_true;
         top_data->input_processed = nk_true;
         return;
+    }
+
+    // Such a gamepad releases the buttons in the frame after the text.
+    if (data->typed) {
+        data->typed = nk_false;
+        for (int button = 0; button < NK_GAMEPAD_BUTTON_LAST; button++) {
+            if (nk_gamepad_is_button_released(nk_console_get_gamepads(top), nk_console_get_gamepad_num(top), (enum nk_gamepad_button)button)) {
+                top_data->input_processed = nk_true;
+                return;
+            }
+        }
     }
 
     int index = nk_console_initials_charset_index(data, data->buffer[data->cursor]);
