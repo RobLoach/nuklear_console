@@ -3597,6 +3597,27 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Entering a scroll group shows the same widget again after the wheel scrolled it away.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* group = nk_console_scroll_group(nav, 3);
+        for (int i = 0; i < 8; i++) {
+            nk_console_button(group, "Item");
+        }
+        nk_console_set_active_widget(nk_console_button(nav, "Below"));
+        nk_console_scroll_group_data* group_data = (nk_console_scroll_group_data*)group->data;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        nk_uint bottom = group_data->scroll_y;
+        assert(nav->activeWidget != group && bottom > 0);
+        group_data->scroll_y = 0;
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == group && group_data->scroll_y == bottom);
+        nk_console_free(nav);
+    }
+
     // A list view within a scroll group moves through its items before leaving the group.
     {
         nk_console* nav = nk_console_init(ctx);

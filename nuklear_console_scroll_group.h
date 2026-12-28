@@ -58,6 +58,7 @@ static void nk_console_scroll_group_enter(nk_console* group, int direction) {
 
     // Start over, so that a nested group being focused doesn't see where focus was within this group.
     group->activeWidget = NULL;
+    ((nk_console_scroll_group_data*)group->data)->scrolled_to = NULL;
     nk_console_set_active_widget(target);
 
     // Entering a nested group lands on its edge too.
