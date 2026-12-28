@@ -29,19 +29,17 @@ NK_API struct nk_rect nk_console_checkbox_render(nk_console* console);
 extern "C" {
 #endif
 
-/**
- * Apply gamepad input to a checkbox-like widget: A toggles, left turns it off, and right turns it on.
- *
- * Shared by the checkbox and the toggle switch, which both store a nk_console_checkbox_data.
- *
- * @param console The checkbox or toggle widget.
- * @return nk_true when the input was handled this frame, nk_false otherwise.
- */
-static nk_bool nk_console_checkbox_handle_input(nk_console* console) {
+NK_API struct nk_rect nk_console_checkbox_render(nk_console* console) {
     nk_console_checkbox_data* data = (nk_console_checkbox_data*)console->data;
+    NK_ASSERT(data != NULL);
+
+    nk_console_layout_widget(console);
+
+    struct nk_rect widget_bounds = nk_layout_widget_bounds(console->ctx);
     nk_console* top = nk_console_get_top(console);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
 
+    // Allow changing the checkbox value.
     nk_bool active = nk_false;
     if (!console->disabled && nk_console_is_active_widget(console) && !top_data->input_processed) {
         if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A)) {
@@ -70,20 +68,6 @@ static nk_bool nk_console_checkbox_handle_input(nk_console* console) {
         }
     }
 
-    return active;
-}
-
-NK_API struct nk_rect nk_console_checkbox_render(nk_console* console) {
-    nk_console_checkbox_data* data = (nk_console_checkbox_data*)console->data;
-    NK_ASSERT(data != NULL);
-
-    nk_console_layout_widget(console);
-
-    struct nk_rect widget_bounds = nk_layout_widget_bounds(console->ctx);
-
-    // Allow changing the checkbox value.
-    nk_bool active = nk_console_checkbox_handle_input(console);
-
     // Style
     struct nk_style_item checkboxStyle = console->ctx->style.checkbox.normal;
     if (nk_console_is_active_widget(console)) {
@@ -101,7 +85,10 @@ NK_API struct nk_rect nk_console_checkbox_render(nk_console* console) {
 
     // Display the checkbox with fixed alignment.
     nk_bool changed = nk_false;
-    if (console->alignment == NK_TEXT_LEFT) {
+    if (console->type == NK_CONSOLE_TOGGLE) {
+        changed = nk_console_toggle_switch(console->ctx, console->label, data->value_bool, nk_console_is_active_widget(console));
+    }
+    else if (console->alignment == NK_TEXT_LEFT) {
         changed = nk_checkbox_label_align(console->ctx, console->label, data->value_bool, NK_TEXT_RIGHT, NK_TEXT_LEFT);
     }
     else {
