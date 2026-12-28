@@ -115,7 +115,6 @@ const char* nk_console_card_get_subtitle(nk_console* card);
 nk_console* nk_console_carousel(nk_console* parent, const char* label, int tile_width);
 int nk_console_carousel_selected_index(nk_console* carousel);
 void nk_console_carousel_set_selected_index(nk_console* carousel, int index);
-void nk_console_carousel_set_arrows(nk_console* carousel, nk_bool arrows);
 nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_chart_type type, const float* values, int count, float min_value, float max_value);
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);

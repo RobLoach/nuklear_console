@@ -1364,6 +1364,111 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_set_active_widget() and nk_console_get_focused() look into nk_console_carousel().
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_button(nav, "Top");
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        for (int i = 0; i < 6; i++) {
+            nk_console_card(carousel, "Tile", NULL);
+        }
+        nk_console_set_active_widget(carousel->children[4]);
+        assert(nk_console_get_focused(nav) == carousel->children[4]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == carousel);
+        assert(nk_console_get_focused(nav) == carousel->children[4]);
+        assert(((nk_console_carousel_data*)carousel->data)->scroll_x > 0);
+        nk_console_free(nav);
+    }
+
+    // Holding down passes over a nk_console_carousel() without moving between its tiles.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        for (int i = 0; i < 6; i++) {
+            nk_console_card(carousel, "Tile", NULL);
+        }
+        nk_console* below = nk_console_button(nav, "Below");
+        float delta = ctx->delta_time_seconds;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        ctx->delta_time_seconds = 0.3f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_true);
+        nk_input_end(ctx);
+        for (int frame = 0; frame < 2; frame++) {
+            assert(nav->activeWidget == carousel);
+            nk_console_render_window(nav, "carousel_hold", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            assert(nk_console_carousel_selected_index(carousel) == 0);
+        }
+        assert(nav->activeWidget == below);
+        ctx->delta_time_seconds = delta;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_false);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
+    // The mouse wheel scrolls the window once the nk_console_carousel() under the mouse can't scroll further.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        for (int i = 0; i < 4; i++) {
+            nk_console_set_height(nk_console_card(carousel, "Tile", NULL), 100);
+        }
+        for (int i = 0; i < 20; i++) {
+            nk_console_button(nav, "Below");
+        }
+        nk_uint scroll_y = 0;
+        for (int frame = 0; frame < 8; frame++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 150, 90);
+            nk_input_scroll(ctx, nk_vec2(0, frame > 0 ? -1.0f : 0.0f));
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "carousel_wheel", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+            scroll_y = nk_window_find(ctx, "carousel_wheel")->scrollbar.y;
+            test_end_frame(ctx);
+            assert(frame > 1 || scroll_y == 0);
+        }
+        assert(((nk_console_carousel_data*)carousel->data)->scroll_x > 0);
+        assert(scroll_y > 0);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
+    // A nk_console_carousel() in the main window ignores the mouse over a window that covers it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* button = nk_console_button(nav, "Top");
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        for (int i = 0; i < 6; i++) {
+            nk_console_set_height(nk_console_card(carousel, "Tile", NULL), 200);
+        }
+        nk_console* window = nk_console_window(nav, "Cover", nk_rect(0, 0, 300, 800), NK_WINDOW_BORDER);
+        nk_console_button(window, "Button");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_window_focus(nav);
+        for (int frame = 0; frame < 3; frame++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 200, 150 + frame);
+            nk_input_scroll(ctx, nk_vec2(0, -1));
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+        }
+        assert(nk_console_window_has_focus(nav));
+        assert(nav->activeWidget == button);
+        assert(((nk_console_carousel_data*)carousel->data)->scroll_x == 0);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
     // Clicking a carousel's tile can free the tiles after it.
     {
         nk_console* nav = nk_console_init(ctx);

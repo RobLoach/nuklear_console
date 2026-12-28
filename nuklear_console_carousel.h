@@ -1,3 +1,5 @@
+#include "nuklear_console_row.h"
+
 #ifndef NK_CONSOLE_CAROUSEL_H__
 #define NK_CONSOLE_CAROUSEL_H__
 
@@ -12,12 +14,11 @@
  * Data associated with a Carousel widget.
  */
 typedef struct nk_console_carousel_data {
-    int selected; /** The index of the focused tile within the carousel's children. */
+    nk_console_row_data row; /** The row data. Kept first, so that the row functions work on carousels. */
     int tile_width; /** The width of each tile, in pixels. */
     nk_uint scroll_x; /** How far the tiles are scrolled sideways, in pixels. */
     nk_uint scroll_y; /** Unused, as the tiles never scroll vertically. Required by the Nuklear group. */
     nk_bool scroll_to_selected; /** When set, the next render scrolls the focused tile into view. */
-    nk_bool arrows; /** Whether to draw arrows on the sides when there are tiles scrolled out of view. */
 } nk_console_carousel_data;
 
 #if defined(__cplusplus)
@@ -28,7 +29,7 @@ extern "C" {
  * Add a carousel widget to @p parent: a single row of fixed-width tiles that scrolls sideways.
  *
  * Add the tiles to the returned carousel, like nk_console_card(carousel, "Game", "2h ago"). Shows as many tiles as
- * fit. Left and right move between the tiles, scrolling to keep the focused one in view, while up and down leave the
+ * fit, with arrows on the sides when there are more. Left and right move between the tiles, scrolling to keep the focused one in view, while up and down leave the
  * carousel. The mouse wheel scrolls the tiles. Triggers NK_CONSOLE_EVENT_CHANGED when the focused tile changes.
  *
  * The tiles should be widgets that fill the space they're given, like cards, buttons or labels. Containers that lay
@@ -60,14 +61,6 @@ NK_API int nk_console_carousel_selected_index(nk_console* carousel);
 NK_API void nk_console_carousel_set_selected_index(nk_console* carousel, int index);
 
 /**
- * Set whether the carousel draws arrows on its sides when there are tiles scrolled out of view. Enabled by default.
- *
- * @param carousel The carousel widget.
- * @param arrows nk_true to draw the arrows, nk_false to hide them.
- */
-NK_API void nk_console_carousel_set_arrows(nk_console* carousel, nk_bool arrows);
-
-/**
  * Render a carousel widget.
  *
  * @param carousel The carousel widget to render.
@@ -91,48 +84,12 @@ extern "C" {
 #endif
 
 /**
- * Find the nearest selectable tile, moving in the given direction (-1 or 1) from the focused tile.
- *
- * @return The index of the tile, or the focused tile's index when there is none.
- */
-static int nk_console_carousel_next_selectable(nk_console* carousel, int direction) {
-    nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
-    int count = (int)cvector_size(carousel->children);
-    for (int i = data->selected + direction; i >= 0 && i < count; i += direction) {
-        if (nk_console_selectable(carousel->children[i])) {
-            return i;
-        }
-    }
-    return data->selected;
-}
-
-/**
  * Make sure the focused tile exists and can be selected, moving and scrolling to the nearest selectable tile otherwise.
  */
 static void nk_console_carousel_validate_selected(nk_console* carousel) {
-    nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
-    int count = (int)cvector_size(carousel->children);
-    if (count == 0) {
-        data->selected = 0;
-        return;
-    }
-    data->selected = NK_CLAMP(0, data->selected, count - 1);
-    if (nk_console_selectable(carousel->children[data->selected])) {
-        return;
-    }
-
-    // Prefer the next tile, then the previous one.
-    for (int i = 1; i < count; i++) {
-        if (data->selected + i < count && nk_console_selectable(carousel->children[data->selected + i])) {
-            data->selected += i;
-            data->scroll_to_selected = nk_true;
-            return;
-        }
-        if (data->selected - i >= 0 && nk_console_selectable(carousel->children[data->selected - i])) {
-            data->selected -= i;
-            data->scroll_to_selected = nk_true;
-            return;
-        }
+    nk_console* tile = nk_console_row_active_child(carousel);
+    if (tile != NULL && !nk_console_selectable(tile) && nk_console_row_pick_nearest_selectable_child(carousel)) {
+        ((nk_console_carousel_data*)carousel->data)->scroll_to_selected = nk_true;
     }
 }
 
@@ -171,20 +128,14 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
 
     // Move off of a tile that is no longer selectable, such as one that was disabled.
     nk_console_carousel_validate_selected(carousel);
-    int original_selected = data->selected;
+    int original_selected = data->row.activeChild;
 
     // Consume directional input before the tiles have a chance to.
     if (nk_console_is_active_widget(carousel) && !carousel->disabled) {
         if (!top_data->input_processed) {
-            if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
-                data->selected = nk_console_carousel_next_selectable(carousel, -1);
+            nk_console_row_check_left_right(carousel, top);
+            if (top_data->input_processed) {
                 data->scroll_to_selected = nk_true;
-                top_data->input_processed = nk_true;
-            }
-            else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
-                data->selected = nk_console_carousel_next_selectable(carousel, 1);
-                data->scroll_to_selected = nk_true;
-                top_data->input_processed = nk_true;
             }
         }
 
@@ -251,17 +202,23 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
         max_scroll = NK_MAX(0.0f, content_width - layout->bounds.w);
         float scroll = (float)data->scroll_x;
 
-        // The mouse wheel scrolls the tiles.
+        // Only the part of the tiles within the carousel counts.
+        nk_bool hovered = nk_input_is_mouse_hovering_rect(input, layout->clip) && !nk_console_window_is_covered(top);
+
+        // The mouse wheel scrolls the tiles, until there are no more and it scrolls the window.
         float wheel = input->mouse.scroll_delta.x != 0.0f ? input->mouse.scroll_delta.x : input->mouse.scroll_delta.y;
-        if (wheel != 0.0f && max_scroll > 0.0f && nk_input_is_mouse_hovering_rect(input, layout->clip)) {
-            scroll -= wheel * step;
-            input->mouse.scroll_delta = nk_vec2(0, 0);
+        if (wheel != 0.0f && max_scroll > 0.0f && hovered) {
+            float target = NK_CLAMP(0.0f, scroll - wheel * step, max_scroll);
+            if (target != scroll) {
+                scroll = target;
+                input->mouse.scroll_delta = nk_vec2(0, 0);
+            }
         }
 
         // Scroll just far enough to show the whole focused tile.
         if (data->scroll_to_selected) {
             int index = 0;
-            for (int i = 0; i < data->selected && i < count; i++) {
+            for (int i = 0; i < data->row.activeChild && i < count; i++) {
                 if (carousel->children[i]->render != NULL && nk_console_is_visible(carousel->children[i])) {
                     index++;
                 }
@@ -287,14 +244,14 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
                 continue;
             }
 
-            // Hovering a tile with the mouse focuses it. Only the part of the tile within the carousel counts.
-            if (!carousel->disabled && !top_data->input_processed && nk_input_is_mouse_moved(input) && nk_console_selectable(child) && nk_input_is_mouse_hovering_rect(input, layout->clip) && nk_widget_is_hovered(ctx)) {
-                data->selected = i;
+            // Hovering a tile with the mouse focuses it.
+            if (!carousel->disabled && !top_data->input_processed && nk_input_is_mouse_moved(input) && nk_console_selectable(child) && hovered && nk_widget_is_hovered(ctx)) {
+                data->row.activeChild = i;
                 nk_console_set_active_widget(carousel);
             }
 
             // Let the focused tile know that it is active while rendering.
-            carousel->activeWidget = (!carousel->disabled && nk_console_is_active_widget(carousel) && i == data->selected) ? child : NULL;
+            carousel->activeWidget = (!carousel->disabled && nk_console_is_active_widget(carousel) && i == data->row.activeChild) ? child : NULL;
 
             // Tiles are rendered directly rather than through nk_console_render(), so push any of their styles here.
             struct nk_style saved_style;
@@ -319,7 +276,7 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
     }
 
     // Show that there are more tiles to either side.
-    if (data->arrows && max_scroll > 0.0f) {
+    if (max_scroll > 0.0f) {
         struct nk_rect arrow_bounds = nk_rect(screen_bounds.x + padding.x, screen_bounds.y + padding.y, screen_bounds.w - padding.x * 2.0f, tile_height);
         if (data->scroll_x > 0) {
             nk_console_carousel_draw_arrow(ctx, arrow_bounds, -1);
@@ -330,7 +287,7 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
     }
 
     // Trigger the changed event if a different tile was focused.
-    if (original_selected != data->selected) {
+    if (original_selected != data->row.activeChild) {
         nk_console_trigger_event(carousel, NK_CONSOLE_EVENT_CHANGED);
     }
 
@@ -344,7 +301,6 @@ NK_API nk_console* nk_console_carousel(nk_console* parent, const char* label, in
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_carousel_data));
     data->tile_width = tile_width > 0 ? tile_width : NK_CONSOLE_CAROUSEL_TILE_WIDTH;
-    data->arrows = nk_true;
 
     nk_console* carousel = nk_console_label(parent, label);
     if (carousel == NULL) {
@@ -367,7 +323,7 @@ NK_API int nk_console_carousel_selected_index(nk_console* carousel) {
     }
     nk_console_carousel_validate_selected(carousel);
     nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
-    return data->selected;
+    return data->row.activeChild;
 }
 
 NK_API void nk_console_carousel_set_selected_index(nk_console* carousel, int index) {
@@ -376,16 +332,8 @@ NK_API void nk_console_carousel_set_selected_index(nk_console* carousel, int ind
     NK_ASSERT(carousel->data != NULL);
     nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
     int count = (int)cvector_size(carousel->children);
-    data->selected = count > 0 ? NK_CLAMP(0, index, count - 1) : 0;
+    data->row.activeChild = NK_CLAMP(0, index, NK_MAX(count - 1, 0));
     data->scroll_to_selected = nk_true;
-}
-
-NK_API void nk_console_carousel_set_arrows(nk_console* carousel, nk_bool arrows) {
-    NK_ASSERT(carousel != NULL);
-    NK_ASSERT(carousel->type == NK_CONSOLE_CAROUSEL);
-    NK_ASSERT(carousel->data != NULL);
-    nk_console_carousel_data* data = (nk_console_carousel_data*)carousel->data;
-    data->arrows = arrows;
 }
 
 #if defined(__cplusplus)

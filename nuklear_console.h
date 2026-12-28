@@ -815,6 +815,7 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_card.h"
@@ -972,8 +973,8 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
 
-    // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
-    if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+    // Rows and carousels keep their focused child in activeChild, as their activeWidget only lasts while rendering.
+    if (parent != widget && (parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_CAROUSEL) && parent->data != NULL) {
         nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
         nk_console* previous = nk_console_is_active_widget(parent) ? nk_console_row_active_child(parent) : NULL;
         int numChildren = (int)cvector_size(parent->children);
@@ -982,6 +983,10 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
                 row_data->activeChild = i;
                 break;
             }
+        }
+
+        if (parent->type == NK_CONSOLE_CAROUSEL) {
+            ((nk_console_carousel_data*)parent->data)->scroll_to_selected = nk_true;
         }
 
         // Focus the row within its own parent, and then the child within the row.
@@ -1013,15 +1018,15 @@ NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the focused widget across the console, in its focused window, looking into rows, which keep their own
- * focused widget, and tabs.
+ * Retrieves the focused widget across the console, in its focused window, looking into rows and carousels, which keep
+ * their own focused widget, and tabs.
  */
 NK_API nk_console* nk_console_get_focused(nk_console* console) {
     if (console == NULL) {
         return NULL;
     }
     nk_console* widget = nk_console_active_parent(nk_console_focused_window(console))->activeWidget;
-    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->data != NULL) {
+    while (widget != NULL && (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_CAROUSEL) && widget->data != NULL) {
         nk_console* child = nk_console_row_active_child(widget);
         if (child == NULL) {
             break;
@@ -1214,6 +1219,11 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
  * Allow the user to move up and down between widgets.
  */
 NK_API void nk_console_check_up_down(nk_console* widget) {
+    // Carousels navigate on behalf of their tiles.
+    if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_CAROUSEL) {
+        return;
+    }
+
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
@@ -2070,19 +2080,11 @@ NK_API void nk_console_free(nk_console* console) {
             }
             cvector_erase(parent->children, i);
 
-            // Keep the row's active child index pointing at the same widget.
-            if (parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+            // Keep the row or carousel's active child index pointing at the same widget.
+            if ((parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_CAROUSEL) && parent->data != NULL) {
                 nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
                 if (row_data->activeChild > (int)i) {
                     row_data->activeChild--;
-                }
-            }
-
-            // Keep the carousel's focused tile pointing at the same widget.
-            if (parent->type == NK_CONSOLE_CAROUSEL && parent->data != NULL) {
-                nk_console_carousel_data* carousel_data = (nk_console_carousel_data*)parent->data;
-                if (carousel_data->selected > (int)i) {
-                    carousel_data->selected--;
                 }
             }
 
@@ -2414,8 +2416,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 
     // Tiles are focused through their carousel, which can't be the active parent.
     if (target->parent != NULL && target->parent->type == NK_CONSOLE_CAROUSEL) {
-        nk_console_carousel_set_selected_index(target->parent, nk_console_get_widget_index(target));
-        nk_console_set_active_widget(target->parent);
+        nk_console_set_active_widget(target);
         if (target->children == NULL) {
             target = target->parent;
         }
