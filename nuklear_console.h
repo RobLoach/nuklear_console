@@ -2029,6 +2029,10 @@ NK_API void nk_console_free(nk_console* console) {
         }
     }
     if (deferred) {
+        // Trees and tabs show widgets that are still in the parent, so detach those too.
+        if (console->type == NK_CONSOLE_TREE || console->type == NK_CONSOLE_TAB || console->type == NK_CONSOLE_TABS) {
+            nk_console_free_children(console);
+        }
         return;
     }
 

@@ -81,6 +81,13 @@ static void test_free_user_data(nk_console* widget, void* user_data) {
     nk_console_free((nk_console*)user_data);
 }
 
+static void test_free_container(nk_console* widget, void* user_data) {
+    nk_console* container = (nk_console*)user_data;
+    nk_console* shown = widget->parent->children[cvector_size(widget->parent->children) - 1];
+    nk_console_free(container);
+    assert(nk_console_get_widget_index(shown) == -1);
+}
+
 static void test_free_parent(nk_console* widget, void* user_data) {
     (void)user_data;
     nk_console_free(widget->parent);
@@ -2666,6 +2673,20 @@ int main() {
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         assert(cvector_size(nav->children) == 1);
         test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // Freeing a tree, tabs or a tab while rendering also detaches the widgets they show, so they don't render again.
+    for (int i = 0; i < 3; ++i) {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* button = nk_console_button(nav, "Free");
+        nk_console* freed = i == 0 ? nk_console_tree(nav, "Tree", nk_true) : nk_console_tabs(nav);
+        nk_console* parent = i == 0 ? freed : nk_console_tab(freed, "Tab");
+        nk_console_button(parent, "Shown");
+        nk_console_add_event_handler(button, NK_CONSOLE_EVENT_CLICKED, &test_free_container, i == 2 ? parent : freed, NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(nav->children) == (i == 2 ? 2 : 1));
         nk_console_free(nav);
     }
 
