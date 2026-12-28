@@ -813,6 +813,7 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -969,8 +970,8 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
 
-    // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
-    if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+    // Rows and grids keep their focused child in activeChild, as their activeWidget only lasts while rendering.
+    if (parent != widget && (parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_GRID) && parent->data != NULL) {
         nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
         nk_console* previous = nk_console_is_active_widget(parent) ? nk_console_row_active_child(parent) : NULL;
         int numChildren = (int)cvector_size(parent->children);
@@ -1010,15 +1011,15 @@ NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the focused widget across the console, in its focused window, looking into rows, which keep their own
- * focused widget, and tabs.
+ * Retrieves the focused widget across the console, in its focused window, looking into rows and grids, which keep
+ * their own focused widget, and tabs.
  */
 NK_API nk_console* nk_console_get_focused(nk_console* console) {
     if (console == NULL) {
         return NULL;
     }
     nk_console* widget = nk_console_active_parent(nk_console_focused_window(console))->activeWidget;
-    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->data != NULL) {
+    while (widget != NULL && (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_GRID) && widget->data != NULL) {
         nk_console* child = nk_console_row_active_child(widget);
         if (child == NULL) {
             break;
@@ -1211,6 +1212,11 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
  * Allow the user to move up and down between widgets.
  */
 NK_API void nk_console_check_up_down(nk_console* widget) {
+    // Grids navigate on behalf of their cells.
+    if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID) {
+        return;
+    }
+
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
@@ -1219,9 +1225,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
     nk_bool up_down_repeat_fire = nk_false;
     if (up_held || down_held) {
-        // Grids already navigate on behalf of their cells, so don't advance the timers twice.
-        nk_bool grid_cell = widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID;
-        if (top->ctx->delta_time_seconds > 0 && !grid_cell) {
+        if (top->ctx->delta_time_seconds > 0) {
             data->up_down_hold_timer += top->ctx->delta_time_seconds;
             data->up_down_repeat_timer += top->ctx->delta_time_seconds;
             // 0.045s initial delay. Speeding up gradually
@@ -1292,7 +1296,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         // Up
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && up_down_repeat_fire)) {
             // Grids move up their own lines, only leaving from the top line.
-            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, -1)) {
+            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, -1, nk_false)) {
                 data->scroll_to_widget = widget;
             }
             else {
@@ -1305,7 +1309,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
 
                         // Entering a grid from below lands on its bottom line.
                         if (target->type == NK_CONSOLE_GRID) {
-                            nk_console_grid_enter(target, -1);
+                            nk_console_grid_step(target, -1, nk_true);
                         }
                         break;
                     }
@@ -1316,7 +1320,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         // Down
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && up_down_repeat_fire)) {
             // Grids move down their own lines, only leaving from the bottom line.
-            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, 1)) {
+            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, 1, nk_false)) {
                 data->scroll_to_widget = widget;
             }
             else if (widget->parent != NULL) {
@@ -1329,7 +1333,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
 
                         // Entering a grid from above lands on its top line.
                         if (target->type == NK_CONSOLE_GRID) {
-                            nk_console_grid_enter(target, 1);
+                            nk_console_grid_step(target, 1, nk_true);
                         }
                         break;
                     }
@@ -2088,17 +2092,11 @@ NK_API void nk_console_free(nk_console* console) {
             }
             cvector_erase(parent->children, i);
 
-            // Keep the row's active child index pointing at the same widget.
-            if (parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+            // Keep the row or grid's active child index pointing at the same widget.
+            if ((parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_GRID) && parent->data != NULL) {
                 nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
                 if (row_data->activeChild > (int)i) {
                     row_data->activeChild--;
-                }
-            }
-            else if (parent->type == NK_CONSOLE_GRID && parent->data != NULL) {
-                nk_console_grid_data* grid_data = (nk_console_grid_data*)parent->data;
-                if (grid_data->activeChild > (int)i) {
-                    grid_data->activeChild--;
                 }
             }
 

@@ -214,6 +214,17 @@ static struct nk_rect test_grid_cell_render(nk_console* cell) {
 }
 
 /**
+ * Free all the siblings after the given widget.
+ */
+static void test_free_next_siblings(nk_console* widget, void* user_data) {
+    (void)user_data;
+    size_t next = (size_t)nk_console_get_widget_index(widget) + 1;
+    while (cvector_size(widget->parent->children) > next) {
+        nk_console_free(widget->parent->children[next]);
+    }
+}
+
+/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -3192,9 +3203,6 @@ int main() {
         assert(grid->type == NK_CONSOLE_GRID);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_GRID), "grid") == 0);
         assert(grid->columns == 3);
-        nk_console_grid_set_columns(grid, 0);
-        assert(grid->columns == 1);
-        nk_console_grid_set_columns(grid, 3);
 
         // An empty grid can't be focused.
         assert(!nk_console_selectable(grid));
@@ -3214,7 +3222,7 @@ int main() {
         int clicked = 0;
         nk_console_add_event_handler(grid, NK_CONSOLE_EVENT_FOCUS, test_event_counter, &focused, NULL);
         nk_console_add_event_handler(cells[5], NK_CONSOLE_EVENT_CLICKED, test_event_counter, &clicked, NULL);
-        nk_console_grid_data* grid_data = (nk_console_grid_data*)grid->data;
+        nk_console_row_data* grid_data = (nk_console_row_data*)grid->data;
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(nav->activeWidget == top_button);
 
@@ -3299,7 +3307,7 @@ int main() {
             nk_console* cell = nk_console_button(grid, "Cell");
             cell->render = &test_grid_cell_render;
         }
-        nk_console_grid_data* grid_data = (nk_console_grid_data*)grid->data;
+        nk_console_row_data* grid_data = (nk_console_row_data*)grid->data;
 
         // The last line's only cell is as wide as the cells above it.
         test_render_frame(nav, NULL, NK_KEY_NONE);
@@ -3329,6 +3337,59 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_set_active_widget() and nk_console_get_focused() look into nk_console_grid().
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_button(nav, "Top");
+        nk_console* grid = nk_console_grid(nav, 2);
+        for (int i = 0; i < 4; i++) {
+            nk_console_button(grid, "Cell");
+        }
+        int focused = 0;
+        nk_console_add_event_handler(grid->children[3], NK_CONSOLE_EVENT_FOCUS, test_event_counter, &focused, NULL);
+        nk_console_set_active_widget(grid->children[3]);
+        assert(focused == 1);
+        assert(nk_console_get_focused(nav) == grid->children[3]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == grid);
+        assert(nk_console_get_focused(nav) == grid->children[3]);
+
+        // Clicking a cell can free the cells after it.
+        nk_console_set_active_widget(grid->children[0]);
+        nk_console_add_event(grid->children[0], NK_CONSOLE_EVENT_CLICKED, &test_free_next_siblings);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(cvector_size(grid->children) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // A nk_console_grid() in the main window ignores the mouse over a window that covers it.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* button = nk_console_button(nav, "Top");
+        nk_console* grid = nk_console_grid(nav, 2);
+        nk_console_set_height(grid, 200);
+        nk_console_button(grid, "Cell");
+        nk_console_button(grid, "Cell");
+        nk_console* window = nk_console_window(nav, "Cover", nk_rect(0, 0, 300, 800), NK_WINDOW_BORDER);
+        nk_console_button(window, "Button");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_window_focus(nav);
+        for (int frame = 0; frame < 3; frame++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 200, 150 + frame);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+        }
+        assert(nk_console_window_has_focus(nav));
+        assert(nav->activeWidget == button);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(nav);
+    }
+
     // Holding down in a nk_console_grid() repeats through its lines.
     {
         nk_console* nav = nk_console_init(ctx);
@@ -3348,7 +3409,7 @@ int main() {
             nk_input_begin(ctx);
             nk_input_end(ctx);
         }
-        assert(((nk_console_grid_data*)grid->data)->activeChild == 2);
+        assert(((nk_console_row_data*)grid->data)->activeChild == 2);
         ctx->delta_time_seconds = delta;
         nk_input_begin(ctx);
         nk_input_key(ctx, NK_KEY_DOWN, nk_false);

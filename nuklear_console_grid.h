@@ -1,8 +1,10 @@
+#include "nuklear_console_row.h"
+
 #ifndef NK_CONSOLE_GRID_H__
 #define NK_CONSOLE_GRID_H__
 
 typedef struct nk_console_grid_data {
-    int activeChild; /** The index of the child that has focus within the grid. */
+    nk_console_row_data row; /** The row data. Kept first, so that the row functions work on grids. */
 } nk_console_grid_data;
 
 #if defined(__cplusplus)
@@ -16,19 +18,11 @@ extern "C" {
  * focus between the cells, and up or down leave the grid at its top and bottom lines.
  *
  * @param parent The parent of which to create the new grid.
- * @param columns The amount of columns in each line of the grid. Values below 1 are treated as 1.
+ * @param columns The amount of columns in each line of the grid.
  *
  * @return The new grid.
  */
 NK_API nk_console* nk_console_grid(nk_console* parent, int columns);
-
-/**
- * Change the amount of columns in each line of the grid.
- *
- * @param grid The grid to change.
- * @param columns The amount of columns in each line of the grid. Values below 1 are treated as 1.
- */
-NK_API void nk_console_grid_set_columns(nk_console* grid, int columns);
 
 /**
  * Render the grid and all of its children.
@@ -62,26 +56,6 @@ static int nk_console_grid_columns(nk_console* grid) {
     return grid->columns > 0 ? grid->columns : 1;
 }
 
-static nk_console* nk_console_grid_active_child(nk_console* grid) {
-    NK_ASSERT(grid != NULL);
-    NK_ASSERT(grid->data != NULL);
-
-    int numChildren = (int)cvector_size(grid->children);
-    if (numChildren == 0) {
-        return NULL;
-    }
-
-    nk_console_grid_data* data = (nk_console_grid_data*)grid->data;
-    if (data->activeChild < 0) {
-        data->activeChild = 0;
-    }
-    else if (data->activeChild >= numChildren) {
-        data->activeChild = numChildren - 1;
-    }
-
-    return grid->children[data->activeChild];
-}
-
 /**
  * Find the selectable child in the given line that is closest to the given column, preferring the left on ties.
  *
@@ -109,19 +83,25 @@ static int nk_console_grid_nearest_in_line(nk_console* grid, int line, int colum
 /**
  * Move focus to the closest selectable child in the next line going up (direction = -1) or down (direction = 1).
  *
+ * @param entering True to start from outside of the grid, false to start from the focused line.
+ *
  * @return True when focus moved within the grid, false when there is no such line and focus should leave the grid.
  *
  * @internal
  */
-static nk_bool nk_console_grid_step(nk_console* grid, int direction) {
-    if (nk_console_grid_active_child(grid) == NULL) {
+static nk_bool nk_console_grid_step(nk_console* grid, int direction, nk_bool entering) {
+    if (nk_console_row_active_child(grid) == NULL) {
         return nk_false;
     }
 
-    nk_console_grid_data* data = (nk_console_grid_data*)grid->data;
+    nk_console_row_data* data = (nk_console_row_data*)grid->data;
     int columns = nk_console_grid_columns(grid);
     int lines = ((int)cvector_size(grid->children) + columns - 1) / columns;
-    for (int line = data->activeChild / columns + direction; line >= 0 && line < lines; line += direction) {
+    int line = data->activeChild / columns;
+    if (entering) {
+        line = direction > 0 ? -1 : lines;
+    }
+    for (line += direction; line >= 0 && line < lines; line += direction) {
         int found = nk_console_grid_nearest_in_line(grid, line, data->activeChild % columns);
         if (found >= 0) {
             data->activeChild = found;
@@ -132,87 +112,16 @@ static nk_bool nk_console_grid_step(nk_console* grid, int direction) {
     return nk_false;
 }
 
-/**
- * Focus the grid's first line when entering it going down (direction = 1), or its last line when going up
- * (direction = -1), keeping the focused column where possible.
- *
- * @internal
- */
-static void nk_console_grid_enter(nk_console* grid, int direction) {
-    if (nk_console_grid_active_child(grid) == NULL) {
-        return;
-    }
-
-    nk_console_grid_data* data = (nk_console_grid_data*)grid->data;
-    int columns = nk_console_grid_columns(grid);
-    int lines = ((int)cvector_size(grid->children) + columns - 1) / columns;
-    for (int line = direction > 0 ? 0 : lines - 1; line >= 0 && line < lines; line += direction) {
-        int found = nk_console_grid_nearest_in_line(grid, line, data->activeChild % columns);
-        if (found >= 0) {
-            data->activeChild = found;
-            return;
-        }
-    }
-}
-
-/**
- * Pick the nearest selectable child to the currently active child.
- *
- * @internal
- */
-static void nk_console_grid_pick_nearest_selectable_child(nk_console* grid) {
-    if (nk_console_grid_active_child(grid) == NULL) {
-        return;
-    }
-
-    nk_console_grid_data* data = (nk_console_grid_data*)grid->data;
-    int amount = (int)cvector_size(grid->children);
-    for (int i = 1; i < amount; ++i) {
-        if (data->activeChild + i < amount && nk_console_selectable(grid->children[data->activeChild + i])) {
-            data->activeChild += i;
-            return;
-        }
-        if (data->activeChild - i >= 0 && nk_console_selectable(grid->children[data->activeChild - i])) {
-            data->activeChild -= i;
-            return;
-        }
-    }
-}
-
 static void nk_console_grid_check_left_right(nk_console* grid, nk_console* top) {
-    nk_console_grid_data* data = (nk_console_grid_data*)grid->data;
-    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
-    if (top_data->input_processed) {
-        return;
-    }
-
-    int direction = 0;
-    if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
-        direction = -1;
-    }
-    else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
-        direction = 1;
-    }
-    else {
-        return;
-    }
-
-    // Move to the next selectable child, staying within the current line.
+    nk_console_row_data* data = (nk_console_row_data*)grid->data;
     int columns = nk_console_grid_columns(grid);
-    int line = data->activeChild / columns;
-    int numChildren = (int)cvector_size(grid->children);
-    for (int i = data->activeChild + direction; i >= 0 && i < numChildren && i / columns == line; i += direction) {
-        if (nk_console_selectable(grid->children[i])) {
-            data->activeChild = i;
-            break;
-        }
-    }
-    top_data->input_processed = nk_true;
-}
+    int previous = data->activeChild;
+    nk_console_row_check_left_right(grid, top);
 
-NK_API void nk_console_grid_set_columns(nk_console* grid, int columns) {
-    NK_ASSERT(grid != NULL);
-    grid->columns = columns > 0 ? columns : 1;
+    // Stay within the current line.
+    if (data->activeChild / columns != previous / columns) {
+        data->activeChild = previous;
+    }
 }
 
 NK_API nk_console* nk_console_grid(nk_console* parent, int columns) {
@@ -228,7 +137,7 @@ NK_API nk_console* nk_console_grid(nk_console* parent, int columns) {
     grid->type = NK_CONSOLE_GRID;
     grid->render = nk_console_grid_render;
     grid->selectable = nk_true;
-    nk_console_grid_set_columns(grid, columns);
+    grid->columns = columns;
     return grid;
 }
 
@@ -236,7 +145,7 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
     NK_ASSERT(console != NULL);
     NK_ASSERT(console->data != NULL);
 
-    nk_console_grid_data* data = (nk_console_grid_data*)console->data;
+    nk_console_row_data* data = (nk_console_row_data*)console->data;
     nk_console* top = nk_console_get_top(console);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     int columns = nk_console_grid_columns(console);
@@ -254,9 +163,9 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
     // Consume directional input before children have a chance to.
     if (nk_console_is_active_widget(console)) {
         // Move off of a child that is no longer selectable, such as one that was disabled.
-        nk_console* active_child = nk_console_grid_active_child(console);
+        nk_console* active_child = nk_console_row_active_child(console);
         if (active_child != NULL && !nk_console_selectable(active_child)) {
-            nk_console_grid_pick_nearest_selectable_child(console);
+            nk_console_row_pick_nearest_selectable_child(console);
         }
 
         // Up and down move between the grid's lines through nk_console_check_up_down().
@@ -266,14 +175,14 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
 
     // Set the active widget to the active child of the grid.
     if (!console->disabled && nk_console_is_active_widget(console) && numChildren > 0) {
-        console->activeWidget = nk_console_grid_active_child(console);
+        console->activeWidget = nk_console_row_active_child(console);
     }
 
     struct nk_rect grid_bounds = nk_rect(0, 0, 0, 0);
     struct nk_rect active_bounds = nk_rect(0, 0, 0, 0);
     struct nk_input* input = &console->ctx->input;
-    for (int line_start = 0; line_start < numChildren; line_start += columns) {
-        int line_end = NK_MIN(line_start + columns, numChildren);
+    for (int line_start = 0; line_start < (int)cvector_size(console->children); line_start += columns) {
+        int line_end = NK_MIN(line_start + columns, (int)cvector_size(console->children));
 
         // Each line uses the advanced layout system, with room for every widget its children display.
         int line_widgets = 0;
@@ -297,17 +206,17 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
         nk_uint scroll_x, scroll_y;
         nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
         struct nk_rect hover_bounds = nk_rect(line_bounds.x - (float)scroll_x, line_bounds.y - (float)scroll_y, line_bounds.w, line_bounds.h);
-        if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
+        if (nk_console_selectable(console) && !nk_console_window_is_covered(top) && top_data->input_processed == nk_false &&
             line_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
             nk_input_is_mouse_hovering_rect(input, hover_bounds)) {
             nk_console_set_active_widget(console);
             int column = (int)((input->mouse.pos.x - hover_bounds.x) / hover_bounds.w * (float)columns);
             int index = line_start + NK_CLAMP(0, column, columns - 1);
-            if (index < numChildren && nk_console_selectable(console->children[index])) {
+            if (index < line_end && nk_console_selectable(console->children[index])) {
                 data->activeChild = index;
             }
             if (!console->disabled) {
-                console->activeWidget = nk_console_grid_active_child(console);
+                console->activeWidget = nk_console_row_active_child(console);
             }
         }
 
@@ -315,8 +224,8 @@ NK_API struct nk_rect nk_console_grid_render(nk_console* console) {
             active_bounds = line_bounds;
         }
 
-        // Render the children in the line.
-        for (int i = line_start; i < line_end; ++i) {
+        // Render the children in the line. Clicking a child can free others, so check the size each time.
+        for (int i = line_start; i < line_end && i < (int)cvector_size(console->children); ++i) {
             nk_console* child = console->children[i];
 
             // Keep the cell of a hidden child empty, so the other cells stay in place.
