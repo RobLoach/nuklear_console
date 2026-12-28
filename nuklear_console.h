@@ -84,7 +84,6 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
-    NK_CONSOLE_BREADCRUMB,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -159,7 +158,7 @@ typedef struct nk_console_top_data {
     nk_bool input_processed; /** Whether or not user input has been processed. */
     nk_bool scrollbar_hidden; /** True when the content fits, so the scrollbar is hidden. @see nk_console_render_window() */
     nk_console* scroll_to_widget; /** When set, the render loop scrolls the window to this widget's bounds. @see nk_console_set_active_parent() */
-    nk_console* breadcrumb; /** When set, the breadcrumb header rendered above the active parent's widgets. @see nk_console_set_breadcrumb() */
+    nk_bool breadcrumb; /** Whether to show the path to the active parent above its widgets. @see nk_console_set_breadcrumb() */
 
     /**
      * Message queue that is to be shown.
@@ -314,6 +313,13 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console);
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num);
 /** Return the number of gamepads polled each frame. */
 NK_API int nk_console_get_gamepad_num(nk_console* console);
+/**
+ * Show or hide the path to the active parent, like "Options > Video", above its widgets. It isn't shown at the top level. Defaults to nk_false.
+ *
+ * @param console Any widget within the console family.
+ * @param show Whether to show the breadcrumb.
+ */
+NK_API void nk_console_set_breadcrumb(nk_console* console, nk_bool show);
 /** Set the tooltip string shown when @p widget is focused. The string is copied. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 /** Replace the label of @p widget with a copy of @p label; pass -1 for @p label_length to auto-detect. */
@@ -523,7 +529,6 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #endif
 
 #define NK_CONSOLE_HEADER_ONLY
-#include "nuklear_console_breadcrumb.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -810,7 +815,6 @@ static nk_bool nk_console_string_set(char** string, const char* text, int length
     return nk_true;
 }
 
-#include "nuklear_console_breadcrumb.h"
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
@@ -1476,7 +1480,6 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
-        case NK_CONSOLE_BREADCRUMB: return "breadcrumb";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -1759,6 +1762,59 @@ static void nk_console_update_drag_scroll(nk_console* console, nk_console_top_da
 }
 
 /**
+ * Displays the labels of the active parent and its ancestors, when enabled.
+ *
+ * When it's too long to fit, the outermost labels are replaced with an ellipsis, so the current screen stays visible.
+ *
+ * @param console The top-level console widget.
+ */
+static void nk_console_render_breadcrumb(nk_console* console) {
+    nk_console* widget = nk_console_active_parent(console);
+    if (!nk_console_window_main_data(console)->breadcrumb || widget == console) {
+        return;
+    }
+
+    struct nk_context* ctx = console->ctx;
+    const struct nk_user_font* font = ctx->style.font;
+    nk_layout_row_dynamic(ctx, 0, 1);
+    float available = nk_layout_widget_bounds(ctx).w - ctx->style.text.padding.x * 2.0f;
+    available -= font->width(font->userdata, font->height, "... > ", 6);
+
+    // Fill the buffer from its end while walking up. Each label is followed by a separator, the last of which isn't displayed.
+    char path[256];
+    const int size = (int)sizeof(path);
+    const int end = size - 3;
+    int start = size;
+    for (; widget != console; widget = widget->parent) {
+        int length = widget->label == NULL ? 0 : (widget->label_length > 0 ? widget->label_length : nk_strlen(widget->label));
+        if (length == 0) {
+            continue;
+        }
+
+        // The active parent is always displayed, even when it gets cut off. Leave room for the ellipsis.
+        nk_bool first = start == size;
+        if (first) {
+            length = NK_MIN(length, end - 6);
+        }
+        int next = start - 3 - length;
+        if (next >= 6) {
+            NK_MEMCPY(path + next, widget->label, (nk_size)length);
+            NK_MEMCPY(path + next + length, " > ", 3);
+        }
+        if (!first && (next < 6 || font->width(font->userdata, font->height, path + next, end - next) > available)) {
+            start -= 6;
+            NK_MEMCPY(path + start, "... > ", 6);
+            break;
+        }
+        start = next;
+    }
+
+    if (start < end) {
+        nk_text(ctx, path + start, end - start, NK_TEXT_LEFT);
+    }
+}
+
+/**
  * Renders the top-level console: processes input, renders children, and handles post-render events.
  *
  * @param console The top-level console widget to render.
@@ -1782,11 +1838,7 @@ static void nk_console_render_top(nk_console* console) {
     }
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
-
-    // Display the breadcrumb header above the active parent's widgets.
-    if (data->breadcrumb != NULL) {
-        nk_console_render(data->breadcrumb);
-    }
+    nk_console_render_breadcrumb(console);
 
     if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);
@@ -2097,9 +2149,6 @@ NK_API void nk_console_free(nk_console* console) {
         if (top_data->scroll_to_widget == console) {
             top_data->scroll_to_widget = NULL;
         }
-        if (top_data->breadcrumb == console) {
-            top_data->breadcrumb = NULL;
-        }
         if (top_data->tooltip_last != NULL && top_data->tooltip_last == console->tooltip) {
             top_data->tooltip_last = NULL;
         }
@@ -2164,11 +2213,6 @@ NK_API void nk_console_free(nk_console* console) {
         // Free the top data.
         if (console->type == NK_CONSOLE_PARENT || console->type == NK_CONSOLE_WINDOW) {
             nk_console_top_data* data = (nk_console_top_data*)console->data;
-            if (data->breadcrumb != NULL) {
-                nk_console* breadcrumb = data->breadcrumb;
-                data->breadcrumb = NULL;
-                nk_console_free(breadcrumb);
-            }
             if (data->messages != NULL) {
                 cvector_free(data->messages);
                 data->messages = NULL;
@@ -2308,6 +2352,10 @@ NK_API int nk_console_get_gamepad_num(nk_console* console) {
     nk_console_top_data* data = (nk_console_top_data*)top->data;
     NK_ASSERT(data != NULL);
     return data->gamepad_num;
+}
+
+NK_API void nk_console_set_breadcrumb(nk_console* console, nk_bool show) {
+    nk_console_window_main_data(console)->breadcrumb = show;
 }
 
 NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
