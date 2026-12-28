@@ -3257,6 +3257,10 @@ int main() {
         int consumed = 0;
         assert(nk_console_text_view_wrap(font, "quick brown", 11, word_width * 1.5f, &consumed) == 5);
         assert(consumed == 6);
+        assert(nk_console_text_view_wrap(font, "quick brown", 11, word_width, &consumed) == 5);
+        assert(consumed == 6);
+        assert(nk_console_text_view_wrap(font, "the quick brown", 15, word_width * 1.9f, &consumed) == 9);
+        assert(consumed == 10);
         assert(nk_console_text_view_wrap(font, "quick", 5, word_width * 0.5f, &consumed) < 5);
         assert(consumed > 0 && consumed < 5);
         assert(nk_console_text_view_wrap(font, "quick", 5, 0.0f, &consumed) == 1);

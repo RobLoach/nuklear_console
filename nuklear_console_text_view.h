@@ -81,6 +81,9 @@ static int nk_console_text_view_wrap(const struct nk_user_font* font, const char
         if (glyph_len <= 0) {
             glyph_len = 1;
         }
+        if (text[i] == ' ') {
+            last_space = i;
+        }
         float glyph_width = font->width(font->userdata, font->height, text + i, glyph_len);
         if (i > 0 && line_width + glyph_width > width) {
             // Break at the last space, dropping it, or mid-word when there isn't one.
@@ -89,9 +92,6 @@ static int nk_console_text_view_wrap(const struct nk_user_font* font, const char
                 return last_space;
             }
             break;
-        }
-        if (text[i] == ' ') {
-            last_space = i;
         }
         line_width += glyph_width;
         i += glyph_len;
