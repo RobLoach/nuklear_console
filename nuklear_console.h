@@ -1061,7 +1061,7 @@ NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {
     }
 
     // A scroll group remembers its focused widget, which is only focused while the group is.
-    if (parent->type == NK_CONSOLE_SCROLL_GROUP && parent->parent != NULL) {
+    if (parent->type == NK_CONSOLE_SCROLL_GROUP) {
         return nk_console_is_active_widget(parent);
     }
     return nk_console_window_has_focus(nk_console_get_top(widget));

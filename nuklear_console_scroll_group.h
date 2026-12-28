@@ -135,11 +135,7 @@ static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
         data->scroll_y = 0;
     }
 
-    if (group->disabled) {
-        nk_widget_disable_begin(ctx);
-    }
-
-    if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, group->label != NULL ? group->label : "", flags)) {
+    if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, "scroll_group", flags)) {
         struct nk_panel* layout = ctx->current->layout;
         struct nk_input* input = &ctx->input;
         nk_bool mouse_moved = nk_input_is_mouse_moved(input) && !nk_console_window_is_covered(top) && nk_input_is_mouse_hovering_rect(input, layout->clip);
@@ -155,15 +151,13 @@ static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
             nk_bool style_pushed = nk_console_style_begin(child, &saved_style);
 
             // If the group is disabled, then temporarily disable the child when rendering.
-            struct nk_rect child_bounds;
+            nk_bool child_disabled = child->disabled;
             if (group->disabled) {
-                nk_bool child_disabled = child->disabled;
                 child->disabled = nk_true;
-                child_bounds = child->render(child);
-                child->disabled = child_disabled;
             }
-            else {
-                child_bounds = child->render(child);
+            struct nk_rect child_bounds = child->render(child);
+            if (group->disabled) {
+                child->disabled = child_disabled;
             }
 
             nk_console_style_end(child, &saved_style, style_pushed);
@@ -214,10 +208,6 @@ static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
         nk_console_check_up_down(focused);
     }
 
-    if (group->disabled) {
-        nk_widget_disable_end(ctx);
-    }
-
     // Moving within the group scrolls the group itself, so have the window show the whole group.
     if (top_data->scroll_to_widget != NULL && nk_console_is_within(top_data->scroll_to_widget, group)) {
         top_data->scroll_to_widget = group;
@@ -235,7 +225,7 @@ NK_API nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible)
         return NULL;
     }
     nk_zero(data, sizeof(nk_console_scroll_group_data));
-    data->rows_visible = rows_visible < 0 ? 0 : rows_visible;
+    data->rows_visible = rows_visible;
 
     nk_console* group = nk_console_label(parent, NULL);
     if (group == NULL) {
