@@ -2178,10 +2178,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 // A context menu's parent is the widget it was opened from, so leave to the widget's parent instead.
-                nk_console* destination = parent;
-                if (console->type == NK_CONSOLE_CONTEXT_MENU && parent->parent != NULL) {
-                    destination = parent->parent;
-                }
+                nk_console* destination = console->type == NK_CONSOLE_CONTEXT_MENU ? parent->parent : parent;
                 while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE || destination->type == NK_CONSOLE_TABS)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
@@ -2408,7 +2405,7 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
 
     // Leaving a context menu returns focus to the widget it was opened from.
     nk_console* target = leaving_parent;
-    if (leaving_parent->type == NK_CONSOLE_CONTEXT_MENU && leaving_parent->parent != NULL) {
+    if (leaving_parent->type == NK_CONSOLE_CONTEXT_MENU) {
         target = leaving_parent->parent;
     }
     else {

@@ -3637,11 +3637,11 @@ int main() {
         assert(nk_console_active_parent(nav) == menu);
         test_tap_key(nav, NK_KEY_DOWN, nk_false);
         assert(menu->activeWidget == delete_action);
-        nk_console_context_menu_close(menu);
+        nk_console_navigate_back(menu);
         assert(nk_console_active_parent(nav) == nav);
         assert(nk_console_context_menu_open(item) == nk_true);
         assert(menu->activeWidget == rename);
-        nk_console_context_menu_close(menu);
+        nk_console_navigate_back(menu);
 
         // Right-clicking in the window opens the focused widget's context menu.
         nk_input_begin(ctx);
@@ -3731,14 +3731,7 @@ int main() {
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         assert(nk_console_tree_expanded(tree));
         assert(nk_console_active_parent(nav) == holder_menu);
-
-        // Closing a menu that isn't open leaves the user where they are.
-        nk_console_context_menu_close(holder_menu);
-        assert(nk_console_active_parent(nav) == nav);
-        nk_console_set_active_widget(row);
-        nk_console_set_disabled(right, nk_false);
-        nk_console_context_menu_close(holder_menu);
-        assert(nav->activeWidget == row);
+        nk_console_navigate_back(holder_menu);
 
         // List views handle their own input, but still open their context menu.
         nk_console* list = nk_console_list_view(nav, "context_list", 3, 5, &list_view_get_label);

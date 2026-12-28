@@ -37,20 +37,13 @@ NK_API nk_console* nk_console_context_menu(nk_console* widget);
 NK_API nk_console* nk_console_context_menu_get_target(nk_console* widget);
 
 /**
- * Open the context menu attached to @p widget, focusing its first action.
+ * Open the context menu attached to @p widget, focusing its first action. Leave it with nk_console_navigate_back().
  *
  * @param widget The widget whose context menu to open.
  *
  * @return nk_true if the menu was opened, nk_false when @p widget has no context menu, or no actions to choose from.
  */
 NK_API nk_bool nk_console_context_menu_open(nk_console* widget);
-
-/**
- * Close the given context menu, returning focus to the widget it was opened from. Does nothing when it isn't open.
- *
- * @param menu The context menu to close.
- */
-NK_API void nk_console_context_menu_close(nk_console* menu);
 
 /**
  * Open @p widget's context menu when the context menu button, key or right-click is pressed.
@@ -109,7 +102,6 @@ NK_API nk_console* nk_console_context_menu(nk_console* widget) {
     nk_zero(menu, sizeof(nk_console));
     menu->type = NK_CONSOLE_CONTEXT_MENU;
     menu->ctx = widget->ctx;
-    menu->alignment = NK_TEXT_LEFT;
     menu->parent = widget;
     menu->visible = nk_true;
     menu->style_inherits = nk_true;
@@ -141,19 +133,6 @@ NK_API nk_bool nk_console_context_menu_open(nk_console* widget) {
     return nk_true;
 }
 
-NK_API void nk_console_context_menu_close(nk_console* menu) {
-    NK_ASSERT(menu != NULL);
-    NK_ASSERT(menu->type == NK_CONSOLE_CONTEXT_MENU);
-
-    // Only leave the menu when it, or a widget within it, is being displayed.
-    for (nk_console* p = nk_console_active_parent(menu); p != NULL; p = p->parent) {
-        if (p == menu) {
-            nk_console_navigate_back(menu);
-            return;
-        }
-    }
-}
-
 NK_API nk_bool nk_console_context_menu_check(nk_console* widget) {
     NK_ASSERT(widget != NULL);
     if (widget->context_menu == NULL || widget->disabled) {
@@ -164,11 +143,7 @@ NK_API nk_bool nk_console_context_menu_check(nk_console* widget) {
     nk_bool pushed = nk_console_button_pushed(widget, NK_CONSOLE_CONTEXT_MENU_BUTTON) ||
                      nk_input_is_key_released(&ctx->input, NK_CONSOLE_KEY_CONTEXT_MENU) ||
                      (nk_input_is_mouse_released(&ctx->input, NK_BUTTON_RIGHT) && ctx->current != NULL && nk_window_is_hovered(ctx) && !nk_console_window_is_covered(nk_console_get_top(widget)));
-    if (!pushed) {
-        return nk_false;
-    }
-
-    return nk_console_context_menu_open(widget);
+    return pushed && nk_console_context_menu_open(widget);
 }
 
 #if defined(__cplusplus)
