@@ -70,18 +70,15 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
     // Pick the colours from the checkbox style, so themes apply. The normal background is already the focused one.
     const struct nk_style_toggle* style = &ctx->style.checkbox;
     const struct nk_user_font* font = ctx->style.font;
-    struct nk_color background_color = nk_rgb_factor(nk_console_toggle_item_color(&style->normal, style->border_color), style->color_factor);
-    struct nk_color cursor_color = nk_rgb_factor(nk_console_toggle_item_color(focused ? &style->cursor_hover : &style->cursor_normal, style->border_color), style->color_factor);
-    struct nk_color border_color = nk_rgb_factor(style->border_color, style->color_factor);
-
-    // Fill the switch with whichever colour stands out the most when it's on, as the cursor may be darker than its background.
     struct nk_color window_color = nk_console_toggle_item_color(&ctx->style.window.fixed_background, ctx->style.window.background);
-    if (nk_console_toggle_contrast(background_color, window_color) > nk_console_toggle_contrast(cursor_color, window_color)) {
-        struct nk_color swap = background_color;
-        background_color = cursor_color;
-        cursor_color = swap;
-    }
     struct nk_color text_color = nk_rgb_factor(focused ? style->text_hover : style->text_normal, style->color_factor);
+    struct nk_color switch_color = nk_rgb_factor(nk_console_toggle_item_color(focused ? &style->cursor_hover : &style->cursor_normal, style->text_normal), style->color_factor);
+
+    // Themes may have a cursor that's hard to see on the window, so use the checkbox's background when that stands out more.
+    struct nk_color background_color = nk_rgb_factor(nk_console_toggle_item_color(&style->normal, window_color), style->color_factor);
+    if (nk_console_toggle_contrast(background_color, window_color) > nk_console_toggle_contrast(switch_color, window_color)) {
+        switch_color = background_color;
+    }
 
     // The switch is twice as wide as it is tall, aligned to the right.
     float height = NK_MIN(font->height, bounds.h);
@@ -95,19 +92,17 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
         nk_draw_text(canvas, label_bounds, label, nk_strlen(label), font, style->text_background, text_color);
     }
 
-    // Track: a bordered pill, filled when on, or only outlined when off.
-    nk_fill_rect(canvas, track, track.h / 2.0f, border_color);
-    struct nk_rect inner = nk_rect(track.x + style->border, track.y + style->border, track.w - style->border * 2, track.h - style->border * 2);
-    nk_fill_rect(canvas, inner, inner.h / 2.0f, cursor_color);
+    // Track: a pill, filled when on, or only outlined when off.
+    nk_fill_rect(canvas, track, track.h / 2.0f, switch_color);
     if (!*active) {
-        nk_fill_rect(canvas, nk_rect(inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2), inner.h / 2.0f - 1, background_color);
+        nk_fill_rect(canvas, nk_shrink_rect(track, NK_MAX(style->border, 1.0f)), track.h / 2.0f - 1, window_color);
     }
 
     // Knob: a circle that slides to the right when on.
-    float inset = style->padding.y;
-    float knob_size = NK_MAX(0.0f, inner.h - inset * 2);
-    float knob_x = *active ? inner.x + inner.w - inset - knob_size : inner.x + inset;
-    nk_fill_circle(canvas, nk_rect(knob_x, inner.y + inset, knob_size, knob_size), *active ? background_color : cursor_color);
+    float inset = style->border + style->padding.y;
+    float knob_size = NK_MAX(0.0f, track.h - inset * 2);
+    float knob_x = *active ? track.x + track.w - inset - knob_size : track.x + inset;
+    nk_fill_circle(canvas, nk_rect(knob_x, track.y + inset, knob_size, knob_size), *active ? window_color : switch_color);
 
     return clicked;
 }

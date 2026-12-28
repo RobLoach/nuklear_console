@@ -336,26 +336,31 @@ int main() {
         assert(checkbox != NULL);
     }
 
-    // The switch is filled with the colour that stands out from the window when it's on, whether the style's cursor is dark or bright.
-    for (int i = 0; i < 4; ++i) {
-        nk_bool on = i % 2 == 0;
+    // The switch is solid when on, and hollow when off, whatever the theme's colours, or whether it's focused or disabled.
+    for (int i = 0; i < 16; ++i) {
+        nk_bool on = i & 1;
         nk_console* nav = nk_console_init(ctx);
-        nk_console_toggle(nav, "Toggle", &on);
+        nk_console_set_disabled(nk_console_toggle(nav, "Toggle", &on), (i & 2) != 0);
         struct nk_style style = ctx->style;
-        struct nk_color bright = nk_rgb(250, 250, 250);
-        ctx->style.window.fixed_background = nk_style_item_color(nk_rgb(10, 10, 10));
-        ctx->style.checkbox.normal = ctx->style.checkbox.hover = ctx->style.checkbox.active = nk_style_item_color(i < 2 ? bright : nk_rgb(20, 20, 20));
-        ctx->style.checkbox.cursor_normal = ctx->style.checkbox.cursor_hover = nk_style_item_color(i < 2 ? nk_rgb(20, 20, 20) : bright);
+        struct nk_color window = i & 4 ? nk_rgb(240, 240, 240) : nk_rgb(45, 45, 45);
+        ctx->style.window.fixed_background = nk_style_item_color(window);
+        ctx->style.checkbox.normal = ctx->style.checkbox.hover = nk_style_item_color(i & 8 ? nk_rgb(100, 100, 100) : window);
+        ctx->style.checkbox.cursor_normal = ctx->style.checkbox.cursor_hover = nk_style_item_color(i & 8 ? window : nk_rgb(100, 100, 100));
         nk_input_begin(ctx);
         nk_input_end(ctx);
-        nk_console_render_window(nav, "toggle_colors", nk_rect(0, 0, 300, 400), NK_WINDOW_TITLE);
+        nk_console_render_window(nav, "toggle_colors", nk_rect(0, 0, 300, 400), 0);
 
-        // The knob is the only circle, and stands out from the track.
+        // The knob is the only circle, drawn over the track.
+        struct nk_color track = window;
         int knobs = 0;
         const struct nk_command* cmd;
         nk_foreach(cmd, ctx) {
-            if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
-                assert((((const struct nk_command_circle_filled*)cmd)->color.r == bright.r) == !on);
+            if (cmd->type == NK_COMMAND_RECT_FILLED) {
+                track = ((const struct nk_command_rect_filled*)cmd)->color;
+            }
+            else if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
+                assert((track.r == window.r) == !on);
+                assert((((const struct nk_command_circle_filled*)cmd)->color.r == window.r) == on);
                 knobs++;
             }
         }
