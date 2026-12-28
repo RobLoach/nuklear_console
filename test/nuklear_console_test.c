@@ -2604,6 +2604,22 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Selecting a sidebar's item can free all of its items.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* sidebar = nk_console_sidebar(nav);
+        nk_console_add_event(sidebar, NK_CONSOLE_EVENT_CHANGED, &test_free_children);
+        for (int hide = 0; hide < 2; hide++) {
+            nk_console* item = nk_console_sidebar_item(sidebar, "A");
+            nk_console_sidebar_item(sidebar, "B");
+            test_render_frame(nav, NULL, NK_KEY_NONE);
+            item->visible = !hide;
+            test_tap_key(nav, NK_KEY_DOWN, nk_false);
+            assert(nk_console_sidebar_get_selected_item(sidebar) == NULL);
+        }
+        nk_console_free(nav);
+    }
+
     // A sidebar fills the window's height, without making the window scroll.
     {
         nk_console* nav = nk_console_init(ctx);

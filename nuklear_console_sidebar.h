@@ -299,6 +299,11 @@ static void nk_console_sidebar_render_detail(nk_console* sidebar) {
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
     nk_console* item = data->selected;
 
+    // Selecting an item can free all of them.
+    if (item == NULL) {
+        return;
+    }
+
     nk_flags flags = data->detail_overflow ? 0 : (nk_flags)NK_WINDOW_NO_SCROLLBAR;
     if (!nk_group_scrolled_offset_begin(ctx, &data->detail_scroll_x, &data->detail_scroll_y, "sidebar_detail", flags)) {
         return;
@@ -372,6 +377,9 @@ static struct nk_rect nk_console_sidebar_render(nk_console* sidebar) {
         nk_console_sidebar_switch(sidebar, first);
     }
     nk_console* item = data->selected;
+    if (item == NULL) {
+        return nk_rect(0, 0, 0, 0);
+    }
 
     // Focus can only be on the item's widgets while the Sidebar is focused, and the item has a widget to focus.
     nk_bool active = nk_console_is_active_widget(sidebar) && !sidebar->disabled;
