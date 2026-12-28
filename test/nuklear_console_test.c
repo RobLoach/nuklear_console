@@ -3502,6 +3502,35 @@ int main() {
         nk_console_free(menu);
     }
 
+    // Home/End are left to a property that's being typed into.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        int property_value = 5;
+        nk_console* property = nk_console_property_int(menu, NULL, 0, &property_value, 10, 1, 1);
+        nk_console* last = nk_console_button(menu, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        struct nk_window* win = nk_window_find(ctx, "tap_test");
+        win->flags &= ~(nk_flags)NK_WINDOW_ROM; // Left behind by the window freed between frames above.
+        for (int x = 240; x < 280 && !win->property.active; x += 4) {
+            test_click(menu, x, 40);
+        }
+        assert(win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == property);
+        assert(win->property.active);
+
+        // Once done typing, End moves again.
+        test_tap_key(menu, NK_KEY_ENTER, nk_false);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(!win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == last);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(menu);
+    }
+
     // nk_console_window()
     {
         nk_console* nav = nk_console_init(ctx);

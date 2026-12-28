@@ -1321,7 +1321,7 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
 
         // Home/End/PageUp/PageDown are left to an active text edit, like the textedit widget or a property being typed into.
         const struct nk_input* input = &top->ctx->input;
-        nk_bool editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && top->ctx->current->edit.active);
+        nk_bool editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && (top->ctx->current->edit.active || top->ctx->current->property.active));
         nk_bool home = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_START) || nk_input_is_key_released(input, NK_KEY_TEXT_START));
         nk_bool end = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_END) || nk_input_is_key_released(input, NK_KEY_TEXT_END));
         nk_bool page_up = !editing && nk_input_is_key_released(input, NK_KEY_SCROLL_UP);
