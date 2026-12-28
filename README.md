@@ -155,7 +155,6 @@ nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_co
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
 nk_console* nk_console_context_menu(nk_console* widget);
 nk_console* nk_console_cycle(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
-void nk_console_cycle_set_wrap(nk_console* cycle, nk_bool wrap);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);

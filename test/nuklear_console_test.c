@@ -552,7 +552,6 @@ int main() {
         assert(nk_console_selectable(cycle));
         assert(cycle->children == NULL);
         assert(cycle->columns == 2);
-        assert(nk_console_cycle_get_wrap(cycle) == nk_false);
         nk_console_add_event_handler(cycle, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
         test_render_frame(cycles, NULL, NK_KEY_NONE);
         assert(cycles->activeWidget == cycle);
@@ -571,32 +570,19 @@ int main() {
         assert(changed == 3);
         assert(nk_console_active_parent(cycles) == cycles);
 
-        // Without wrapping, it stops at the ends, without firing the changed event.
+        // Stepping past the ends wraps around.
         test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
-        test_tap_key(cycles, NK_KEY_ENTER, nk_false);
-        assert(value_cycle == 2);
-        assert(changed == 3);
-        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
-        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
-        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
         assert(value_cycle == 0);
+        assert(changed == 4);
+        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
+        assert(value_cycle == 2);
         assert(changed == 5);
-
-        // With wrapping, it goes around both ends.
-        nk_console_cycle_set_wrap(cycle, nk_true);
-        assert(nk_console_cycle_get_wrap(cycle) == nk_true);
-        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
-        assert(value_cycle == 2);
-        assert(changed == 6);
-        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
-        assert(value_cycle == 0);
-        assert(changed == 7);
 
         // Disabled cycles ignore input.
         nk_console_set_disabled(cycle, nk_true);
         test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
-        assert(value_cycle == 0);
-        assert(changed == 7);
+        assert(value_cycle == 2);
+        assert(changed == 5);
         nk_console_set_disabled(cycle, nk_false);
 
         // Out of range selections are clamped, and a NULL selection is allowed.
@@ -609,7 +595,6 @@ int main() {
         assert(nk_console_cycle(cycles, "Unbound", "A|B|C", '|', NULL) != NULL);
 
         // A selection changed to be out of range afterwards can still be stepped back into range.
-        nk_console_cycle_set_wrap(cycle, nk_false);
         nk_console_set_active_widget(cycle);
         value_cycle = 10;
         test_tap_key(cycles, NK_KEY_LEFT, nk_false);
@@ -617,9 +602,6 @@ int main() {
         value_cycle = -10;
         test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
         assert(value_cycle == 1);
-        value_cycle = 10;
-        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
-        assert(value_cycle == 2);
 
         // NULL items and NULL labels render without crashing.
         static int value_empty = 4;
