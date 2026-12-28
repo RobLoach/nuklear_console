@@ -125,8 +125,6 @@ nk_console* nk_console_input_key(nk_console* parent, const char* label, nk_rune*
 nk_console* nk_console_input_mouse(nk_console* parent, const char* label, enum nk_buttons* out_mouse_button);
 nk_console* nk_console_key_value(nk_console* parent, const char* key, const char* value);
 void nk_console_key_value_set_value(nk_console* widget, const char* value);
-const char* nk_console_key_value_get_value(nk_console* widget);
-void nk_console_key_value_set_ratio(nk_console* widget, float key_ratio);
 nk_console* nk_console_knob_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_knob_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
 nk_console* nk_console_label(nk_console* parent, const char* text);

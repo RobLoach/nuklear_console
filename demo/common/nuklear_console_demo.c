@@ -695,8 +695,6 @@ static void nuklear_console_demo_data(struct nk_console* gallery, struct nk_imag
         nk_console_key_value(stats, "Version", "1.2.0");
         nk_console_key_value(stats, "Playtime", "14h");
         nk_console_key_value(stats, "Deaths", "1,337");
-        nk_console_key_value(stats, "Left Aligned", "Value")->alignment = NK_TEXT_LEFT;
-        nk_console_key_value_set_ratio(nk_console_key_value(stats, "Narrow Key", "Wide Value"), 0.25f);
         nk_console_demo_back(stats);
     }
 
