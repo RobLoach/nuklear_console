@@ -108,18 +108,11 @@ static void nk_console_confirm_close(nk_console* confirm) {
     data->return_parent = NULL;
     data->return_widget = NULL;
 
-    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
-    nk_console_set_active_parent(return_parent);
-    top_data->input_processed = nk_true;
-
     // Restore focus to the widget that was focused, as long as it's still there.
-    for (size_t i = 0; i < cvector_size(return_parent->children); ++i) {
-        if (return_parent->children[i] == return_widget) {
-            nk_console_set_active_widget(return_widget);
-            top_data->scroll_to_widget = return_widget;
-            break;
-        }
+    if (return_widget != NULL && nk_console_confirm_exists(return_parent, return_widget)) {
+        nk_console_set_active_widget(return_widget);
     }
+    nk_console_set_active_parent(return_parent);
 }
 
 /**
