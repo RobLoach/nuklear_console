@@ -17,8 +17,8 @@ extern "C" {
  * Add a card widget to @p parent: a tall, selectable tile with a title and a subtitle line below it.
  *
  * A card is a button, so clicking it triggers NK_CONSOLE_EVENT_CLICKED, and widgets added to it make up a menu
- * that is shown when it is clicked. The button functions work on cards too: nk_console_button_set_image() displays an
- * image on the left side, scaled to a square as tall as the card's content.
+ * that is shown when it is clicked. nk_console_button_set_image() displays an image on the left side, scaled to a
+ * square as tall as the card's content. Symbols set with nk_console_button_set_symbol() aren't displayed.
  * Use nk_console_set_height() to change how tall the card is.
  *
  * @param parent Where the card should be placed.

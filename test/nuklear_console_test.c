@@ -963,7 +963,7 @@ int main() {
         nk_console_card_set_subtitle(card, NULL);
         assert(nk_console_card_get_subtitle(card) == NULL);
 
-        // The button functions work on cards.
+        // Cards can have an image, like buttons.
         nk_console* image_card = nk_console_card(console, "Slot 2", "1h 05m - Cave");
         nk_console_button_set_image(image_card, pntr_image_nk(image_value));
         assert(nk_console_button_get_image(image_card).handle.ptr == pntr_image_nk(image_value).handle.ptr);
