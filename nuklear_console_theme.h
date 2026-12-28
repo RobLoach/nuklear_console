@@ -105,9 +105,8 @@ static nk_console* nk_console_theme_add(nk_console* parent, const char* label, c
     }
 
     if (selected != NULL && count > 0) {
-        *selected = initial < 0 ? 0 : (initial >= count ? count - 1 : initial);
-        theme->label = theme->children[*selected + 1]->label;
-        theme->label_length = theme->children[*selected + 1]->label_length;
+        *selected = initial;
+        nk_console_combobox_apply_selected(theme);
     }
 
     nk_console_add_event_handler(theme, NK_CONSOLE_EVENT_CHANGED, changed, (void*)schemes, NULL);
