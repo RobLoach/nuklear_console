@@ -99,22 +99,17 @@ static void nk_console_confirm_close(nk_console* confirm) {
 
     // Fall back to the dialog's parent when it was made active without nk_console_confirm_show(), or when the parent
     // to return to was freed while the dialog was shown. A widget without children took a freed parent's address.
-    nk_console* top = nk_console_get_top(confirm);
+    // Don't return to another dialog that was answered in the meantime either.
     nk_console* return_parent = data->return_parent;
-    if (return_parent == NULL || !nk_console_confirm_exists(top, return_parent) || return_parent->children == NULL) {
+    if (!nk_console_confirm_exists(nk_console_get_top(confirm), return_parent) || return_parent->children == NULL ||
+        (return_parent->type == NK_CONSOLE_CONFIRM && ((nk_console_confirm_data*)return_parent->data)->return_parent == NULL)) {
         return_parent = confirm->parent;
     }
-    // Don't return to another dialog that was answered in the meantime.
-    else if (return_parent->type == NK_CONSOLE_CONFIRM && ((nk_console_confirm_data*)return_parent->data)->return_parent == NULL) {
-        return_parent = confirm->parent;
-    }
-    nk_console* return_widget = data->return_widget;
     data->return_parent = NULL;
-    data->return_widget = NULL;
 
-    // Restore focus to the widget that was focused, as long as it's still there.
-    if (return_widget != NULL && nk_console_confirm_exists(return_parent, return_widget)) {
-        nk_console_set_active_widget(return_widget);
+    // Restore focus to the widget that was focused, as long as it's still there. Going back focused the dialog instead.
+    if (nk_console_confirm_exists(return_parent, data->return_widget)) {
+        nk_console_set_active_widget(data->return_widget);
     }
     nk_console_set_active_parent(return_parent);
 }
@@ -156,10 +151,8 @@ NK_API void nk_console_confirm_show(nk_console* confirm) {
     data->return_parent = active_parent;
     data->return_widget = active_parent->activeWidget;
 
-    // Focus the No button, so that accidentally confirming takes a deliberate move.
-    nk_console* row = data->no->parent;
-    ((nk_console_row_data*)row->data)->activeChild = nk_console_get_widget_index(data->no);
-    nk_console_set_active_widget(row);
+    // Focus the No button, so that confirming takes a deliberate move.
+    nk_console_set_active_widget(data->no);
 
     // Switch to the dialog, consuming the input that showed it.
     nk_console_set_active_parent(confirm);
@@ -172,7 +165,6 @@ NK_API void nk_console_confirm_show(nk_console* confirm) {
 
 NK_API void nk_console_confirm_onclick(nk_console* widget, void* confirm) {
     NK_UNUSED(widget);
-    NK_ASSERT(confirm != NULL);
     nk_console_confirm_show((nk_console*)confirm);
 }
 
@@ -210,7 +202,6 @@ NK_API nk_console* nk_console_confirm(nk_console* parent, const char* text, cons
         nk_console_add_event_handler(data->no, NK_CONSOLE_EVENT_CLICKED, on_no, user_data, NULL);
     }
     nk_console_row_end(row);
-    nk_console_set_active_widget(row);
 
     return confirm;
 }
