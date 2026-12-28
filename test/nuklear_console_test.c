@@ -249,28 +249,6 @@ static struct nk_rect test_cycle_render(nk_console* widget) {
 }
 
 /**
- * Render frames that move the mouse to the given position and click the left button there.
- */
-static void test_click_at(nk_console* console, float x, float y) {
-    struct nk_context* ctx = console->ctx;
-    nk_input_begin(ctx);
-    nk_input_motion(ctx, (int)x, (int)y);
-    nk_input_end(ctx);
-    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-    test_end_frame(ctx);
-    nk_input_begin(ctx);
-    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_true);
-    nk_input_end(ctx);
-    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-    test_end_frame(ctx);
-    nk_input_begin(ctx);
-    nk_input_button(ctx, NK_BUTTON_LEFT, (int)x, (int)y, nk_false);
-    nk_input_end(ctx);
-    nk_console_render_window(console, "click_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-    test_end_frame(ctx);
-}
-
-/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -631,17 +609,17 @@ int main() {
         float middle = bounds.y + bounds.h / 2;
 
         // The right arrow steps forwards.
-        test_click_at(cycles, bounds.x + bounds.w - bounds.h / 2, middle);
+        test_click(cycles, (int)(bounds.x + bounds.w - bounds.h / 2), (int)middle);
         assert(value_click == 2);
         assert(changed == 1);
 
         // The left arrow steps backwards.
-        test_click_at(cycles, bounds.x + bounds.h / 2, middle);
+        test_click(cycles, (int)(bounds.x + bounds.h / 2), (int)middle);
         assert(value_click == 1);
         assert(changed == 2);
 
         // The value steps forwards.
-        test_click_at(cycles, bounds.x + bounds.w / 2, middle);
+        test_click(cycles, (int)(bounds.x + bounds.w / 2), (int)middle);
         assert(value_click == 2);
         assert(changed == 3);
 
