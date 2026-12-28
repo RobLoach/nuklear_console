@@ -1109,6 +1109,8 @@ int main() {
         test_tap_key(status, NK_KEY_NONE, nk_false);
         test_tap_key(status, NK_KEY_NONE, nk_false);
         assert(test_status_bar_is(status, "Up/Down:Move Enter:Toggle Esc:Close"));
+        nk_console_set_status_bar(popup, nk_false);
+        assert(nk_console_status_bar(status) == nk_false);
         nk_console_free(popup);
 
     #ifndef NK_CONSOLE_NO_GAMEPAD

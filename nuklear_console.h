@@ -1811,17 +1811,11 @@ static void nk_console_status_bar_render(nk_console* top, float height) {
 }
 
 NK_API void nk_console_set_status_bar(nk_console* console, nk_bool enabled) {
-    NK_ASSERT(console != NULL);
-    nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
-    NK_ASSERT(data != NULL);
-    data->status_bar = enabled;
+    nk_console_window_main_data(console)->status_bar = enabled;
 }
 
 NK_API nk_bool nk_console_status_bar(nk_console* console) {
-    NK_ASSERT(console != NULL);
-    nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
-    NK_ASSERT(data != NULL);
-    return data->status_bar;
+    return nk_console_window_main_data(console)->status_bar;
 }
 
 /**
