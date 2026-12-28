@@ -5,16 +5,13 @@
  * Data for Range widgets: a slider with a low and a high handle.
  */
 typedef struct nk_console_range_data {
-    int min_int; /** The minimum value, represented as an integer. */
-    int max_int; /** The maximum value, represented as an integer. */
-    int step_int; /** How much each step should move a handle. */
-    int* low_int; /** Pointer to the integer low value. */
-    int* high_int; /** Pointer to the integer high value. */
-    float min_float; /** The minimum value, represented as a float. */
-    float max_float; /** The maximum value, represented as a float. */
-    float step_float; /** How much each step should move a handle. */
-    float* low_float; /** Pointer to the float low value. */
-    float* high_float; /** Pointer to the float high value. */
+    double min; /** The minimum value. Bounds are doubles, so that every integer and float is represented exactly. */
+    double max; /** The maximum value. */
+    double step; /** How much each step should move a handle. */
+    int* low_int; /** Pointer to the low value, for integer ranges. */
+    int* high_int; /** Pointer to the high value, for integer ranges. */
+    float* low_float; /** Pointer to the low value, for float ranges. */
+    float* high_float; /** Pointer to the high value, for float ranges. */
     nk_bool high_active; /** Whether the high handle is the one being adjusted, rather than the low handle. */
     nk_bool dragging; /** Whether a handle is being dragged with the mouse. */
 } nk_console_range_data;
@@ -81,45 +78,42 @@ extern "C" {
 #endif
 
 /**
- * Get the given handle's value, as a double so that every integer is represented exactly.
+ * Get the given handle's value.
  */
-static double nk_console_range_get(nk_console* console, nk_bool high) {
-    nk_console_range_data* data = (nk_console_range_data*)console->data;
-    if (console->type == NK_CONSOLE_RANGE_INT) {
+static double nk_console_range_get(nk_console_range_data* data, nk_bool high) {
+    if (data->low_int != NULL) {
         return (double)(high ? *data->high_int : *data->low_int);
     }
-    return high ? *data->high_float : *data->low_float;
+    return (double)(high ? *data->high_float : *data->low_float);
 }
 
 /**
- * Set the given handle's value, keeping it within the bounds and from crossing the other handle.
- *
- * @return nk_true if the value changed.
+ * Set the active handle's value, keeping it within the bounds and from crossing the other handle.
  */
-static nk_bool nk_console_range_set(nk_console* console, nk_bool high, double value) {
+static void nk_console_range_set(nk_console* console, double value) {
     nk_console_range_data* data = (nk_console_range_data*)console->data;
-    if (console->type == NK_CONSOLE_RANGE_INT) {
-        int* target = high ? data->high_int : data->low_int;
-        int lower = high ? *data->low_int : data->min_int;
-        int upper = high ? data->max_int : *data->high_int;
-        value = NK_CLAMP((double)lower, value, (double)upper);
-        int new_value = (int)(value < 0 ? value - 0.5 : value + 0.5);
-        if (*target == new_value) {
-            return nk_false;
-        }
-        *target = new_value;
-        return nk_true;
+    nk_bool high = data->high_active;
+    double previous = nk_console_range_get(data, high);
+    double lower = high ? nk_console_range_get(data, nk_false) : data->min;
+    double upper = high ? data->max : nk_console_range_get(data, nk_true);
+    value = NK_CLAMP(lower, value, upper);
+    if (data->low_int != NULL) {
+        *(high ? data->high_int : data->low_int) = (int)(value < 0 ? value - 0.5 : value + 0.5);
     }
+    else {
+        *(high ? data->high_float : data->low_float) = (float)value;
+    }
+    if (nk_console_range_get(data, high) != previous) {
+        nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
+    }
+}
 
-    float* target = high ? data->high_float : data->low_float;
-    float lower = high ? *data->low_float : data->min_float;
-    float upper = high ? data->max_float : *data->high_float;
-    float new_value = NK_CLAMP(lower, (float)value, upper);
-    if (*target == new_value) {
-        return nk_false;
-    }
-    *target = new_value;
-    return nk_true;
+/**
+ * Get where the given handle sits along the bar.
+ */
+static float nk_console_range_handle_x(nk_console_range_data* data, struct nk_rect bar, nk_bool high) {
+    double range = data->max - data->min;
+    return range > 0 ? bar.x + (float)((nk_console_range_get(data, high) - data->min) / range) * bar.w : bar.x;
 }
 
 /**
@@ -146,28 +140,8 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
     nk_console_range_data* data = (nk_console_range_data*)console->data;
     NK_ASSERT(data != NULL);
 
-    float min = 0;
-    float max = 0;
-    float step = 0;
-    switch (console->type) {
-        case NK_CONSOLE_RANGE_INT:
-            if (data->low_int == NULL || data->high_int == NULL) {
-                return nk_rect(0, 0, 0, 0);
-            }
-            min = (float)data->min_int;
-            max = (float)data->max_int;
-            step = (float)data->step_int;
-            break;
-        case NK_CONSOLE_RANGE_FLOAT:
-            if (data->low_float == NULL || data->high_float == NULL) {
-                return nk_rect(0, 0, 0, 0);
-            }
-            min = data->min_float;
-            max = data->max_float;
-            step = data->step_float;
-            break;
-        default:
-            return nk_rect(0, 0, 0, 0);
+    if (data->low_int == NULL && data->low_float == NULL) {
+        return nk_rect(0, 0, 0, 0);
     }
 
     nk_console_layout_widget(console);
@@ -183,15 +157,11 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
-            if (nk_console_range_set(console, data->high_active, nk_console_range_get(console, data->high_active) - step)) {
-                nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
-            }
+            nk_console_range_set(console, nk_console_range_get(data, data->high_active) - data->step);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
-            if (nk_console_range_set(console, data->high_active, nk_console_range_get(console, data->high_active) + step)) {
-                nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
-            }
+            nk_console_range_set(console, nk_console_range_get(data, data->high_active) + data->step);
             top_data->input_processed = nk_true;
         }
     }
@@ -225,15 +195,13 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
         bar.w = NK_MAX(bounds.w - 2 * style->padding.x, 1.0f);
         bar.h = style->bar_height;
         bar.y = bounds.y + bounds.h * 0.5f - bar.h * 0.5f;
-        float range = max - min;
 
         // Dragging with the mouse moves the nearer handle.
         if (state != NK_WIDGET_DISABLED && !console->disabled) {
             // Start dragging when pressed on the widget, then keep dragging even when the mouse leaves it.
             if (state == NK_WIDGET_VALID && nk_input_is_mouse_pressed(in, NK_BUTTON_LEFT) && nk_input_has_mouse_click_down_in_rect(in, NK_BUTTON_LEFT, bounds, nk_true)) {
-                float low_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
-                float high_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
-                float low_distance = NK_ABS(in->mouse.pos.x - low_x);
+                float low_distance = NK_ABS(in->mouse.pos.x - nk_console_range_handle_x(data, bar, nk_false));
+                float high_x = nk_console_range_handle_x(data, bar, nk_true);
                 float high_distance = NK_ABS(in->mouse.pos.x - high_x);
                 if (low_distance == high_distance) {
                     // The handles overlap, so pick the one in the direction of the click.
@@ -251,13 +219,11 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
                 }
             }
             if (data->dragging && nk_input_is_mouse_down(in, NK_BUTTON_LEFT)) {
-                float value = min + NK_CLAMP(0.0f, (in->mouse.pos.x - bar.x) / bar.w, 1.0f) * range;
-                if (step > 0) {
-                    value = min + (float)(int)((value - min) / step + 0.5f) * step;
+                double value = (double)NK_CLAMP(0.0f, (in->mouse.pos.x - bar.x) / bar.w, 1.0f) * (data->max - data->min);
+                if (data->step > 0) {
+                    value = (double)(long long)(value / data->step + 0.5) * data->step;
                 }
-                if (nk_console_range_set(console, data->high_active, value)) {
-                    nk_console_trigger_event(console, NK_CONSOLE_EVENT_CHANGED);
-                }
+                nk_console_range_set(console, data->min + value);
                 top_data->input_processed = nk_true;
             }
         }
@@ -267,8 +233,8 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
 
         // Find where the handles sit, after any changes.
         active = nk_console_is_active_widget(console);
-        float low_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_false) - min) / range * bar.w : bar.x;
-        float high_x = range > 0 ? bar.x + ((float)nk_console_range_get(console, nk_true) - min) / range * bar.w : bar.x;
+        float low_x = nk_console_range_handle_x(data, bar, nk_false);
+        float high_x = nk_console_range_handle_x(data, bar, nk_true);
 
         // Draw with the slider style, so themes apply.
         struct nk_command_buffer* out = nk_window_get_canvas(console->ctx);
@@ -325,49 +291,47 @@ NK_API struct nk_rect nk_console_range_render(nk_console* console) {
     return widget_bounds;
 }
 
-NK_API nk_console* nk_console_range_int(nk_console* parent, const char* label, int min, int* low, int* high, int max, int step) {
+/**
+ * Create a range widget, without any values to adjust yet.
+ */
+static nk_console* nk_console_range(nk_console* parent, const char* label, nk_console_widget_type type, double min, double max, double step) {
     nk_console_range_data* data = (nk_console_range_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_range_data));
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_range_data));
-    data->min_int = min;
-    data->max_int = NK_MAX(min, max);
-    data->step_int = step;
-    data->low_int = low;
-    data->high_int = high;
+    data->min = min;
+    data->max = NK_MAX(min, max);
+    data->step = step;
 
     nk_console* widget = nk_console_label(parent, label);
     widget->render = &nk_console_range_render;
-    widget->type = NK_CONSOLE_RANGE_INT;
+    widget->type = type;
     widget->selectable = nk_true;
     widget->data = (void*)data;
     widget->columns = label != NULL ? 2 : 1;
+    return widget;
+}
 
-    // Keep the values within the bounds, and the low handle at or below the high handle.
-    if (low != NULL && high != NULL) {
-        *low = NK_CLAMP(data->min_int, *low, data->max_int);
-        *high = NK_CLAMP(*low, *high, data->max_int);
+NK_API nk_console* nk_console_range_int(nk_console* parent, const char* label, int min, int* low, int* high, int max, int step) {
+    nk_console* widget = nk_console_range(parent, label, NK_CONSOLE_RANGE_INT, min, max, step);
+    if (widget != NULL && low != NULL && high != NULL) {
+        max = NK_MAX(min, max);
+        *low = NK_CLAMP(min, *low, max);
+        *high = NK_CLAMP(*low, *high, max);
+        ((nk_console_range_data*)widget->data)->low_int = low;
+        ((nk_console_range_data*)widget->data)->high_int = high;
     }
-
     return widget;
 }
 
 NK_API nk_console* nk_console_range_float(nk_console* parent, const char* label, float min, float* low, float* high, float max, float step) {
-    nk_console* widget = nk_console_range_int(parent, label, 0, NULL, NULL, 0, 0);
-    if (widget == NULL) return NULL;
-    nk_console_range_data* data = (nk_console_range_data*)widget->data;
-    widget->type = NK_CONSOLE_RANGE_FLOAT;
-    data->min_float = min;
-    data->max_float = NK_MAX(min, max);
-    data->step_float = step;
-    data->low_float = low;
-    data->high_float = high;
-
-    // Keep the values within the bounds, and the low handle at or below the high handle.
-    if (low != NULL && high != NULL) {
-        *low = NK_CLAMP(data->min_float, *low, data->max_float);
-        *high = NK_CLAMP(*low, *high, data->max_float);
+    nk_console* widget = nk_console_range(parent, label, NK_CONSOLE_RANGE_FLOAT, (double)min, (double)max, (double)step);
+    if (widget != NULL && low != NULL && high != NULL) {
+        max = NK_MAX(min, max);
+        *low = NK_CLAMP(min, *low, max);
+        *high = NK_CLAMP(*low, *high, max);
+        ((nk_console_range_data*)widget->data)->low_float = low;
+        ((nk_console_range_data*)widget->data)->high_float = high;
     }
-
     return widget;
 }
 

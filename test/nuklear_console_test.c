@@ -1181,14 +1181,8 @@ int main() {
         // Find the range's row by pressing near the right until the overlapping handles split.
         float y = 0;
         for (float probe = 0; probe < 100 && high == 0; probe += 2) {
-            for (int down = 1; down >= 0; down--) {
-                nk_input_begin(ctx);
-                nk_input_motion(ctx, 280, (int)probe);
-                nk_input_button(ctx, NK_BUTTON_LEFT, 280, (int)probe, down);
-                nk_input_end(ctx);
-                nk_console_render_window(mouse, "mouse_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-                test_end_frame(ctx);
-            }
+            test_mouse_frame(mouse, 280, (int)probe, nk_true);
+            test_mouse_frame(mouse, 280, (int)probe, nk_false);
             y = probe;
         }
         assert(high > 90 && low == 0);
@@ -1198,12 +1192,7 @@ int main() {
         // Pressing nearer the low handle drags it, even outside the widget, and it stops at the high handle.
         int xs[] = {60, 150, 400};
         for (int i = 0; i < 3; i++) {
-            nk_input_begin(ctx);
-            nk_input_motion(ctx, xs[i], (int)y);
-            nk_input_button(ctx, NK_BUTTON_LEFT, xs[i], (int)y, nk_true);
-            nk_input_end(ctx);
-            nk_console_render_window(mouse, "mouse_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-            test_end_frame(ctx);
+            test_mouse_frame(mouse, xs[i], (int)y, nk_true);
             assert(data->high_active == nk_false);
             assert(data->dragging == nk_true);
             if (i == 0) {
@@ -1211,12 +1200,19 @@ int main() {
             }
         }
         assert(low == high && high > 90);
-        nk_input_begin(ctx);
-        nk_input_button(ctx, NK_BUTTON_LEFT, 400, (int)y, nk_false);
-        nk_input_end(ctx);
-        nk_console_render_window(mouse, "mouse_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-        test_end_frame(ctx);
+        test_mouse_frame(mouse, 400, (int)y, nk_false);
         assert(data->dragging == nk_false);
+
+        // Dragging across the largest range reaches the maximum without overflowing.
+        static int huge_low = 0;
+        static int huge_high = 5;
+        nk_console* huge = nk_console_range_int(mouse, NULL, 0, &huge_low, &huge_high, 2147483647, 1);
+        range->visible = nk_false;
+        nk_console_set_active_widget(huge);
+        test_mouse_frame(mouse, 280, (int)y, nk_true);
+        test_mouse_frame(mouse, 400, (int)y, nk_true);
+        test_mouse_frame(mouse, 400, (int)y, nk_false);
+        assert(huge_low == 0 && huge_high == 2147483647);
         nk_console_free(mouse);
     }
 
