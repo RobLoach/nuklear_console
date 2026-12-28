@@ -67,7 +67,13 @@ extern "C" {
  */
 static TCL_Result nk_console_tcl_label(TCL* tcl, nk_console* widget) {
     const char* label = (widget != NULL) ? nk_console_get_label(widget) : NULL;
-    return TCL_SetResult(tcl, (label != NULL) ? label : "");
+    if (label == NULL) {
+        return TCL_SetResult(tcl, "");
+    }
+
+    // Like a combobox's item, the label may only be the start of its text.
+    int length = (widget->label_length > 0) ? widget->label_length : nk_strlen(label);
+    return TCL_SetResultFormat(tcl, "%.*s", length, label);
 }
 
 /**
