@@ -179,7 +179,7 @@ NK_API struct nk_rect nk_console_cycle_render(nk_console* console) {
         style->normal = style->hover;
         style->text_normal = style->text_hover;
     }
-    style->padding.x += bounds.h;
+    style->padding.x = NK_MAX(style->padding.x, bounds.h * 0.7f);
 
     // Display the selected item.
     int length = 0;
