@@ -1055,6 +1055,9 @@ int main() {
                 assert(left->y > 0 && left->y < 200);
                 assert(left->x < 145);
                 assert(right->x > 145);
+
+                // There is space between the edge of the card and its text.
+                assert(right->x >= 150 + ctx->style.font->height / 2.0f);
             }
             test_end_frame(ctx);
         }

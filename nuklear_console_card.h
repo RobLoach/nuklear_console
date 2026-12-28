@@ -113,11 +113,15 @@ static void nk_console_card_draw(nk_console* card, struct nk_rect bounds) {
     if (data->button.has_image) {
         float size = NK_MIN(content.w, content.h);
         nk_draw_image(canvas, nk_rect(content.x, content.y, size, size), &data->button.image, nk_rgb_factor(nk_rgb(255, 255, 255), style->color_factor_background));
-        content.x += size + style->padding.x;
-        content.w -= size + style->padding.x;
-        if (content.w <= 0.0f) {
-            return;
-        }
+        content.x += size;
+        content.w -= size;
+    }
+
+    // Leave half a line of space beside the text, like above and below it.
+    content.x += font->height / 2.0f;
+    content.w -= font->height;
+    if (content.w <= 0.0f) {
+        return;
     }
 
     // The button applies its focus highlight and disabled fade to its text color, so follow it.
