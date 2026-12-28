@@ -79,10 +79,14 @@ NK_API nk_bool nk_console_toggle_switch(struct nk_context* ctx, const char* labe
         nk_draw_text(canvas, label_bounds, label, nk_strlen(label), font, style->text_background, text_color);
     }
 
-    // Track: a bordered pill, filled with the cursor colour when on.
+    // Track: a bordered pill, filled with the cursor colour when on. The background stays visible around the fill, as
+    // the cursor colour may match the window.
     nk_fill_rect(canvas, track, track.h / 2.0f, border_color);
     struct nk_rect inner = nk_rect(track.x + style->border, track.y + style->border, track.w - style->border * 2, track.h - style->border * 2);
-    nk_fill_rect(canvas, inner, inner.h / 2.0f, *active ? cursor_color : background_color);
+    nk_fill_rect(canvas, inner, inner.h / 2.0f, background_color);
+    if (*active) {
+        nk_fill_rect(canvas, nk_rect(inner.x + 1, inner.y + 1, inner.w - 2, inner.h - 2), inner.h / 2.0f - 1, cursor_color);
+    }
 
     // Knob: a circle that slides to the right when on.
     float inset = style->padding.y;
