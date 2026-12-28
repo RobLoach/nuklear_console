@@ -357,23 +357,14 @@ static nk_bool nk_console_switch(nk_console* widget, int direction) {
     if (direction == 0) {
         return nk_false;
     }
-    nk_console* tabs = nk_console_tabs_find_for(widget);
-    nk_console* pagination = nk_console_pagination_find_for(widget);
 
-    // When both apply, the one closest to the widget wins.
-    if (tabs != NULL && pagination != NULL) {
-        if (nk_console_is_within(pagination, tabs)) {
-            tabs = NULL;
-        }
-        else {
-            pagination = NULL;
-        }
+    // Find the closest Tabs or Pagination widget: the widget itself, or one that shows the widget.
+    nk_console* pages = widget;
+    while (pages != NULL && pages->type != NK_CONSOLE_TABS && pages->type != NK_CONSOLE_PAGINATION) {
+        pages = pages->container;
     }
-
-    if (pagination != NULL && nk_console_pagination_step(pagination, direction)) {
-        return nk_true;
-    }
-    if (tabs != NULL && nk_console_tabs_step(tabs, direction, nk_false)) {
+    nk_console* tabs = nk_console_tabs_find_for(widget) == pages ? pages : NULL;
+    if (tabs != NULL ? nk_console_tabs_step(tabs, direction, nk_false) : (pages != NULL && nk_console_pagination_step(pages, direction))) {
         return nk_true;
     }
     if (nk_console_windows_step(widget, direction)) {
@@ -381,9 +372,8 @@ static nk_bool nk_console_switch(nk_console* widget, int direction) {
     }
     if (tabs != NULL) {
         nk_console_tabs_step(tabs, direction, nk_true);
-        return nk_true;
     }
-    return pagination != NULL;
+    return pages != NULL;
 }
 
 /**

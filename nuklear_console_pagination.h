@@ -12,7 +12,6 @@ typedef struct nk_console_pagination_data {
     struct nk_console** referenced_children; /** The widgets the pagination shows, which are siblings of the pagination widget. */
     int items_per_page; /** The amount of widgets shown on each page. */
     int page; /** The index of the current page. */
-    char text[64]; /** The page indicator text, like "Page 2/5". */
 } nk_console_pagination_data;
 
 #if defined(__cplusplus)
@@ -158,13 +157,7 @@ static void nk_console_pagination_apply(nk_console* pagination) {
  */
 static nk_bool nk_console_pagination_switch(nk_console* pagination, int page) {
     nk_console_pagination_data* data = (nk_console_pagination_data*)pagination->data;
-    int count = nk_console_pagination_page_count(pagination);
-    if (page >= count) {
-        page = count - 1;
-    }
-    if (page < 0) {
-        page = 0;
-    }
+    page = NK_CLAMP(0, page, nk_console_pagination_page_count(pagination) - 1);
     if (page == nk_console_pagination_page(pagination)) {
         return nk_false;
     }
@@ -174,9 +167,7 @@ static nk_bool nk_console_pagination_switch(nk_console* pagination, int page) {
 
     // Force the scrollbar to update if needed.
     nk_console* top = nk_console_get_top(pagination);
-    if (top != NULL && top->data != NULL) {
-        ((nk_console_top_data*)top->data)->scrollbar_hidden = nk_true;
-    }
+    ((nk_console_top_data*)top->data)->scrollbar_hidden = nk_true;
 
     nk_console_trigger_event(pagination, NK_CONSOLE_EVENT_CHANGED);
     return nk_true;
@@ -192,18 +183,6 @@ static nk_bool nk_console_pagination_step(nk_console* pagination, int direction)
         return nk_false;
     }
     return nk_console_pagination_switch(pagination, nk_console_pagination_page(pagination) + direction);
-}
-
-/**
- * Find the Pagination widget that LB/RB should flip for the given widget: the pagination itself, or the closest one showing the widget.
- */
-static nk_console* nk_console_pagination_find_for(nk_console* widget) {
-    for (nk_console* w = widget; w != NULL; w = w->container) {
-        if (w->type == NK_CONSOLE_PAGINATION) {
-            return w;
-        }
-    }
-    return NULL;
 }
 
 /**
@@ -269,40 +248,6 @@ static void nk_console_pagination_event_destroyed(nk_console* pagination, void* 
     data->referenced_children = NULL;
 }
 
-/**
- * Append the given text to the buffer, keeping it null terminated.
- *
- * @return The new length of the text in the buffer.
- */
-static int nk_console_pagination_append(char* buffer, int length, int size, const char* text) {
-    while (*text != '\0' && length < size - 1) {
-        buffer[length++] = *text++;
-    }
-    buffer[length] = '\0';
-    return length;
-}
-
-/**
- * Append the given non-negative number to the buffer, keeping it null terminated.
- *
- * @return The new length of the text in the buffer.
- */
-static int nk_console_pagination_append_int(char* buffer, int length, int size, int value) {
-    char digits[16];
-    int count = 0;
-    do {
-        digits[count++] = (char)('0' + value % 10);
-        value /= 10;
-    } while (value > 0 && count < (int)sizeof(digits));
-
-    // The digits were collected in reverse.
-    while (count > 0 && length < size - 1) {
-        buffer[length++] = digits[--count];
-    }
-    buffer[length] = '\0';
-    return length;
-}
-
 static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     NK_ASSERT(pagination != NULL);
     NK_ASSERT(pagination->data != NULL);
@@ -315,12 +260,15 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     int count = nk_console_pagination_page_count(pagination);
 
     // Build the page indicator, like "Page 2/5".
-    int size = (int)sizeof(data->text);
-    int length = nk_console_pagination_append(data->text, 0, size, NK_CONSOLE_PAGINATION_TEXT);
-    length = nk_console_pagination_append(data->text, length, size, " ");
-    length = nk_console_pagination_append_int(data->text, length, size, page + 1);
-    length = nk_console_pagination_append(data->text, length, size, "/");
-    nk_console_pagination_append_int(data->text, length, size, count);
+    char text[64];
+    int length = 0;
+    for (const char* prefix = NK_CONSOLE_PAGINATION_TEXT; *prefix != '\0' && length < 32; prefix++) {
+        text[length++] = *prefix;
+    }
+    text[length++] = ' ';
+    length += nk_console_datetime_format_int(text + length, page + 1, 1);
+    text[length++] = '/';
+    length += nk_console_datetime_format_int(text + length, count, 1);
 
     // ◀, the page indicator, and ▶.
     static const float ratios[] = {0.2f, 0.6f, 0.2f};
@@ -348,7 +296,7 @@ static struct nk_rect nk_console_pagination_render(nk_console* pagination) {
     if (pagination->disabled) {
         nk_widget_disable_begin(ctx);
     }
-    nk_select_label(ctx, data->text, NK_TEXT_CENTERED, active);
+    nk_select_text(ctx, text, length, NK_TEXT_CENTERED, active);
     if (pagination->disabled) {
         nk_widget_disable_end(ctx);
     }

@@ -204,25 +204,6 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
- * Move the mouse to the given position and click there, rendering a frame for each step.
- */
-static void test_click_at(nk_console* console, int x, int y) {
-    struct nk_context* ctx = console->ctx;
-    for (int step = 0; step < 3; step++) {
-        nk_input_begin(ctx);
-        if (step == 0) {
-            nk_input_motion(ctx, x, y);
-        }
-        else {
-            nk_input_button(ctx, NK_BUTTON_LEFT, x, y, step == 1 ? nk_true : nk_false);
-        }
-        nk_input_end(ctx);
-        nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-        test_end_frame(ctx);
-    }
-}
-
-/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -1999,14 +1980,14 @@ int main() {
         test_render_frame(console, NULL, NK_KEY_NONE);
 
         // ▶ sits on the right of the first row, and ◀ on the left.
-        test_click_at(console, 270, 40);
+        test_click(console, 270, 40);
         assert(nk_console_pagination_page(pagination) == 1);
         assert(screen->activeWidget == pagination);
-        test_click_at(console, 270, 40);
+        test_click(console, 270, 40);
         assert(nk_console_pagination_page(pagination) == 1);
-        test_click_at(console, 30, 40);
+        test_click(console, 30, 40);
         assert(nk_console_pagination_page(pagination) == 0);
-        test_click_at(console, 30, 40);
+        test_click(console, 30, 40);
         assert(nk_console_pagination_page(pagination) == 0);
         assert(changed == 2);
 
