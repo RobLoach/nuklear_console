@@ -832,6 +832,7 @@ static int nk_console_up_down_direction(nk_console* top, nk_bool* repeated);
 static int nk_console_home_end_direction(const struct nk_input* input, nk_bool (*check)(const struct nk_input*, enum nk_keys));
 static nk_bool nk_console_move_focus(nk_console* widget, int direction, int steps);
 static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"

@@ -170,7 +170,7 @@ NK_API nk_bool nk_console_context_menu_check(nk_console* widget) {
     struct nk_context* ctx = widget->ctx;
     nk_bool pushed = nk_console_button_pushed(widget, NK_CONSOLE_CONTEXT_MENU_BUTTON) ||
                      nk_input_is_key_released(&ctx->input, NK_CONSOLE_KEY_CONTEXT_MENU) ||
-                     (nk_input_is_mouse_released(&ctx->input, NK_BUTTON_RIGHT) && ctx->current != NULL && nk_window_is_hovered(ctx));
+                     (nk_input_is_mouse_released(&ctx->input, NK_BUTTON_RIGHT) && ctx->current != NULL && nk_window_is_hovered(ctx) && !nk_console_window_is_covered(nk_console_get_top(widget)));
     if (!pushed) {
         return nk_false;
     }

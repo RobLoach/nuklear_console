@@ -161,6 +161,7 @@ static struct nk_rect nk_console_button_render_label(nk_console* console, const 
     // Act on the button
     if (selected) {
         top_data->input_processed = nk_true;
+        nk_console* menu = nk_console_active_parent(console);
 
         // Trigger the click event. If no event was invoked, switch the parent.
         if (nk_console_trigger_event(console, NK_CONSOLE_EVENT_CLICKED) == nk_false) {
@@ -170,8 +171,8 @@ static struct nk_rect nk_console_button_render_label(nk_console* console, const 
         }
 
         // Choosing an action from a context menu closes it, unless the action navigated elsewhere.
-        if (console->type == NK_CONSOLE_BUTTON && console->parent != NULL && console->parent->type == NK_CONSOLE_CONTEXT_MENU && nk_console_active_parent(console) == console->parent) {
-            nk_console_context_menu_close(console->parent);
+        if (console->type == NK_CONSOLE_BUTTON && nk_console_active_parent(console) == menu && menu->type == NK_CONSOLE_CONTEXT_MENU) {
+            nk_console_context_menu_close(menu);
         }
     }
 

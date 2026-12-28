@@ -3738,6 +3738,45 @@ int main() {
         test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
         assert(nav->activeWidget == list);
 
+        // Buttons within a row of the menu are actions too.
+        nk_console* menu_row = nk_console_row_begin(nk_console_context_menu(first));
+        nk_console_button(menu_row, "Cut");
+        nk_console_button(menu_row, "Paste");
+        nk_console_row_end(menu_row);
+        nk_console_set_active_widget(first);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == first->context_menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // Right-clicking another window on top leaves the focused window's menu closed.
+        nk_console* window = nk_console_window(nav, "Top", nk_rect(100, 100, 150, 150), NK_WINDOW_BORDER);
+        nk_console* window_button = nk_console_button(window, "In Window");
+        nk_console_button(nk_console_context_menu(window_button), "Copy");
+        test_mouse_frame(nav, 150, 700, nk_false);
+        nk_console_window_focus(nav);
+        test_mouse_frame(nav, 150, 700, nk_false);
+        nk_console_set_active_widget(first);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 150, 200);
+        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 200, nk_true);
+        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 200, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "mouse_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Each window has its own menus.
+        nk_console_window_focus(window);
+        test_mouse_frame(nav, 150, 700, nk_false);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(window) == window_button->context_menu);
+        assert(nk_console_active_parent(nav) == nav);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(window) == window);
+
         nk_console_free(nav);
     }
 
