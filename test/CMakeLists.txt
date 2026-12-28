@@ -5,7 +5,7 @@ if (NOT pntr_FOUND)
     FetchContent_Declare(
         pntr
         GIT_REPOSITORY https://github.com/RobLoach/pntr.git
-        GIT_TAG de5863f445ca4bcd186a9824af7ef672a83d950e
+        GIT_TAG e35ee91d2fdeb5402173a07ba367c2529a4af820
     )
     set(FETCHCONTENT_QUIET NO)
     FetchContent_MakeAvailable(pntr)
@@ -18,7 +18,7 @@ if (NOT pntr_nuklear_FOUND)
     FetchContent_Declare(
         pntr_nuklear
         GIT_REPOSITORY https://github.com/RobLoach/pntr_nuklear.git
-        GIT_TAG 519bdafc6ee7157409369016aa56d165933943a8
+        GIT_TAG b4af7c4bab2154f5937f238001e327dad12c105c
     )
     set(FETCHCONTENT_QUIET NO)
     FetchContent_MakeAvailable(pntr_nuklear)
