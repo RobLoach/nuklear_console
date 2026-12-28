@@ -121,8 +121,7 @@ nk_console* nk_console_file_action(nk_console* parent, const char* label, char* 
 nk_console* nk_console_file_add_entry(nk_console* parent, const char* path, nk_bool is_directory);
 nk_console* nk_console_image(nk_console* parent, struct nk_image image);
 nk_console* nk_console_image_color(nk_console* parent, struct nk_image image, struct nk_color color);
-nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length);
-void nk_console_initials_set_charset(nk_console* initials, const char* charset);
+nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length, const char* charset);
 nk_console* nk_console_input(nk_console* parent, const char* label, int gamepad_number, int* out_gamepad_number, enum nk_gamepad_button* out_gamepad_button, nk_rune* out_key, enum nk_buttons* out_mouse_button);
 nk_console* nk_console_input_gamepad(nk_console* parent, const char* label, int gamepad_number, int* out_gamepad_number, enum nk_gamepad_button* out_gamepad_button);
 nk_console* nk_console_input_key(nk_console* parent, const char* label, nk_rune* out_key);
@@ -223,7 +222,6 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_H`: Path to the tinydir header when using the tinydir file backend
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_SKIP`: Define to skip the tinydir header include (provide your own include before)
 - `NK_CONSOLE_INITIALS_CHARSET`: The characters each initials slot cycles through. Defaults to `"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ."`.
-- `NK_CONSOLE_INITIALS_LENGTH`: The number of initials slots used when `nk_console_initials()` is given a length of zero or less. Defaults to `3`.
 - `NK_CONSOLE_INPUT_TIMER`: Seconds to wait for input before timing out in the input widget
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget

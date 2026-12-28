@@ -1794,7 +1794,7 @@ int main() {
         nk_console* initials_console = nk_console_init(ctx);
         nk_console* above = nk_console_button(initials_console, "Above");
         char name[4] = "ab";
-        nk_console* initials = nk_console_initials(initials_console, "Name", name, 3);
+        nk_console* initials = nk_console_initials(initials_console, "Name", name, 3, NULL);
         nk_console* below = nk_console_button(initials_console, "Below");
         assert(initials != NULL);
         assert(initials->type == NK_CONSOLE_INITIALS);
@@ -1809,16 +1809,14 @@ int main() {
 
         // Characters outside the charset are replaced.
         char odd[3] = {'?', 'z', '\0'};
-        nk_console* odd_initials = nk_console_initials(initials_console, NULL, odd, 2);
+        nk_console* odd_initials = nk_console_initials(initials_console, NULL, odd, 2, NULL);
         assert(odd_initials != NULL);
         assert(strcmp(odd, "AZ") == 0);
 
-        // Zero or less slots uses the default length.
-        char empty[NK_CONSOLE_INITIALS_LENGTH + 1] = {0};
-        nk_console* default_initials = nk_console_initials(initials_console, "Default", empty, 0);
-        assert(((nk_console_initials_data*)default_initials->data)->length == NK_CONSOLE_INITIALS_LENGTH);
-        assert(strlen(empty) == NK_CONSOLE_INITIALS_LENGTH);
-        assert(empty[0] == 'A' && empty[NK_CONSOLE_INITIALS_LENGTH - 1] == 'A');
+        // Saved characters that are only in a custom charset are kept, and letters swap their case when needed.
+        char custom_name[4] = "-xZ";
+        nk_console* custom = nk_console_initials(initials_console, "Custom", custom_name, 3, "-XYz");
+        assert(strcmp(custom_name, "-Xz") == 0);
 
         int changed = 0;
         nk_console_add_event_handler(initials, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
@@ -1940,26 +1938,18 @@ int main() {
         test_render_frame(initials_console, NULL, NK_KEY_NONE);
         assert(data->editing == nk_false);
 
-        // A custom charset re-maps the buffer, swapping the letter case when needed.
-        changed = 0;
-        nk_console_initials_set_charset(initials, "xyzo");
-        assert(strcmp(name, "xox") == 0);
-        nk_console_set_active_widget(initials);
+        // A custom charset is cycled through, wrapping around the ends, and limits what can be typed.
+        nk_console_set_active_widget(custom);
         test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
         test_tap_key(initials_console, NK_KEY_UP, nk_false);
-        assert(name[0] == 'y');
+        assert(custom_name[0] == 'X');
         test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
         test_tap_key(initials_console, NK_KEY_DOWN, nk_false);
-        assert(name[0] == 'o');
-        test_render_frame(initials_console, "ZA", NK_KEY_NONE);
-        assert(strcmp(name, "zox") == 0);
-        assert(data->cursor == 1);
-        assert(changed == 4);
-
-        // A NULL charset restores the default.
-        nk_console_initials_set_charset(initials, NULL);
-        assert(strcmp(name, "ZOX") == 0);
-        assert(data->charset_length == (int)strlen(NK_CONSOLE_INITIALS_CHARSET));
+        assert(custom_name[0] == 'z');
+        test_render_frame(initials_console, "yA", NK_KEY_NONE);
+        assert(strcmp(custom_name, "YXz") == 0);
+        nk_console_set_active_widget(initials);
+        test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
 
         // Disabling the widget stops editing and ignores input.
         assert(data->editing == nk_true);
@@ -1970,13 +1960,13 @@ int main() {
         nk_console_set_active_widget(initials);
         test_tap_key(initials_console, NK_KEY_ENTER, nk_false);
         assert(data->editing == nk_false);
-        assert(strcmp(name, "ZOX") == 0);
+        assert(strcmp(name, "RO9") == 0);
         nk_console_set_disabled(initials, nk_false);
 
         // Within a row, the slots take the directional input while editing, rather than the row.
         nk_console* initials_row = nk_console_row_begin(initials_console);
         char row_name[3] = "AA";
-        nk_console* row_initials = nk_console_initials(initials_row, NULL, row_name, 2);
+        nk_console* row_initials = nk_console_initials(initials_row, NULL, row_name, 2, NULL);
         nk_console_button(initials_row, "Next");
         nk_console_row_end(initials_row);
         nk_console_row_data* row_data = (nk_console_row_data*)initials_row->data;
@@ -1997,7 +1987,7 @@ int main() {
 
         // Freeing the widget releases its data, leaving the buffer intact.
         nk_console_free(initials);
-        assert(strcmp(name, "ZOX") == 0);
+        assert(strcmp(name, "RO9") == 0);
         test_render_frame(initials_console, NULL, NK_KEY_NONE);
         nk_console_free(initials_console);
     }

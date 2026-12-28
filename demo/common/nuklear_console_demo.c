@@ -499,9 +499,8 @@ static void nuklear_console_demo_text_input(struct nk_console* gallery) {
     struct nk_console* initials = nk_console_button(text_input, "Initials");
     {
         // Arcade-style high score entry: press A, then Up/Down to change a letter, Left/Right to move.
-        nk_console_set_tooltip(nk_console_initials(initials, "Name", initials_buffer, 3), "Enter your initials for the high score table!");
-        struct nk_console* initials_hex = nk_console_initials(initials, "Hex Code", initials_hex_buffer, 4);
-        nk_console_initials_set_charset(initials_hex, "0123456789ABCDEF");
+        nk_console_set_tooltip(nk_console_initials(initials, "Name", initials_buffer, 3, NULL), "Enter your initials for the high score table!");
+        nk_console_initials(initials, "Hex Code", initials_hex_buffer, 4, "0123456789ABCDEF");
         nk_console_demo_back(initials);
     }
 

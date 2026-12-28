@@ -5,16 +5,9 @@
 /**
  * The default set of characters each initials slot cycles through.
  *
- * @see nk_console_initials_set_charset()
+ * @see nk_console_initials()
  */
 #define NK_CONSOLE_INITIALS_CHARSET "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ."
-#endif
-
-#ifndef NK_CONSOLE_INITIALS_LENGTH
-/**
- * The number of slots used when nk_console_initials() is given a length of zero or less.
- */
-#define NK_CONSOLE_INITIALS_LENGTH 3
 #endif
 
 /**
@@ -40,31 +33,19 @@ extern "C" {
  * character through the charset, and typing a character sets the slot and moves to the next one. A on the last slot,
  * or Back, stops editing. Fires NK_CONSOLE_EVENT_CHANGED whenever a character changes.
  *
- * Characters in the buffer that aren't in the charset are replaced with the first charset character, and the buffer is
- * padded to the slot count.
+ * Characters in the buffer that aren't in the charset are replaced with their other letter case when available, or the
+ * first charset character otherwise, and the buffer is padded to the slot count.
  *
  * @param parent The parent widget.
  * @param label The label to display, or NULL for none.
  * @param buffer Where to store the initials. Must have room for @p length + 1 characters, and is always NUL-terminated.
- * @param length The number of character slots. Zero or less uses NK_CONSOLE_INITIALS_LENGTH.
+ * @param length The number of character slots.
+ * @param charset The single-byte characters to cycle through, or NULL for NK_CONSOLE_INITIALS_CHARSET. The string is not
+ * copied, so it must outlive the widget.
  *
  * @return The new initials widget.
- *
- * @see NK_CONSOLE_INITIALS_CHARSET
  */
-NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length);
-
-/**
- * Set the characters each slot of an initials widget cycles through.
- *
- * Only single-byte characters are supported. The string is not copied, so it must outlive the widget. Characters in
- * the buffer that aren't in the new charset are replaced with their other letter case when available, or the first
- * charset character otherwise.
- *
- * @param initials The initials widget.
- * @param charset The characters to cycle through. NULL or empty uses NK_CONSOLE_INITIALS_CHARSET.
- */
-NK_API void nk_console_initials_set_charset(nk_console* initials, const char* charset);
+NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length, const char* charset);
 
 /** Render the initials widget. @return The bounding rect. */
 NK_API struct nk_rect nk_console_initials_render(nk_console* console);
@@ -136,10 +117,6 @@ static char nk_console_initials_charset_match(nk_console_initials_data* data, nk
  * @internal
  */
 static void nk_console_initials_normalize(nk_console_initials_data* data) {
-    if (data->buffer == NULL) {
-        return;
-    }
-
     nk_bool ended = nk_false;
     for (int i = 0; i < data->length; i++) {
         if (data->buffer[i] == '\0') {
@@ -266,9 +243,6 @@ static void nk_console_initials_edit(nk_console* console, nk_console_initials_da
 NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
     nk_console_initials_data* data = (nk_console_initials_data*)console->data;
     NK_ASSERT(data != NULL);
-    if (data->buffer == NULL) {
-        return nk_rect(0, 0, 0, 0);
-    }
 
     nk_console_layout_widget(console);
 
@@ -370,26 +344,21 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
     return widget_bounds;
 }
 
-NK_API void nk_console_initials_set_charset(nk_console* initials, const char* charset) {
-    NK_ASSERT(initials != NULL);
-    NK_ASSERT(initials->data != NULL);
-    nk_console_initials_data* data = (nk_console_initials_data*)initials->data;
-
+NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length, const char* charset) {
+    NK_ASSERT(buffer != NULL);
+    NK_ASSERT(length > 0);
     if (charset == NULL || charset[0] == '\0') {
         charset = NK_CONSOLE_INITIALS_CHARSET;
     }
-    data->charset = charset;
-    data->charset_length = nk_strlen(charset);
-    nk_console_initials_normalize(data);
-}
 
-NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length) {
-    NK_ASSERT(buffer != NULL);
     nk_console_initials_data* data = (nk_console_initials_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_initials_data));
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_initials_data));
     data->buffer = buffer;
-    data->length = length > 0 ? length : NK_CONSOLE_INITIALS_LENGTH;
+    data->length = length;
+    data->charset = charset;
+    data->charset_length = nk_strlen(charset);
+    nk_console_initials_normalize(data);
 
     nk_console* initials = nk_console_label(parent, label);
     if (initials == NULL) {
@@ -401,9 +370,6 @@ NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, ch
     initials->selectable = nk_true;
     initials->columns = label != NULL ? 2 : 1;
     initials->data = (void*)data;
-
-    // Fill the buffer from the default charset.
-    nk_console_initials_set_charset(initials, NULL);
 
     return initials;
 }

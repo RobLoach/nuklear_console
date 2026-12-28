@@ -43,12 +43,7 @@ NK_API void nk_console_sdl_update_text_input(nk_console* console, SDL_Window* wi
     //      keyboard key (out_key != NULL); without text input its character
     //      capture would silently fail while special keys still work.
     //   3. An Initials widget is being edited, so letters can be typed into it.
-    nk_bool wants_text_input = (active != NULL && active->type == NK_CONSOLE_TEXTEDIT_TEXT);
-    if (!wants_text_input && active != NULL) {
-        // Rows only track which of their children is active through their own data.
-        nk_console* child = (active->type == NK_CONSOLE_ROW && active->data != NULL) ? nk_console_row_active_child(active) : active;
-        wants_text_input = child != NULL && nk_console_initials_editing(child);
-    }
+    nk_bool wants_text_input = active != NULL && (active->type == NK_CONSOLE_TEXTEDIT_TEXT || nk_console_initials_editing(active));
     if (!wants_text_input && active_parent->type == NK_CONSOLE_INPUT) {
         nk_console_input_data* input_data = (nk_console_input_data*)active_parent->data;
         if (input_data != NULL && input_data->out_key != NULL) {
