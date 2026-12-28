@@ -1790,22 +1790,21 @@ static void nk_console_status_bar_render(nk_console* top, float height) {
     nk_stroke_line(out, bounds.x, bounds.y, bounds.x + bounds.w, bounds.y, 1.0f, ctx->style.window.border_color);
 
     // Leave out the least important controls when there isn't enough room.
-    struct nk_vec2 padding = ctx->style.window.padding;
-    float size = height - padding.y * 2.0f;
-    float available = bounds.w - padding.x * 2.0f + size;
+    float size = height - ctx->style.window.padding.y * 2.0f;
+    float available = bounds.w + size;
     float widths[5];
     float total = 0.0f;
     for (int i = 0; i < count; i++) {
         widths[i] = nk_console_status_bar_draw_item(ctx, NULL, &items[i], 0, 0, size) + size;
         total += widths[i];
     }
-    float x = bounds.x + padding.x;
+    float x = bounds.x;
     for (int i = 0; i < count; i++) {
         if (total > available && i < count - 1) {
             total -= widths[i];
             continue;
         }
-        nk_console_status_bar_draw_item(ctx, out, &items[i], x, bounds.y + padding.y, size);
+        nk_console_status_bar_draw_item(ctx, out, &items[i], x, bounds.y + ctx->style.window.padding.y, size);
         x += widths[i];
     }
 }
