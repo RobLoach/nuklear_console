@@ -50,8 +50,8 @@ NK_API nk_console* nk_console_window(nk_console* console, const char* title, str
 /**
  * Close and free the window containing the given widget, once everything has rendered.
  *
- * Safe to call from the event handlers of the window's own widgets, unlike nk_console_free(). Does nothing for the main
- * console. NK_CONSOLE_EVENT_DESTROYED is triggered on the window when it's freed.
+ * Safe to call from the event handlers of the window's own widgets. Does nothing for the main console.
+ * NK_CONSOLE_EVENT_DESTROYED is triggered on the window when it's freed.
  *
  * @param widget The window, or any widget within it.
  */
