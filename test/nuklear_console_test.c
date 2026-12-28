@@ -1381,6 +1381,24 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Freeing a tile of a nk_console_carousel() that is scrolled out of the window leaves the focus where it is.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* button = nk_console_button(nav, "Top");
+        for (int i = 0; i < 100; i++) {
+            nk_console_label(nav, "Label");
+        }
+        nk_console* carousel = nk_console_carousel(nav, NULL, 100);
+        nk_console* tile = nk_console_card(carousel, "Tile", NULL);
+        nk_console_card(carousel, "Tile", NULL);
+        nk_console_set_active_widget(tile);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(button);
+        nk_console_free(tile);
+        assert(nav->activeWidget == button);
+        nk_console_free(nav);
+    }
+
     // Holding down passes over a nk_console_carousel() without moving between its tiles.
     {
         nk_console* nav = nk_console_init(ctx);

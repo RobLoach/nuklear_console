@@ -270,10 +270,10 @@ NK_API struct nk_rect nk_console_carousel_render(nk_console* carousel) {
 
             nk_console_style_end(child, &saved_style, style_pushed);
         }
-        carousel->activeWidget = NULL;
 
         nk_group_scrolled_end(ctx);
     }
+    carousel->activeWidget = NULL;
 
     // Show that there are more tiles to either side.
     if (max_scroll > 0.0f) {
