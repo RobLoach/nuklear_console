@@ -183,6 +183,7 @@ void nk_console_set_label(nk_console* widget, const char* label, int label_lengt
 void nk_console_set_label_static(nk_console* widget, const char* label, int label_length);
 nk_bool nk_console_navigate_to_path(nk_console* console, const char* path);
 nk_console* nk_console_find_by_path(nk_console* console, const char* path);
+void nk_console_set_breadcrumb(nk_console* console, nk_bool show);
 nk_bool nk_console_trigger_event(nk_console* widget, nk_console_event_type type);
 void nk_console_check_tooltip(nk_console* console);
 void nk_console_check_up_down(nk_console* widget);

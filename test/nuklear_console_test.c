@@ -204,6 +204,24 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
+ * Render one frame of the console, and check whether it displays text starting with the given text.
+ */
+static nk_bool test_draws_text(nk_console* console, const char* text) {
+    struct nk_context* ctx = console->ctx;
+    nk_bool found = nk_false;
+    nk_console_render_window(console, "text_test", nk_rect(0, 0, 300, 800), 0);
+    const struct nk_command* command = NULL;
+    nk_foreach(command, ctx) {
+        if (command->type == NK_COMMAND_TEXT) {
+            const struct nk_command_text* t = (const struct nk_command_text*)command;
+            found |= t->length >= (int)strlen(text) && strncmp(t->string, text, strlen(text)) == 0;
+        }
+    }
+    test_end_frame(ctx);
+    return found;
+}
+
+/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -1786,6 +1804,60 @@ int main() {
         for (int type = NK_CONSOLE_UNKNOWN + 1; type < NK_CONSOLE_LAST; type++) {
             assert(strcmp(nk_console_widget_type_name((nk_console_widget_type)type), "unknown") != 0);
         }
+    }
+
+    // nk_console_set_breadcrumb()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* options = nk_console_button(nav, "Options");
+        nk_console* row = nk_console_row_begin(options);
+        nk_console* video = nk_console_button(row, "Videos");
+        nk_console_set_label(video, "Videos", 5);
+        nk_console_row_end(row);
+        nk_console* display = nk_console_button(video, "Display");
+        nk_console_button(display, "Resolution");
+
+        // Hidden by default.
+        nk_console_set_active_parent(display);
+        assert(!test_draws_text(nav, "Options > Video > Display"));
+
+        // Shows the path to the active parent, without the row.
+        nk_console_set_breadcrumb(display, nk_true);
+        assert(test_draws_text(nav, "Options > Video > Display"));
+        nk_console_set_active_parent(options);
+        assert(test_draws_text(nav, "Options"));
+        assert(!test_draws_text(nav, "Options > Video > Display"));
+
+        // The outermost labels are cut off when they don't fit, and the active parent always shows.
+        char long_label[300];
+        memset(long_label, 'A', sizeof(long_label) - 1);
+        long_label[sizeof(long_label) - 1] = '\0';
+        nk_console* wide = nk_console_button(display, "Cut off path");
+        nk_console* longest = nk_console_button(wide, long_label);
+        nk_console_button(longest, "Inside");
+        nk_console_set_active_parent(wide);
+        assert(test_draws_text(nav, "... > Display > Cut off path"));
+        nk_console_set_active_parent(longest);
+        assert(test_draws_text(nav, "... > AAAAAAAA"));
+
+        // A path isn't cut off when it fits without the ellipsis.
+        nk_console* fits = nk_console_button(options, "Twenty-two characters.");
+        nk_console_button(fits, "Inside");
+        nk_console_set_active_parent(fits);
+        assert(test_draws_text(nav, "Options > Twenty-two characters."));
+
+        // Other windows show theirs too, without their title.
+        nk_console* popup = nk_console_window(nav, "Popup", nk_rect(0, 0, 200, 200), 0);
+        nk_console* sound = nk_console_button(popup, "Sound");
+        nk_console* volume = nk_console_button(sound, "Volume");
+        nk_console_button(volume, "Inside");
+        assert(!test_draws_text(nav, "Popup"));
+        nk_console_set_active_parent(volume);
+        assert(test_draws_text(nav, "Sound > Volume"));
+
+        nk_console_set_breadcrumb(nav, nk_false);
+        assert(!test_draws_text(nav, "Sound > Volume"));
+        nk_console_free(nav);
     }
 
     // nk_console_tabs()
