@@ -6,8 +6,7 @@
  */
 typedef struct nk_console_combobox_data {
     nk_console_button_data button; // Inherited from button.
-    const char* label;
-    const char* items_separated_by_separator;
+    char* label;
     int separator;
     int* selected;
     int count;
@@ -123,6 +122,31 @@ NK_API void nk_console_combobox_button_main_click(nk_console* button, void* user
 }
 
 /**
+ * Add an option to the combobox, with the first @p length characters of @p text as its label.
+ *
+ * @internal
+ */
+static void nk_console_combobox_add_option(nk_console* combobox, const char* text, int length) {
+    nk_console* option = nk_console_button_onclick(combobox, NULL, &nk_console_combobox_button_click);
+
+    // A length of 0 would use all of the text.
+    nk_console_set_label(option, length > 0 ? text : "", length);
+}
+
+/**
+ * Free the combobox's label.
+ *
+ * @internal
+ */
+static void nk_console_combobox_event_destroyed(nk_console* combobox, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
+    if (data != NULL) {
+        nk_console_string_set(&data->label, NULL, 0);
+    }
+}
+
+/**
  * Update the combobox with new label, items, separator, and selected value.
  */
 NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, const char* items_separated_by_separator, int separator, int* selected) {
@@ -130,21 +154,19 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
     NK_ASSERT(combobox->data != NULL);
     nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
 
-    // Update data fields
-    data->label = label;
-    data->items_separated_by_separator = items_separated_by_separator;
+    // Update data fields. Copy the label before freeing the options, as it may belong to one.
+    nk_console_string_set(&data->label, label, 0);
     data->separator = separator;
     data->selected = selected;
 
     // Update combobox label
-    combobox->label = label;
-    combobox->label_length = label != NULL ? nk_strlen(label) : 0;
+    nk_console_set_label(combobox, data->label, 0);
 
     // Clear out any existing children
     nk_console_free_children(combobox);
 
     // Add the Back button
-    nk_console* backbutton = nk_console_button_onclick(combobox, label, &nk_console_combobox_button_click);
+    nk_console* backbutton = nk_console_button_onclick(combobox, data->label, &nk_console_combobox_button_click);
     nk_console_button_set_symbol(backbutton, NK_SYMBOL_TRIANGLE_UP);
 
     // NULL items: clamp selected and leave only the back button.
@@ -159,16 +181,14 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
     for (int i = 0; items_separated_by_separator[i] != 0; i++) {
         text_length++;
         if (items_separated_by_separator[i] == (char)separator) {
-            nk_console_button_onclick(combobox, button_text_start, &nk_console_combobox_button_click)
-                ->label_length = text_length - 1;
+            nk_console_combobox_add_option(combobox, button_text_start, text_length - 1);
             text_length = 0;
             button_text_start = items_separated_by_separator + i + 1;
         }
     }
 
     // Add the last item
-    nk_console_button_onclick(combobox, button_text_start, &nk_console_combobox_button_click)
-        ->label_length = text_length;
+    nk_console_combobox_add_option(combobox, button_text_start, text_length);
 
     nk_console_combobox_apply_selected(combobox);
 }
@@ -189,6 +209,7 @@ NK_API nk_console* nk_console_combobox(nk_console* parent, const char* label, co
 
     nk_console_button_set_symbol(combobox, NK_SYMBOL_TRIANGLE_DOWN);
     nk_console_add_event(combobox, NK_CONSOLE_EVENT_CLICKED, nk_console_combobox_button_main_click);
+    nk_console_add_event(combobox, NK_CONSOLE_EVENT_DESTROYED, nk_console_combobox_event_destroyed);
 
     // Set up the combobox items and label
     nk_console_combobox_update(combobox, label, items_separated_by_separator, separator, selected);

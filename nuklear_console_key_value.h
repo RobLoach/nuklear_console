@@ -8,8 +8,7 @@ extern "C" {
 /**
  * Add a non-interactive key/value row to @p parent, like "Version    1.2.0".
  *
- * This is a row with two labels: the key on the left, and the right-aligned value. Both strings are referenced rather
- * than copied, so they must outlive the widget.
+ * This is a row with two labels: the key on the left, and the right-aligned value.
  *
  * @param parent The parent widget. This can't be a row, as rows can't be nested.
  * @param key The key text, displayed in the first column.
@@ -18,9 +17,9 @@ extern "C" {
  * @return The new row.
  */
 NK_API nk_console* nk_console_key_value(nk_console* parent, const char* key, const char* value);
-/** Replace the key text of the key/value @p widget. The string is referenced, not copied. */
+/** Replace the key text of the key/value @p widget. */
 NK_API void nk_console_key_value_set_key(nk_console* widget, const char* key);
-/** Replace the value text of the key/value @p widget. The string is referenced, not copied. */
+/** Replace the value text of the key/value @p widget. */
 NK_API void nk_console_key_value_set_value(nk_console* widget, const char* value);
 
 #if defined(__cplusplus)

@@ -59,11 +59,10 @@ NK_API void nk_console_progress_update(nk_console* progress, const char* label, 
     NK_ASSERT(progress->data != NULL);
     nk_console_progress_data* data = (nk_console_progress_data*)progress->data;
 
-    progress->label = label;
-    progress->label_length = label != NULL ? nk_strlen(label) : 0;
     progress->columns = label != NULL ? 2 : 1;
     data->value_size = current;
     data->max_size = max;
+    nk_console_set_label(progress, label, label != NULL ? nk_strlen(label) : 0);
 
     if (current != NULL && *current > max) {
         *current = max;

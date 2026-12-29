@@ -331,15 +331,9 @@ NK_API struct nk_rect nk_console_input_render(nk_console* console) {
 
     // Switch the values to have the widget display as a button.
     int swap_columns = console->columns;
-    const char* swap_label = console->label;
-    int swap_label_length = console->label_length;
     console->columns = 0;
-    console->label = display_label;
-    console->label_length = 0;
-    struct nk_rect widget_bounds = nk_console_button_render(console);
+    struct nk_rect widget_bounds = nk_console_button_render_label(console, display_label, 0);
     console->columns = swap_columns;
-    console->label = swap_label;
-    console->label_length = swap_label_length;
 
     return widget_bounds;
 }

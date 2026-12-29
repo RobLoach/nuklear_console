@@ -330,21 +330,22 @@ NK_API struct nk_rect nk_console_file_render(nk_console* console) {
 
     // Display the mocked button
     int swap_columns = console->columns;
-    const char* swap_label = console->label;
+    const char* button_label = NULL;
+    int button_label_length = 0;
     console->columns = 0;
     if (data->file_path_buffer != NULL && data->file_path_buffer[0] != '\0') {
-        console->label = nk_console_file_basename(data->file_path_buffer);
+        button_label = nk_console_file_basename(data->file_path_buffer);
     }
-    else if (data->file_action && swap_label != NULL && swap_label[0] != '\0') {
+    else if (data->file_action && console->label != NULL && console->label[0] != '\0') {
         // In file_action mode, use the widget label as the button text.
-        console->label = swap_label;
+        button_label = console->label;
+        button_label_length = console->label_length;
     }
     else {
-        console->label = data->select_directory ? "[Select Directory]" : "[Select a File]";
+        button_label = data->select_directory ? "[Select Directory]" : "[Select a File]";
     }
-    struct nk_rect widget_bounds = nk_console_button_render(console);
+    struct nk_rect widget_bounds = nk_console_button_render_label(console, button_label, button_label_length);
     console->columns = swap_columns;
-    console->label = swap_label;
 
     return widget_bounds;
 }
@@ -377,10 +378,7 @@ static nk_console* nk_console_file_button_get_file_widget(nk_console* button) {
 static void nk_console_file_entries_clear(nk_console_file_data* data) {
     NK_ASSERT(data != NULL);
     for (size_t i = 0; i < cvector_size(data->entries); i++) {
-        if (data->entries[i].label != NULL) {
-            nk_console_mfree(nk_handle_id(0), data->entries[i].label);
-            data->entries[i].label = NULL;
-        }
+        nk_console_string_set(&data->entries[i].label, NULL, 0);
     }
     cvector_clear(data->entries);
 }
@@ -415,10 +413,7 @@ static void nk_console_file_event_destroy(nk_console* file, void* user_data) {
     nk_console_file_data* data = (nk_console_file_data*)file->data;
 
     // Free the extension filter.
-    if (data->filter != NULL) {
-        nk_console_mfree(nk_handle_id(0), data->filter);
-        data->filter = NULL;
-    }
+    nk_console_string_set(&data->filter, NULL, 0);
 
 #if defined(NK_CONSOLE_FILE_SDL_NATIVE_DIALOG) && SDL_MAJOR_VERSION >= 3
     // A dialog that's still open outlives the widget, so leave it nothing to report back to.
@@ -720,16 +715,11 @@ NK_API nk_console* nk_console_file_add_entry(nk_console* parent, const char* pat
         return NULL;
     }
 
-    nk_size basename_len = (nk_size)nk_strlen(basename);
-    char* label = (char*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, basename_len + 1);
-    if (label == NULL) {
+    nk_console_file_entry entry;
+    entry.label = NULL;
+    if (!nk_console_string_set(&entry.label, basename, 0)) {
         return NULL;
     }
-    NK_MEMCPY(label, basename, basename_len);
-    label[basename_len] = '\0';
-
-    nk_console_file_entry entry;
-    entry.label = label;
     entry.is_directory = is_directory;
     cvector_push_back(data->entries, entry);
 
@@ -793,12 +783,14 @@ NK_API void nk_console_file_refresh(nk_console* widget, void* user_data) {
         // Show the active directory.
         if (!data->select_directory) {
             // Active directory label
-            nk_console* activeLabel = nk_console_label(widget, data->directory);
+            nk_console* activeLabel = nk_console_label(widget, NULL);
+            nk_console_set_label_static(activeLabel, data->directory, 0);
             activeLabel->alignment = NK_TEXT_CENTERED;
         }
         else {
             // Add a button to select the current directory.
-            nk_console* button = nk_console_button(widget, data->directory);
+            nk_console* button = nk_console_button(widget, NULL);
+            nk_console_set_label_static(button, data->directory, 0);
             nk_console_button_set_symbol(button, NK_SYMBOL_CIRCLE_SOLID);
             nk_console_set_tooltip(button, "Use this directory");
             nk_console_add_event(button, NK_CONSOLE_EVENT_CLICKED, &nk_console_file_select_dir_onclick);
@@ -1242,21 +1234,7 @@ NK_API void nk_console_file_set_filter(nk_console* file, const char* filter) {
     NK_ASSERT(file->data != NULL);
     nk_console_file_data* data = (nk_console_file_data*)file->data;
 
-    // Free any existing filter.
-    if (data->filter != NULL) {
-        nk_console_mfree(nk_handle_id(0), data->filter);
-        data->filter = NULL;
-    }
-
-    if (filter == NULL || filter[0] == '\0') {
-        return;
-    }
-
-    nk_size len = (nk_size)nk_strlen(filter);
-    data->filter = (char*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, len + 1);
-    if (data->filter != NULL) {
-        NK_MEMCPY(data->filter, filter, len + 1);
-    }
+    nk_console_string_set(&data->filter, filter != NULL && filter[0] != '\0' ? filter : NULL, 0);
 }
 
 NK_API const char* nk_console_file_get_filter(nk_console* file) {

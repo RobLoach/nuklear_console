@@ -46,6 +46,8 @@ int main() {
 
 Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
+Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
+
 ### Windows
 
 `nk_console_window()` opens another window on top of the main one. Add widgets to it like any other parent. `nk_console_render_window()` renders every window, and you can create or close them at any time.
@@ -178,6 +180,7 @@ void nk_console_set_user_data(nk_console* console, void* user_data);
 void* nk_console_user_data(nk_console* console);
 const char* nk_console_get_label(nk_console* widget);
 void nk_console_set_label(nk_console* widget, const char* label, int label_length);
+void nk_console_set_label_static(nk_console* widget, const char* label, int label_length);
 nk_bool nk_console_navigate_to_path(nk_console* console, const char* path);
 nk_console* nk_console_find_by_path(nk_console* console, const char* path);
 nk_bool nk_console_trigger_event(nk_console* widget, nk_console_event_type type);

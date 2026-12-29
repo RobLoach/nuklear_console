@@ -123,7 +123,7 @@ typedef enum {
 
 typedef struct nk_console {
     nk_console_widget_type type;
-    const char* label;
+    const char* label; /** The displayed label. Assigning it directly doesn't copy the string. @see nk_console_set_label() */
     int label_length;
     nk_flags alignment;
 
@@ -134,7 +134,9 @@ typedef struct nk_console {
     struct nk_console* container; /** Internal: the widget that shows this widget, like a Tab, Tree or List View. The widget is hidden while its container is. */
     int columns; /** When set, will determine how many dynamic columns to set to for the active row. */
     int height; /** When set, will determine the height of the row. */
-    const char* tooltip; /** Tooltip */
+    const char* tooltip; /** The displayed tooltip. Assigning it directly doesn't copy the string. @see nk_console_set_tooltip() */
+    char* label_copy; /** Internal: the widget's own copy of its label, if any. */
+    char* tooltip_copy; /** Internal: the widget's own copy of its tooltip, if any. */
     void* data; /** Widget-specific data */
 
     struct nk_console* parent;
@@ -310,11 +312,19 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console);
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num);
 /** Return the number of gamepads polled each frame. */
 NK_API int nk_console_get_gamepad_num(nk_console* console);
-/** Set the tooltip string shown when @p widget is focused. */
+/** Set the tooltip string shown when @p widget is focused. The string is copied. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
-/** Replace the label of @p widget; pass -1 for @p label_length to auto-detect. */
+/** Replace the label of @p widget with a copy of @p label; pass -1 for @p label_length to auto-detect. */
 NK_API void nk_console_set_label(nk_console* widget, const char* label, int label_length);
-/** Return the current label of @p widget. */
+/**
+ * Replace the label of @p widget without copying it, so that changes to the string are displayed right away.
+ *
+ * The string must outlive the widget, or be replaced before it's freed.
+ *
+ * @see nk_console_set_label()
+ */
+NK_API void nk_console_set_label_static(nk_console* widget, const char* label, int label_length);
+/** Return the current label of @p widget, which is only valid until the label changes, or the widget is freed. */
 NK_API const char* nk_console_get_label(nk_console* widget);
 /**
  * Destroy and free all child widgets of @p console.
@@ -760,6 +770,43 @@ static nk_bool nk_console_is_within(nk_console* widget, nk_console* container) {
     return nk_false;
 }
 
+/**
+ * Replace the string with a copy of the given text, and free the previous one.
+ *
+ * Nothing happens when it already holds the same text. The text can be part of the current string.
+ *
+ * @param string The string to replace, which is owned by the caller. Free it by setting it to NULL.
+ * @param text The text to copy, or NULL to clear the string.
+ * @param length The maximum amount of characters to copy, or 0 or less to copy all of the text.
+ *
+ * @return False when out of memory, which leaves the string as it was.
+ *
+ * @internal
+ */
+static nk_bool nk_console_string_set(char** string, const char* text, int length) {
+    char* copy = NULL;
+    if (text != NULL) {
+        int size = 0;
+        while ((length <= 0 || size < length) && text[size] != '\0') {
+            size++;
+        }
+        if (*string != NULL && nk_strlen(*string) == size && NK_STRNCMP(*string, text, (size_t)size) == 0) {
+            return nk_true;
+        }
+
+        copy = (char*)nk_console_malloc(nk_handle_id(0), NULL, (nk_size)size + 1);
+        if (copy == NULL) {
+            return nk_false;
+        }
+        NK_MEMCPY(copy, text, (nk_size)size);
+        copy[size] = '\0';
+    }
+
+    nk_console_mfree(nk_handle_id(0), *string);
+    *string = copy;
+    return nk_true;
+}
+
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
@@ -804,6 +851,28 @@ NK_API const char* nk_console_get_label(nk_console* widget) {
 NK_API void nk_console_set_label(nk_console* widget, const char* label, int label_length) {
     NK_ASSERT(widget != NULL);
 
+    // Comboboxes display the label of their chosen option, so make sure they don't keep the freed one.
+    nk_console* parent = widget->parent;
+    nk_bool displayed_by_parent = parent != NULL && parent->label != NULL && parent->label == widget->label_copy;
+
+    if (!nk_console_string_set(&widget->label_copy, label, label_length)) {
+        return;
+    }
+    int copy_length = widget->label_copy != NULL ? nk_strlen(widget->label_copy) : 0;
+    widget->label = widget->label_copy;
+    widget->label_length = NK_MIN(label_length, copy_length);
+
+    if (displayed_by_parent) {
+        parent->label = widget->label != NULL ? widget->label : parent->label_copy;
+        parent->label_length = widget->label != NULL ? widget->label_length : 0;
+    }
+}
+
+NK_API void nk_console_set_label_static(nk_console* widget, const char* label, int label_length) {
+    NK_ASSERT(widget != NULL);
+
+    // Free the copy, if any.
+    nk_console_set_label(widget, NULL, 0);
     widget->label = label;
     widget->label_length = label_length;
 }
@@ -811,7 +880,9 @@ NK_API void nk_console_set_label(nk_console* widget, const char* label, int labe
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip) {
     NK_ASSERT(widget != NULL);
 
-    widget->tooltip = tooltip;
+    if (nk_console_string_set(&widget->tooltip_copy, tooltip, 0)) {
+        widget->tooltip = widget->tooltip_copy;
+    }
 }
 
 NK_API void nk_console_event_handler_destroy(nk_console* widget, nk_console_event_handler* handler) {
@@ -1794,7 +1865,9 @@ NK_API void* nk_console_malloc(nk_handle unused, void* old, nk_size size) {
 
 NK_API void nk_console_mfree(nk_handle unused, void* ptr) {
     NK_UNUSED(unused);
-    NK_CONSOLE_FREE(unused, ptr);
+    if (ptr != NULL) {
+        NK_CONSOLE_FREE(unused, ptr);
+    }
 }
 
 /**
@@ -2092,6 +2165,8 @@ NK_API void nk_console_free(nk_console* console) {
     // Clear all the children
     nk_console_free_children(console);
 
+    nk_console_set_label(console, NULL, 0);
+    nk_console_set_tooltip(console, NULL);
     nk_console_mfree(handle, console);
 }
 

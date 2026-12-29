@@ -120,6 +120,12 @@ static void test_combobox_update_on_change(nk_console* combobox, void* user_data
     nk_console_combobox_update(combobox, "Updated", "One;Two;Three;Four", ';', ((nk_console_combobox_data*)combobox->data)->selected);
 }
 
+static void test_rename_on_click(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_set_label(widget, "Renamed", 0);
+    nk_console_set_tooltip(widget, "Renamed tooltip");
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -525,6 +531,12 @@ int main() {
         nk_console_render_window(console, "file_back_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
         assert(nk_console_file_get_filter(file) != NULL);
         assert(strcmp(nk_console_file_get_filter(file), ".txt;.png") == 0);
+
+        // The new filter can be part of the current one.
+        nk_console_file_set_filter(file, nk_console_file_get_filter(file) + 5);
+        assert(strcmp(nk_console_file_get_filter(file), ".png") == 0);
+        nk_console_file_set_filter(file, "");
+        assert(nk_console_file_get_filter(file) == NULL);
     }
 
     // nk_console_file() with paths longer than NK_CONSOLE_FILE_PATH_MAX
@@ -2323,12 +2335,12 @@ int main() {
 
         // Back, then one option per scheme, named after it.
         assert(cvector_size(theme->children) == 4);
-        assert(theme->children[1]->label == base16_dracula.name);
+        assert(strcmp(theme->children[1]->label, base16_dracula.name) == 0);
         assert(nk_strlen(theme->children[3]->label) == nk_strlen(NK_CONSOLE_THEME_DEFAULT_LABEL));
 
         // The given selection is kept, and applies right away.
         assert(selected == 1);
-        assert(theme->label == base16_catppuccin_latte.name);
+        assert(strcmp(theme->label, base16_catppuccin_latte.name) == 0);
         assert(test_color_is(console->ctx->style.window.background, base16_catppuccin_latte.base[0]));
 
         // Choosing another scheme applies it before the caller's handlers run.
@@ -2369,7 +2381,7 @@ int main() {
         nk_console* theme8 = nk_console_theme_tinted8(console, "Tinted8 Theme", schemes8, 2, &selected8);
         assert(theme8 != NULL);
         assert(cvector_size(theme8->children) == 3);
-        assert(theme8->children[1]->label == tinted8_nord.name);
+        assert(strcmp(theme8->children[1]->label, tinted8_nord.name) == 0);
 
         // The chosen scheme applies right away, with its own ui colors.
         assert(test_color_is(console->ctx->style.window.background, tinted8_nord.ui.global.normal.background));
@@ -2420,6 +2432,123 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Labels and tooltips are copied.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        char text[32] = "Label";
+        nk_console* button = nk_console_button(nav, text);
+        nk_console_set_tooltip(button, text);
+        text[0] = 'X';
+        assert(strcmp(nk_console_get_label(button), "Label") == 0);
+        assert(strcmp(button->tooltip, "Label") == 0);
+
+        // Setting the same text keeps the copy, so that the tooltip doesn't start scrolling over.
+        const char* label = button->label;
+        const char* tooltip = button->tooltip;
+        nk_console_set_label(button, "Label", -1);
+        nk_console_set_tooltip(button, "Label");
+        assert(button->label == label);
+        assert(button->tooltip == tooltip);
+
+        // The new label can be part of the current one.
+        nk_console_set_label(button, nk_console_get_label(button) + 2, 0);
+        assert(strcmp(button->label, "bel") == 0);
+
+        // The length limits how much is copied, without reading past the end.
+        nk_console_set_label(button, "One;Two", 3);
+        assert(strcmp(button->label, "One") == 0);
+        assert(button->label_length == 3);
+        nk_console_set_label(button, "One", 10);
+        assert(button->label_length == 3);
+
+        // Static labels aren't copied, and neither are the ones assigned directly.
+        nk_console_set_label_static(button, text, 0);
+        text[0] = 'L';
+        assert(button->label == text);
+        nk_console_set_label(button, text, 0);
+        assert(button->label != text);
+        button->label = text;
+        button->tooltip = text;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_label(button, NULL, 0);
+        nk_console_set_tooltip(button, NULL);
+        assert(button->label == NULL);
+        assert(button->tooltip == NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // Widgets can be renamed while they're clicked.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        char buffer[16] = "text";
+        char path[64] = "path";
+        struct nk_colorf color = {1.0f, 0.0f, 0.0f, 1.0f};
+        nk_rune key = 0;
+        int selected = 0;
+        char name[] = "Name";
+        nk_console* widgets[6];
+        widgets[0] = nk_console_button(nav, name);
+        widgets[1] = nk_console_textedit(nav, name, buffer, sizeof(buffer));
+        widgets[2] = nk_console_color(nav, name, &color, NK_RGBA);
+        widgets[3] = nk_console_file(nav, name, path, sizeof(path));
+        widgets[4] = nk_console_input_key(nav, name, &key);
+        widgets[5] = nk_console_combobox(nav, name, "A;B", ';', &selected);
+        for (int i = 0; i < 6; i++) {
+            nk_console_set_tooltip(widgets[i], name);
+            nk_console_add_event(widgets[i], NK_CONSOLE_EVENT_CLICKED, &test_rename_on_click);
+        }
+        for (int i = 0; i < 6; i++) {
+            nk_console_set_active_parent(nav);
+            nk_console_set_active_widget(widgets[i]);
+            test_render_frame(nav, NULL, NK_KEY_NONE);
+            test_tap_key(nav, NK_KEY_ENTER, nk_false);
+            assert(strcmp(widgets[i]->tooltip, "Renamed tooltip") == 0);
+            if (i < 5) {
+                assert(strcmp(widgets[i]->label, "Renamed") == 0);
+            }
+            test_render_frame(nav, NULL, NK_KEY_NONE);
+        }
+        nk_console_free(nav);
+    }
+
+    // Combobox labels and items are copied.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        char label[] = "Label";
+        char items[] = "One;;Three";
+        int selected = 0;
+        nk_console* combo = nk_console_combobox(nav, label, items, ';', &selected);
+        label[0] = 'X';
+        items[0] = 'X';
+        assert(strcmp(((nk_console_combobox_data*)combo->data)->label, "Label") == 0);
+        assert(strcmp(combo->label, "One") == 0);
+
+        // Empty items don't use the rest of the items as their label.
+        assert(strcmp(combo->children[2]->label, "") == 0);
+        assert(strcmp(combo->children[3]->label, "Three") == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Renaming the chosen option also applies to the combobox.
+        nk_console_set_label(combo->children[1], "First", 0);
+        assert(strcmp(combo->label, "First") == 0);
+
+        // Freeing the chosen option doesn't leave its label behind.
+        nk_console_free(combo->children[1]);
+        assert(strcmp(combo->label, "Label") == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // The label can be the one it's showing.
+        selected = 1;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_combobox_update(combo, nk_console_get_label(combo), "A;B", ';', &selected);
+        assert(strcmp(((nk_console_combobox_data*)combo->data)->label, "Three") == 0);
+        assert(strcmp(combo->label, "B") == 0);
+        nk_console_free_children(combo);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
     // nk_console_key_value()
     {
         nk_console* nav = nk_console_init(ctx);
@@ -2431,13 +2560,11 @@ int main() {
         assert(strcmp(nk_console_get_label(version->children[1]), "1.2.0") == 0);
         assert((version->children[1]->alignment & NK_TEXT_ALIGN_RIGHT) != 0);
 
-        // Keys and values are referenced, not copied.
-        static const char* playtime_key = "Playtime";
-        nk_console_key_value_set_key(version, playtime_key);
-        assert(nk_console_get_label(version->children[0]) == playtime_key);
-        static const char* playtime = "14h";
-        nk_console_key_value_set_value(version, playtime);
-        assert(nk_console_get_label(version->children[1]) == playtime);
+        // Keys and values can be replaced.
+        nk_console_key_value_set_key(version, "Playtime");
+        assert(strcmp(nk_console_get_label(version->children[0]), "Playtime") == 0);
+        nk_console_key_value_set_value(version, "14h");
+        assert(strcmp(nk_console_get_label(version->children[1]), "14h") == 0);
 
         // NULL keys and values render.
         nk_console* empty = nk_console_key_value(nav, NULL, NULL);

@@ -431,7 +431,7 @@ NK_API nk_console* nk_console_window(nk_console* console, const char* title, str
     nk_console_top_data* main_data = (nk_console_top_data*)main_console->data;
 
     nk_console* window = nk_console_init_top(main_console->ctx, NK_CONSOLE_WINDOW, sizeof(nk_console_window_data));
-    window->label = title;
+    nk_console_set_label(window, title, 0);
 
     nk_console_window_data* data = (nk_console_window_data*)window->data;
     data->console = main_console;
