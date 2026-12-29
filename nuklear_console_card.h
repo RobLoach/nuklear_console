@@ -6,7 +6,7 @@
  */
 typedef struct nk_console_card_data {
     nk_console_button_data button; /** The button data. Kept first, so that the button functions work on cards. */
-    const char* subtitle; /** The line of text displayed below the title. */
+    char* subtitle; /** A copy of the line of text displayed below the title. */
 } nk_console_card_data;
 
 #if defined(__cplusplus)
@@ -23,7 +23,7 @@ extern "C" {
  *
  * @param parent Where the card should be placed.
  * @param title The title of the card.
- * @param subtitle The line of text displayed below the title, or NULL for none. The string must outlive the card.
+ * @param subtitle The line of text displayed below the title, or NULL for none. The string is copied.
  *
  * @return The new card widget.
  */
@@ -33,7 +33,7 @@ NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const 
  * Set the line of text displayed below the card's title.
  *
  * @param card The card widget.
- * @param subtitle The new subtitle, or NULL for none. The string must outlive the card.
+ * @param subtitle The new subtitle, or NULL for none. The string is copied.
  */
 NK_API void nk_console_card_set_subtitle(nk_console* card, const char* subtitle);
 
@@ -42,7 +42,7 @@ NK_API void nk_console_card_set_subtitle(nk_console* card, const char* subtitle)
  *
  * @param card The card widget.
  *
- * @return The subtitle, or NULL when there is none.
+ * @return The subtitle, or NULL when there is none. Only valid until the subtitle changes, or the card is freed.
  */
 NK_API const char* nk_console_card_get_subtitle(nk_console* card);
 
@@ -153,12 +153,19 @@ static void nk_console_card_draw(nk_console* card, struct nk_rect bounds) {
     nk_push_scissor(canvas, clip);
 }
 
+/**
+ * Free the copy of the subtitle.
+ */
+static void nk_console_card_event_destroyed(nk_console* card, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_card_set_subtitle(card, NULL);
+}
+
 NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const char* subtitle) {
     nk_console_card_data* data = (nk_console_card_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_card_data));
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_card_data));
     data->button.draw = nk_console_card_draw;
-    data->subtitle = subtitle;
 
     // Build on the button, replacing its data with the card's, which starts with the button data.
     nk_console* card = nk_console_button(parent, title);
@@ -170,6 +177,8 @@ NK_API nk_console* nk_console_card(nk_console* parent, const char* title, const 
     card->data = (void*)data;
     card->type = NK_CONSOLE_CARD;
     card->alignment = NK_TEXT_LEFT;
+    nk_console_card_set_subtitle(card, subtitle);
+    nk_console_add_event(card, NK_CONSOLE_EVENT_DESTROYED, &nk_console_card_event_destroyed);
 
     // Make room for the title and the subtitle, with half a line of space above and below them.
     const struct nk_style* style = nk_console_get_style(card);
@@ -188,7 +197,7 @@ NK_API void nk_console_card_set_subtitle(nk_console* card, const char* subtitle)
     NK_ASSERT(card->type == NK_CONSOLE_CARD);
     NK_ASSERT(card->data != NULL);
     nk_console_card_data* data = (nk_console_card_data*)card->data;
-    data->subtitle = subtitle;
+    nk_console_string_set(&data->subtitle, subtitle, 0);
 }
 
 NK_API const char* nk_console_card_get_subtitle(nk_console* card) {

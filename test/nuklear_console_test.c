@@ -963,6 +963,12 @@ int main() {
         nk_console_card_set_subtitle(card, NULL);
         assert(nk_console_card_get_subtitle(card) == NULL);
 
+        // The subtitle is copied, so the string can be reused.
+        char subtitle[] = "Copied";
+        nk_console_card_set_subtitle(card, subtitle);
+        subtitle[0] = 'x';
+        assert(strcmp(nk_console_card_get_subtitle(card), "Copied") == 0);
+
         // Cards can have an image, like buttons.
         nk_console* image_card = nk_console_card(console, "Slot 2", "1h 05m - Cave");
         nk_console_button_set_image(image_card, pntr_image_nk(image_value));
