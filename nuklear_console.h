@@ -84,6 +84,8 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_SIDEBAR,
+    NK_CONSOLE_SIDEBAR_ITEM,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -291,7 +293,7 @@ NK_API void nk_console_set_active_widget(nk_console* widget);
 NK_API nk_console* nk_console_get_active_widget(nk_console* widget);
 /**
  * Return the focused widget across the whole console: the active widget in the focused window's active parent, looking
- * into rows, which keep their own focused widget, and, with the tab headers focused, the selected
+ * into rows and sidebars, which keep their own focused widget, and, with the tab headers focused, the selected
  * tab. @p console may be any widget within the console. Returns NULL if there isn't one, or if
  * @p console is NULL.
  */
@@ -542,6 +544,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_sidebar.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -807,10 +810,27 @@ static nk_bool nk_console_string_set(char** string, const char* text, int length
     return nk_true;
 }
 
+/**
+ * Whether or not the given widget renders its children itself, like a Row, Tree or Sidebar, so it can't be the active parent.
+ *
+ * @internal
+ */
+static nk_bool nk_console_renders_children(nk_console* widget) {
+    switch (widget->type) {
+        case NK_CONSOLE_ROW:
+        case NK_CONSOLE_TREE:
+        case NK_CONSOLE_SIDEBAR:
+        case NK_CONSOLE_SIDEBAR_ITEM: return nk_true;
+        default: return nk_false;
+    }
+}
+
 static nk_console* nk_console_init_top(struct nk_context* context, nk_console_widget_type type, nk_size data_size);
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static void nk_console_ensure_active_widget(nk_console* parent);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -834,6 +854,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 #include "nuklear_console_radio.h"
 #include "nuklear_console_row.h"
 #include "nuklear_console_rule_horizontal.h"
+#include "nuklear_console_sidebar.h"
 #include "nuklear_console_spacing.h"
 #include "nuklear_console_tabs.h"
 #include "nuklear_console_textedit.h"
@@ -965,6 +986,7 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
     }
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
+    nk_console_widget_type parent_type = parent->type; // The events below may free the parent.
 
     // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
     if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
@@ -992,6 +1014,16 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
         nk_console_trigger_event(parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
         parent->activeWidget = widget;
         nk_console_trigger_event(widget, NK_CONSOLE_EVENT_FOCUS);
+        if (parent_type == NK_CONSOLE_SIDEBAR) {
+            nk_console_sidebar_changed(parent);
+        }
+    }
+
+    // Focusing a widget within a sidebar's item also selects the item, and focuses the sidebar.
+    if (parent_type == NK_CONSOLE_SIDEBAR_ITEM) {
+        nk_console* sidebar = parent->parent;
+        nk_console_set_active_widget(parent);
+        nk_console_sidebar_focus(sidebar, nk_true);
     }
 }
 
@@ -1007,7 +1039,7 @@ NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the focused widget across the console, in its focused window, looking into rows, which keep their own
+ * Retrieves the focused widget across the console, in its focused window, looking into rows and sidebars, which keep their own
  * focused widget, and tabs.
  */
 NK_API nk_console* nk_console_get_focused(nk_console* console) {
@@ -1015,8 +1047,8 @@ NK_API nk_console* nk_console_get_focused(nk_console* console) {
         return NULL;
     }
     nk_console* widget = nk_console_active_parent(nk_console_focused_window(console))->activeWidget;
-    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->data != NULL) {
-        nk_console* child = nk_console_row_active_child(widget);
+    while (widget != NULL && (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_SIDEBAR) && widget->data != NULL) {
+        nk_console* child = widget->type == NK_CONSOLE_ROW ? nk_console_row_active_child(widget) : nk_console_sidebar_focused(widget);
         if (child == NULL) {
             break;
         }
@@ -1034,6 +1066,11 @@ NK_API nk_bool nk_console_is_active_widget(nk_console* widget) {
     NK_ASSERT(widget != NULL);
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
+
+    // A sidebar's items remember their focused widget, which is only focused while the sidebar and the item are.
+    if (parent->type == NK_CONSOLE_SIDEBAR_ITEM) {
+        return nk_console_sidebar_focused(parent->parent) == widget && nk_console_is_active_widget(parent->parent);
+    }
     return parent->activeWidget == widget && nk_console_window_has_focus(nk_console_get_top(widget));
 }
 
@@ -1382,8 +1419,8 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         return nk_false;
     }
 
-    // A row is only selectable when one of its children is.
-    if (widget->type == NK_CONSOLE_ROW) {
+    // A row or sidebar is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_SIDEBAR) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
                 return nk_true;
@@ -1472,6 +1509,8 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_SIDEBAR: return "sidebar";
+        case NK_CONSOLE_SIDEBAR_ITEM: return "sidebar_item";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -2073,7 +2112,14 @@ NK_API void nk_console_free(nk_console* console) {
             // Move focus to the nearest selectable sibling, preferring the one that took its place.
             if (parent->activeWidget == console) {
                 parent->activeWidget = NULL;
-                nk_console_set_active_widget(nk_console_find_nearest_selectable(parent, i, i));
+                nk_console* nearest = nk_console_find_nearest_selectable(parent, i, i);
+                if (parent->type == NK_CONSOLE_SIDEBAR_ITEM) {
+                    // The sidebar might not be focused, so don't focus it.
+                    parent->activeWidget = nearest;
+                }
+                else {
+                    nk_console_set_active_widget(nearest);
+                }
             }
             break;
         }
@@ -2095,7 +2141,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 nk_console* destination = parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && nk_console_renders_children(destination)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2306,24 +2352,32 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // Leaving a sidebar item's widgets returns focus to the list of items first.
+    if (leaving_parent->type == NK_CONSOLE_SIDEBAR_ITEM && nk_console_sidebar_focused(leaving_parent->parent) != leaving_parent) {
+        nk_console_sidebar_focus(leaving_parent->parent, nk_false);
+        data->input_processed = nk_true;
+        return;
+    }
+
+    // Traverse up until we're not on a row, tree or sidebar. They can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+    while (target != top && nk_console_renders_children(target)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
-    // Verify the destination, and find the target.
+    // Verify the destination, and find the target. Focus returns to the widget being left, which may be deeper.
+    nk_console* leaving = target;
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && nk_console_renders_children(destination)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
 
     nk_console_set_active_parent(destination);
-    nk_console_set_active_widget(target);
+    nk_console_set_active_widget(leaving);
     if (data != NULL) {
         data->scroll_to_widget = target;
         data->input_processed = nk_true;
@@ -2514,6 +2568,9 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
 
     child->parent = parent;
     cvector_push_back(parent->children, child);
+    if (parent->type == NK_CONSOLE_SIDEBAR_ITEM) {
+        child->container = parent;
+    }
 
     // If we added a child to a row, make sure to let the row know a new widget was added.
     if (parent->type == NK_CONSOLE_ROW) {
