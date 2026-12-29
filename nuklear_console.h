@@ -84,6 +84,7 @@ typedef enum {
     NK_CONSOLE_TAB,
     NK_CONSOLE_DATE,
     NK_CONSOLE_TIME,
+    NK_CONSOLE_GRID,
     NK_CONSOLE_WINDOW,
 
     NK_CONSOLE_LAST, /** The number of widget types. Add new types before this one. */
@@ -529,6 +530,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #include "nuklear_console_datetime.h"
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
+#include "nuklear_console_grid.h"
 #include "nuklear_console_image.h"
 #include "nuklear_console_input.h"
 #include "nuklear_console_key_value.h"
@@ -811,6 +813,7 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
+static nk_bool nk_console_window_is_covered(nk_console* top);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -821,6 +824,7 @@ static nk_bool nk_console_switch(nk_console* widget, int direction);
 #include "nuklear_console_file.h"
 #include "nuklear_console_file_system.h"
 #include "nuklear_console_gamepad_stub.h"
+#include "nuklear_console_grid.h"
 #include "nuklear_console_image.h"
 #include "nuklear_console_input.h"
 #include "nuklear_console_key_value.h"
@@ -966,8 +970,8 @@ NK_API void nk_console_set_active_widget(nk_console* widget) {
 
     nk_console* parent = widget->parent == NULL ? widget : widget->parent;
 
-    // Rows keep their focused child in activeChild, as their activeWidget only lasts while rendering.
-    if (parent != widget && parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+    // Rows and grids keep their focused child in activeChild, as their activeWidget only lasts while rendering.
+    if (parent != widget && (parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_GRID) && parent->data != NULL) {
         nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
         nk_console* previous = nk_console_is_active_widget(parent) ? nk_console_row_active_child(parent) : NULL;
         int numChildren = (int)cvector_size(parent->children);
@@ -1007,15 +1011,15 @@ NK_API nk_console* nk_console_get_active_widget(nk_console* widget) {
 }
 
 /**
- * Retrieves the focused widget across the console, in its focused window, looking into rows, which keep their own
- * focused widget, and tabs.
+ * Retrieves the focused widget across the console, in its focused window, looking into rows and grids, which keep
+ * their own focused widget, and tabs.
  */
 NK_API nk_console* nk_console_get_focused(nk_console* console) {
     if (console == NULL) {
         return NULL;
     }
     nk_console* widget = nk_console_active_parent(nk_console_focused_window(console))->activeWidget;
-    while (widget != NULL && widget->type == NK_CONSOLE_ROW && widget->data != NULL) {
+    while (widget != NULL && (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_GRID) && widget->data != NULL) {
         nk_console* child = nk_console_row_active_child(widget);
         if (child == NULL) {
             break;
@@ -1208,6 +1212,11 @@ NK_API int nk_console_get_widget_index(nk_console* widget) {
  * Allow the user to move up and down between widgets.
  */
 NK_API void nk_console_check_up_down(nk_console* widget) {
+    // Grids navigate on behalf of their cells.
+    if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID) {
+        return;
+    }
+
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
@@ -1286,26 +1295,46 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
         }
         // Up
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            while (--widgetIndex >= 0) {
-                nk_console* target = widget->parent->children[widgetIndex];
-                if (target != NULL && nk_console_selectable(target)) {
-                    nk_console_set_active_widget(target);
-                    data->scroll_to_widget = target;
-                    break;
+            // Grids move up their own lines, only leaving from the top line.
+            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, -1, nk_false)) {
+                data->scroll_to_widget = widget;
+            }
+            else {
+                int widgetIndex = nk_console_get_widget_index(widget);
+                while (--widgetIndex >= 0) {
+                    nk_console* target = widget->parent->children[widgetIndex];
+                    if (target != NULL && nk_console_selectable(target)) {
+                        nk_console_set_active_widget(target);
+                        data->scroll_to_widget = target;
+
+                        // Entering a grid from below lands on its bottom line.
+                        if (target->type == NK_CONSOLE_GRID) {
+                            nk_console_grid_step(target, -1, nk_true);
+                        }
+                        break;
+                    }
                 }
             }
             data->input_processed = nk_true;
         }
         // Down
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && up_down_repeat_fire)) {
-            int widgetIndex = nk_console_get_widget_index(widget);
-            if (widget->parent != NULL) {
+            // Grids move down their own lines, only leaving from the bottom line.
+            if (widget->type == NK_CONSOLE_GRID && nk_console_grid_step(widget, 1, nk_false)) {
+                data->scroll_to_widget = widget;
+            }
+            else if (widget->parent != NULL) {
+                int widgetIndex = nk_console_get_widget_index(widget);
                 while (++widgetIndex < (int)cvector_size(widget->parent->children)) {
                     nk_console* target = widget->parent->children[widgetIndex];
                     if (target != NULL && nk_console_selectable(target)) {
                         nk_console_set_active_widget(target);
                         data->scroll_to_widget = target;
+
+                        // Entering a grid from above lands on its top line.
+                        if (target->type == NK_CONSOLE_GRID) {
+                            nk_console_grid_step(target, 1, nk_true);
+                        }
                         break;
                     }
                 }
@@ -1382,8 +1411,8 @@ NK_API nk_bool nk_console_selectable(nk_console* widget) {
         return nk_false;
     }
 
-    // A row is only selectable when one of its children is.
-    if (widget->type == NK_CONSOLE_ROW) {
+    // A row or grid is only selectable when one of its children is.
+    if (widget->type == NK_CONSOLE_ROW || widget->type == NK_CONSOLE_GRID) {
         for (size_t i = 0; i < cvector_size(widget->children); ++i) {
             if (widget->children[i] != NULL && nk_console_selectable(widget->children[i])) {
                 return nk_true;
@@ -1472,6 +1501,7 @@ NK_API const char* nk_console_widget_type_name(nk_console_widget_type type) {
         case NK_CONSOLE_TAB: return "tab";
         case NK_CONSOLE_DATE: return "date";
         case NK_CONSOLE_TIME: return "time";
+        case NK_CONSOLE_GRID: return "grid";
         case NK_CONSOLE_WINDOW: return "window";
         default: return "unknown";
     }
@@ -2062,8 +2092,8 @@ NK_API void nk_console_free(nk_console* console) {
             }
             cvector_erase(parent->children, i);
 
-            // Keep the row's active child index pointing at the same widget.
-            if (parent->type == NK_CONSOLE_ROW && parent->data != NULL) {
+            // Keep the row or grid's active child index pointing at the same widget.
+            if ((parent->type == NK_CONSOLE_ROW || parent->type == NK_CONSOLE_GRID) && parent->data != NULL) {
                 nk_console_row_data* row_data = (nk_console_row_data*)parent->data;
                 if (row_data->activeChild > (int)i) {
                     row_data->activeChild--;
@@ -2095,7 +2125,7 @@ NK_API void nk_console_free(nk_console* console) {
         for (nk_console* p = top_data->active_parent; p != NULL; p = p->parent) {
             if (p == console) {
                 nk_console* destination = parent;
-                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+                while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_GRID || destination->type == NK_CONSOLE_TREE)) {
                     destination = destination->parent != NULL ? destination->parent : top;
                 }
                 nk_console_set_active_parent(destination);
@@ -2253,6 +2283,17 @@ NK_API void nk_console_layout_widget(nk_console* widget) {
         return;
     }
 
+    // Grids lay out their own lines, so the widget's columns share one cell.
+    if (widget->parent != NULL && widget->parent->type == NK_CONSOLE_GRID) {
+        if (widget->parent->columns > 0) { // Avoid division by 0
+            // Nuklear ignores columns that rounding pushes past the end of the line, so stay within what's left of it.
+            float ratio = 1.0f / (float)(widget->parent->columns * widget->columns);
+            nk_layout_row_push(widget->ctx, NK_MIN(ratio, 1.0f - widget->ctx->current->layout->row.filled));
+        }
+
+        return;
+    }
+
     // Since we're not within a row, the widget owns the whole row.
     nk_layout_row_dynamic(widget->ctx, nk_console_layout_height(widget), widget->columns);
 }
@@ -2306,18 +2347,18 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // Traverse up until we're not on a row, grid or tree. Rows, grids and trees can't act as
     // active parents (their children render through the container, not directly),
     // so keep skipping them and let target track the direct child of the
     // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_GRID || target->type == NK_CONSOLE_TREE)) {
         target = (target->parent != NULL) ? target->parent : top;
     }
 
     // Verify the destination, and find the target.
     nk_console* destination = (target->parent != NULL) ? target->parent : top;
-    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_TREE)) {
+    while (destination != top && (destination->type == NK_CONSOLE_ROW || destination->type == NK_CONSOLE_GRID || destination->type == NK_CONSOLE_TREE)) {
         target = destination;
         destination = (destination->parent != NULL) ? destination->parent : top;
     }
