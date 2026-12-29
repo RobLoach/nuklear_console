@@ -142,8 +142,7 @@ static void nk_console_combobox_event_destroyed(nk_console* combobox, void* user
     NK_UNUSED(user_data);
     nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
     if (data != NULL) {
-        nk_console_mfree(nk_handle_id(0), data->label);
-        data->label = NULL;
+        nk_console_string_set(&data->label, NULL, 0);
     }
 }
 
@@ -156,11 +155,7 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
     nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
 
     // Update data fields. Copy the label before freeing the options, as it may belong to one.
-    char* label_copy = nk_console_text_copy(data->label, label, 0);
-    if (label_copy != data->label) {
-        nk_console_mfree(nk_handle_id(0), data->label);
-        data->label = label_copy;
-    }
+    nk_console_string_set(&data->label, label, 0);
     data->separator = separator;
     data->selected = selected;
 

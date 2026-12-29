@@ -378,10 +378,7 @@ static nk_console* nk_console_file_button_get_file_widget(nk_console* button) {
 static void nk_console_file_entries_clear(nk_console_file_data* data) {
     NK_ASSERT(data != NULL);
     for (size_t i = 0; i < cvector_size(data->entries); i++) {
-        if (data->entries[i].label != NULL) {
-            nk_console_mfree(nk_handle_id(0), data->entries[i].label);
-            data->entries[i].label = NULL;
-        }
+        nk_console_string_set(&data->entries[i].label, NULL, 0);
     }
     cvector_clear(data->entries);
 }
@@ -416,10 +413,7 @@ static void nk_console_file_event_destroy(nk_console* file, void* user_data) {
     nk_console_file_data* data = (nk_console_file_data*)file->data;
 
     // Free the extension filter.
-    if (data->filter != NULL) {
-        nk_console_mfree(nk_handle_id(0), data->filter);
-        data->filter = NULL;
-    }
+    nk_console_string_set(&data->filter, NULL, 0);
 
 #if defined(NK_CONSOLE_FILE_SDL_NATIVE_DIALOG) && SDL_MAJOR_VERSION >= 3
     // A dialog that's still open outlives the widget, so leave it nothing to report back to.
@@ -721,16 +715,11 @@ NK_API nk_console* nk_console_file_add_entry(nk_console* parent, const char* pat
         return NULL;
     }
 
-    nk_size basename_len = (nk_size)nk_strlen(basename);
-    char* label = (char*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, basename_len + 1);
-    if (label == NULL) {
+    nk_console_file_entry entry;
+    entry.label = NULL;
+    if (!nk_console_string_set(&entry.label, basename, 0)) {
         return NULL;
     }
-    NK_MEMCPY(label, basename, basename_len);
-    label[basename_len] = '\0';
-
-    nk_console_file_entry entry;
-    entry.label = label;
     entry.is_directory = is_directory;
     cvector_push_back(data->entries, entry);
 
@@ -1245,21 +1234,7 @@ NK_API void nk_console_file_set_filter(nk_console* file, const char* filter) {
     NK_ASSERT(file->data != NULL);
     nk_console_file_data* data = (nk_console_file_data*)file->data;
 
-    // Free any existing filter.
-    if (data->filter != NULL) {
-        nk_console_mfree(nk_handle_id(0), data->filter);
-        data->filter = NULL;
-    }
-
-    if (filter == NULL || filter[0] == '\0') {
-        return;
-    }
-
-    nk_size len = (nk_size)nk_strlen(filter);
-    data->filter = (char*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, len + 1);
-    if (data->filter != NULL) {
-        NK_MEMCPY(data->filter, filter, len + 1);
-    }
+    nk_console_string_set(&data->filter, filter != NULL && filter[0] != '\0' ? filter : NULL, 0);
 }
 
 NK_API const char* nk_console_file_get_filter(nk_console* file) {

@@ -531,6 +531,12 @@ int main() {
         nk_console_render_window(console, "file_back_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
         assert(nk_console_file_get_filter(file) != NULL);
         assert(strcmp(nk_console_file_get_filter(file), ".txt;.png") == 0);
+
+        // The new filter can be part of the current one.
+        nk_console_file_set_filter(file, nk_console_file_get_filter(file) + 5);
+        assert(strcmp(nk_console_file_get_filter(file), ".png") == 0);
+        nk_console_file_set_filter(file, "");
+        assert(nk_console_file_get_filter(file) == NULL);
     }
 
     // nk_console_file() with paths longer than NK_CONSOLE_FILE_PATH_MAX
