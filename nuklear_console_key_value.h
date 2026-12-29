@@ -18,6 +18,8 @@ extern "C" {
  * @return The new row.
  */
 NK_API nk_console* nk_console_key_value(nk_console* parent, const char* key, const char* value);
+/** Replace the key text of the key/value @p widget. The string is referenced, not copied. */
+NK_API void nk_console_key_value_set_key(nk_console* widget, const char* key);
 /** Replace the value text of the key/value @p widget. The string is referenced, not copied. */
 NK_API void nk_console_key_value_set_value(nk_console* widget, const char* value);
 
@@ -42,13 +44,21 @@ NK_API nk_console* nk_console_key_value(nk_console* parent, const char* key, con
     nk_console* row = nk_console_row_begin(parent);
     if (row == NULL) return NULL;
 
-    // Empty labels don't take up a column, so use a space to keep the value on the right.
-    nk_console_label(row, key != NULL && key[0] != '\0' ? key : " ");
+    nk_console_label(row, key);
 
     // Left-aligned labels are drawn at the top of their row, so match that.
     nk_console_label(row, value)->alignment = NK_TEXT_ALIGN_RIGHT | NK_TEXT_ALIGN_TOP;
+    nk_console_key_value_set_key(row, key);
     nk_console_row_end(row);
     return row;
+}
+
+NK_API void nk_console_key_value_set_key(nk_console* widget, const char* key) {
+    NK_ASSERT(widget != NULL);
+    NK_ASSERT(cvector_size(widget->children) == 2);
+
+    // Empty labels don't take up a column, so use a space to keep the value on the right.
+    nk_console_set_label(widget->children[0], key != NULL && key[0] != '\0' ? key : " ", 0);
 }
 
 NK_API void nk_console_key_value_set_value(nk_console* widget, const char* value) {

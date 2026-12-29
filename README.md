@@ -124,6 +124,7 @@ nk_console* nk_console_input_gamepad(nk_console* parent, const char* label, int 
 nk_console* nk_console_input_key(nk_console* parent, const char* label, nk_rune* out_key);
 nk_console* nk_console_input_mouse(nk_console* parent, const char* label, enum nk_buttons* out_mouse_button);
 nk_console* nk_console_key_value(nk_console* parent, const char* key, const char* value);
+void nk_console_key_value_set_key(nk_console* widget, const char* key);
 void nk_console_key_value_set_value(nk_console* widget, const char* value);
 nk_console* nk_console_knob_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_knob_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);

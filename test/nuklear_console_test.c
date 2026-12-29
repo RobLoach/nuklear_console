@@ -2328,13 +2328,18 @@ int main() {
         assert(strcmp(nk_console_get_label(version->children[1]), "1.2.0") == 0);
         assert((version->children[1]->alignment & NK_TEXT_ALIGN_RIGHT) != 0);
 
-        // Values are referenced, not copied.
+        // Keys and values are referenced, not copied.
+        static const char* playtime_key = "Playtime";
+        nk_console_key_value_set_key(version, playtime_key);
+        assert(nk_console_get_label(version->children[0]) == playtime_key);
         static const char* playtime = "14h";
         nk_console_key_value_set_value(version, playtime);
         assert(nk_console_get_label(version->children[1]) == playtime);
 
         // NULL keys and values render.
         nk_console* empty = nk_console_key_value(nav, NULL, NULL);
+        nk_console_key_value_set_key(version, NULL);
+        assert(strcmp(nk_console_get_label(version->children[0]), " ") == 0);
         test_render_frame(nav, NULL, NK_KEY_NONE);
 
         // Display only, so focus skips it.
