@@ -2420,6 +2420,47 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_key_value()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* version = nk_console_key_value(nav, "Version", "1.2.0");
+        nk_console* below = nk_console_button(nav, "Below");
+        assert(cvector_size(version->children) == 2);
+        assert(strcmp(nk_console_get_label(version->children[0]), "Version") == 0);
+        assert(strcmp(nk_console_get_label(version->children[1]), "1.2.0") == 0);
+        assert((version->children[1]->alignment & NK_TEXT_ALIGN_RIGHT) != 0);
+
+        // Keys and values are referenced, not copied.
+        static const char* playtime_key = "Playtime";
+        nk_console_key_value_set_key(version, playtime_key);
+        assert(nk_console_get_label(version->children[0]) == playtime_key);
+        static const char* playtime = "14h";
+        nk_console_key_value_set_value(version, playtime);
+        assert(nk_console_get_label(version->children[1]) == playtime);
+
+        // NULL keys and values render.
+        nk_console* empty = nk_console_key_value(nav, NULL, NULL);
+        nk_console_key_value_set_key(version, NULL);
+        assert(strcmp(nk_console_get_label(version->children[0]), " ") == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Display only, so focus skips it.
+        assert(!nk_console_selectable(version));
+        assert(!nk_console_selectable(empty));
+        nk_console_set_active_widget(above);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+
+        // Freeing removes it from its parent.
+        nk_console_free(version);
+        assert(nk_console_get_widget_index(below) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
     // A submenu with only labels still lets Back leave it.
     {
         nk_console* nav = nk_console_init(ctx);
