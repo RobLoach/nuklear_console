@@ -131,8 +131,6 @@ typedef struct nk_console_tcl_item {
     int id; /** The number in its name. */
     nk_bool deleted; /** Deleted by a script, though the widget may last until rendering finishes. */
     nk_bool back; /** Whether it's a button to go back. */
-    char* label;
-    char* tooltip;
     char* command;
     char* variable; /** The name of its variable, starting with "::". */
     char* last; /** The variable when it was last read or set, to find when a script changes it. */
@@ -183,35 +181,12 @@ static char* nk_console_tcl_copy(const char* prefix, const char* text) {
     return copy;
 }
 
-/**
- * Replace a string with a copy of another, which may be the same one.
- */
-static nk_bool nk_console_tcl_replace(char** target, const char* text) {
-    char* copy = nk_console_tcl_copy("", text);
-    if (copy == NULL) {
-        return nk_false;
-    }
-    if (*target != NULL) {
-        nk_console_mfree(nk_handle_id(0), *target);
-    }
-    *target = copy;
-    return nk_true;
-}
-
 static void nk_console_tcl_item_free(nk_console_tcl_item* item) {
-    char* strings[7];
-    strings[0] = item->label;
-    strings[1] = item->tooltip;
-    strings[2] = item->command;
-    strings[3] = item->variable;
-    strings[4] = item->last;
-    strings[5] = item->text;
-    strings[6] = item->items_text;
-    for (int i = 0; i < 7; i++) {
-        if (strings[i] != NULL) {
-            nk_console_mfree(nk_handle_id(0), strings[i]);
-        }
-    }
+    nk_console_mfree(nk_handle_id(0), item->command);
+    nk_console_mfree(nk_handle_id(0), item->variable);
+    nk_console_mfree(nk_handle_id(0), item->last);
+    nk_console_mfree(nk_handle_id(0), item->text);
+    nk_console_mfree(nk_handle_id(0), item->items_text);
     TCL_Free(item->items);
     nk_console_mfree(nk_handle_id(0), item);
 }
@@ -353,7 +328,7 @@ static TCL_Result nk_console_tcl_store(nk_console_tcl_item* item) {
     }
     if (result == TCL_OK) {
         const char* value = TCL_GetVar(tcl, item->variable);
-        nk_console_tcl_replace(&item->last, value != NULL ? value : "");
+        nk_console_string_set(&item->last, value != NULL ? value : "", 0);
     }
     return result;
 }
@@ -365,7 +340,7 @@ static TCL_Result nk_console_tcl_store(nk_console_tcl_item* item) {
 static void nk_console_tcl_load(nk_console_tcl_item* item) {
     TCL* tcl = item->context->tcl;
     const char* text = item->variable != NULL ? TCL_GetVar(tcl, item->variable) : NULL;
-    if (text == NULL || (item->last != NULL && NK_STRCMP(text, item->last) == 0) || !nk_console_tcl_replace(&item->last, text)) {
+    if (text == NULL || (item->last != NULL && NK_STRCMP(text, item->last) == 0) || !nk_console_string_set(&item->last, text, 0)) {
         return;
     }
 
@@ -548,24 +523,18 @@ static TCL_Result nk_console_tcl_apply_options(nk_console_tcl_item* item, const 
         return TCL_Error(tcl, "-label isn't for a row");
     }
 
-    if (options->command != NULL && !nk_console_tcl_replace(&item->command, options->command)) {
+    if (options->command != NULL && !nk_console_string_set(&item->command, options->command, 0)) {
         return TCL_Error(tcl, "out of memory");
     }
     if (options->tooltip != NULL) {
-        if (!nk_console_tcl_replace(&item->tooltip, options->tooltip)) {
-            return TCL_Error(tcl, "out of memory");
-        }
-        nk_console_set_tooltip(widget, item->tooltip[0] != '\0' ? item->tooltip : NULL);
+        nk_console_set_tooltip(widget, options->tooltip[0] != '\0' ? options->tooltip : NULL);
     }
     if (options->label != NULL) {
-        if (!nk_console_tcl_replace(&item->label, options->label)) {
-            return TCL_Error(tcl, "out of memory");
-        }
         if (widget->type == NK_CONSOLE_COMBOBOX) {
-            nk_console_combobox_update(widget, item->label, item->items_text, NK_CONSOLE_TCL_SEPARATOR, &item->value_int);
+            nk_console_combobox_update(widget, options->label, item->items_text, NK_CONSOLE_TCL_SEPARATOR, &item->value_int);
         }
         else {
-            nk_console_set_label(widget, item->label, 0);
+            nk_console_set_label(widget, options->label, 0);
         }
     }
     if (options->disabled >= 0) {
@@ -600,7 +569,7 @@ static TCL_Result nk_console_tcl_body(nk_console_tcl_context* context, int id, c
 /**
  * Create a slider or property, for whole numbers when all of its numbers are.
  */
-static TCL_Result nk_console_tcl_create_number(nk_console_tcl_item* item, nk_console* parent, const char* argv[], nk_bool slider, const char* step) {
+static TCL_Result nk_console_tcl_create_number(nk_console_tcl_item* item, nk_console* parent, const char* label, const char* argv[], nk_bool slider, const char* step) {
     TCL* tcl = item->context->tcl;
     const char* value = TCL_GetVar(tcl, item->variable);
     int min_int = 0, max_int = 0, step_int = 1, value_int = 0;
@@ -611,8 +580,8 @@ static TCL_Result nk_console_tcl_create_number(nk_console_tcl_item* item, nk_con
             return TCL_Error(tcl, max_int < min_int ? "the maximum is less than the minimum" : "-step must be more than 0");
         }
         item->value_int = min_int;
-        item->widget = slider ? nk_console_slider_int(parent, item->label, min_int, &item->value_int, max_int, step_int)
-                              : nk_console_property_int(parent, item->label, min_int, &item->value_int, max_int, step_int, 1.0f);
+        item->widget = slider ? nk_console_slider_int(parent, label, min_int, &item->value_int, max_int, step_int)
+                              : nk_console_property_int(parent, label, min_int, &item->value_int, max_int, step_int, 1.0f);
         return TCL_OK;
     }
 
@@ -629,15 +598,15 @@ static TCL_Result nk_console_tcl_create_number(nk_console_tcl_item* item, nk_con
         return TCL_Error(tcl, !(max_float >= min_float) ? "the maximum is less than the minimum" : "-step must be more than 0");
     }
     item->value_float = min_float;
-    item->widget = slider ? nk_console_slider_float(parent, item->label, min_float, &item->value_float, max_float, step_float)
-                          : nk_console_property_float(parent, item->label, min_float, &item->value_float, max_float, step_float, step_float);
+    item->widget = slider ? nk_console_slider_float(parent, label, min_float, &item->value_float, max_float, step_float)
+                          : nk_console_property_float(parent, label, min_float, &item->value_float, max_float, step_float, step_float);
     return TCL_OK;
 }
 
 /**
  * Create a combobox from a list.
  */
-static TCL_Result nk_console_tcl_create_combobox(nk_console_tcl_item* item, nk_console* parent, const char* list) {
+static TCL_Result nk_console_tcl_create_combobox(nk_console_tcl_item* item, nk_console* parent, const char* label, const char* list) {
     TCL* tcl = item->context->tcl;
     item->items = TCL_SplitList(tcl, list, &item->item_count);
     if (item->items == NULL) {
@@ -647,25 +616,22 @@ static TCL_Result nk_console_tcl_create_combobox(nk_console_tcl_item* item, nk_c
         return TCL_Error(tcl, "a combobox needs items");
     }
 
-    // Join them, with a space for each empty one, as the console would show the others after it.
+    // Join them, without any separators that they contain.
     nk_size size = 0;
     for (int i = 0; i < item->item_count; i++) {
-        size += (nk_size)nk_strlen(item->items[i]) + 2;
+        size += (nk_size)nk_strlen(item->items[i]) + 1;
     }
     char* text = item->items_text = (char*)nk_console_malloc(nk_handle_id(0), NULL, size);
     if (text == NULL) {
         return TCL_Error(tcl, "out of memory");
     }
     for (int i = 0; i < item->item_count; i++) {
-        if (item->items[i][0] == '\0') {
-            *text++ = ' ';
-        }
         for (const char* c = item->items[i]; *c != '\0'; c++) {
             *text++ = *c == NK_CONSOLE_TCL_SEPARATOR ? ' ' : *c;
         }
         *text++ = i + 1 < item->item_count ? NK_CONSOLE_TCL_SEPARATOR : '\0';
     }
-    item->widget = nk_console_combobox(parent, item->label, item->items_text, NK_CONSOLE_TCL_SEPARATOR, &item->value_int);
+    item->widget = nk_console_combobox(parent, label, item->items_text, NK_CONSOLE_TCL_SEPARATOR, &item->value_int);
     return TCL_OK;
 }
 
@@ -681,22 +647,22 @@ typedef struct nk_console_tcl_kind {
 /**
  * Create the widget for an item.
  */
-static TCL_Result nk_console_tcl_create(nk_console_tcl_item* item, const nk_console_tcl_kind* kind, nk_console* parent, const char* argv[], const nk_console_tcl_options* options) {
+static TCL_Result nk_console_tcl_create(nk_console_tcl_item* item, const nk_console_tcl_kind* kind, nk_console* parent, const char* label, const char* argv[], const nk_console_tcl_options* options) {
     TCL* tcl = item->context->tcl;
     switch (kind->type) {
-        case NK_CONSOLE_LABEL: item->widget = nk_console_label(parent, item->label); break;
-        case NK_CONSOLE_BUTTON: item->widget = nk_console_button(parent, item->label); break;
-        case NK_CONSOLE_TREE: item->widget = nk_console_tree(parent, item->label, nk_false); break;
+        case NK_CONSOLE_LABEL: item->widget = nk_console_label(parent, label); break;
+        case NK_CONSOLE_BUTTON: item->widget = nk_console_button(parent, label); break;
+        case NK_CONSOLE_TREE: item->widget = nk_console_tree(parent, label, nk_false); break;
         case NK_CONSOLE_ROW: item->widget = nk_console_row_begin(parent); break;
-        case NK_CONSOLE_CHECKBOX: item->widget = nk_console_checkbox(parent, item->label, &item->value_bool); break;
+        case NK_CONSOLE_CHECKBOX: item->widget = nk_console_checkbox(parent, label, &item->value_bool); break;
         case NK_CONSOLE_SLIDER_INT:
         case NK_CONSOLE_PROPERTY_INT:
-            if (nk_console_tcl_create_number(item, parent, argv + 2, kind->type == NK_CONSOLE_SLIDER_INT, options->step) != TCL_OK) {
+            if (nk_console_tcl_create_number(item, parent, label, argv + 2, kind->type == NK_CONSOLE_SLIDER_INT, options->step) != TCL_OK) {
                 return TCL_ERROR;
             }
             break;
         case NK_CONSOLE_COMBOBOX:
-            if (nk_console_tcl_create_combobox(item, parent, argv[2]) != TCL_OK) {
+            if (nk_console_tcl_create_combobox(item, parent, label, argv[2]) != TCL_OK) {
                 return TCL_ERROR;
             }
             break;
@@ -704,7 +670,7 @@ static TCL_Result nk_console_tcl_create(nk_console_tcl_item* item, const nk_cons
             item->text = (char*)nk_console_malloc(nk_handle_id(0), NULL, NK_CONSOLE_TCL_TEXT_SIZE);
             if (item->text != NULL) {
                 item->text[0] = '\0';
-                item->widget = nk_console_textedit(parent, item->label, item->text, NK_CONSOLE_TCL_TEXT_SIZE);
+                item->widget = nk_console_textedit(parent, label, item->text, NK_CONSOLE_TCL_TEXT_SIZE);
             }
             break;
         default: break;
@@ -751,12 +717,12 @@ static TCL_Result nk_console_tcl_add(nk_console_tcl_context* context, const nk_c
 
     // The label, script and variable.
     const char* body = NULL;
-    nk_bool copied = nk_true;
+    const char* label = NULL;
     if (kind->type == NK_CONSOLE_ROW) {
         body = argv[0];
     }
     else {
-        copied = nk_console_tcl_replace(&item->label, count > 0 ? argv[0] : "Back");
+        label = count > 0 ? argv[0] : "Back";
         if (kind->type == NK_CONSOLE_TREE || NK_STRCMP(kind->name, "menu") == 0) {
             body = argv[1];
         }
@@ -766,12 +732,15 @@ static TCL_Result nk_console_tcl_add(nk_console_tcl_context* context, const nk_c
         else if (kind->type != NK_CONSOLE_BUTTON && kind->type != NK_CONSOLE_LABEL) {
             // Variables are always global, even when added within a procedure.
             item->variable = nk_console_tcl_copy(NK_STRNCMP(argv[1], "::", 2) == 0 ? "" : "::", argv[1]);
-            copied = copied && item->variable != NULL;
+            if (item->variable == NULL) {
+                nk_console_tcl_item_free(item);
+                return TCL_Error(tcl, "out of memory");
+            }
         }
     }
-    if (!copied || nk_console_tcl_create(item, kind, parent, argv, &options) != TCL_OK) {
+    if (nk_console_tcl_create(item, kind, parent, label, argv, &options) != TCL_OK) {
         nk_console_tcl_item_free(item);
-        return copied ? TCL_ERROR : TCL_Error(tcl, "out of memory");
+        return TCL_ERROR;
     }
 
     // From here on, the item is freed with the widget.
