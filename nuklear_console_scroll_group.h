@@ -1,0 +1,247 @@
+#ifndef NK_CONSOLE_SCROLL_GROUP_H__
+#define NK_CONSOLE_SCROLL_GROUP_H__
+
+/**
+ * Data associated with a Scroll Group widget.
+ */
+typedef struct nk_console_scroll_group_data {
+    int rows_visible; /** The number of rows to show, or 0 to fill the remaining window height. */
+    nk_uint scroll_x; /** The horizontal scroll offset of the group. */
+    nk_uint scroll_y; /** The vertical scroll offset of the group. */
+    nk_bool content_fits; /** True when all the children fit, so the scrollbar is hidden. */
+    struct nk_console* scrolled_to; /** The child that was last scrolled into view. Only compared, never dereferenced. */
+} nk_console_scroll_group_data;
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+/**
+ * Create a Scroll Group: a fixed-height region with its own scrollbar, holding any widgets.
+ *
+ * Add widgets to the group with the usual widget functions, like nk_console_checkbox(group, ...). Up and Down move
+ * focus through the widgets within the group, scrolling it to keep the focused widget in view. Moving past the first
+ * or last widget leaves the group. Use nk_console_set_height() to give the group a fixed pixel height instead.
+ *
+ * @param parent Where the group should be placed.
+ * @param rows_visible The number of rows to show at any given time. Pass 0 to fill the remaining window height.
+ *
+ * @return The created Scroll Group widget, or NULL on failure.
+ */
+NK_API nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible);
+
+#if defined(__cplusplus)
+}
+#endif
+
+#endif // NK_CONSOLE_SCROLL_GROUP_H__
+
+#if defined(NK_CONSOLE_IMPLEMENTATION) && !defined(NK_CONSOLE_HEADER_ONLY)
+#ifndef NK_CONSOLE_SCROLL_GROUP_IMPLEMENTATION_ONCE
+#define NK_CONSOLE_SCROLL_GROUP_IMPLEMENTATION_ONCE
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+/**
+ * Focus the first (direction = 1) or last (direction = -1) selectable widget in the group, when entering it.
+ *
+ * @internal
+ */
+static void nk_console_scroll_group_enter(nk_console* group, int direction) {
+    size_t start = direction > 0 ? 0 : cvector_size(group->children);
+    nk_console* target = nk_console_find_nearest_selectable(group, start, start);
+    if (target == NULL) {
+        return;
+    }
+
+    // Start over, so that a nested group being focused doesn't see where focus was within this group.
+    group->activeWidget = NULL;
+    ((nk_console_scroll_group_data*)group->data)->scrolled_to = NULL;
+    nk_console_set_active_widget(target);
+
+    // Entering a nested group lands on its edge too.
+    if (target->type == NK_CONSOLE_SCROLL_GROUP) {
+        nk_console_scroll_group_enter(target, direction);
+    }
+}
+
+/**
+ * Focus the group within its parents, keeping the widget focused within the group.
+ */
+static void nk_console_scroll_group_focus(nk_console* group) {
+    for (nk_console* g = group; g->parent != NULL; g = g->parent) {
+        if (g->parent->activeWidget != g) {
+            nk_console_trigger_event(g->parent->activeWidget, NK_CONSOLE_EVENT_BLUR);
+            g->parent->activeWidget = g;
+            nk_console_trigger_event(g, NK_CONSOLE_EVENT_FOCUS);
+        }
+        if (g->parent->type != NK_CONSOLE_SCROLL_GROUP) {
+            break;
+        }
+    }
+}
+
+/**
+ * Determine the full height of the group, in pixels.
+ */
+static float nk_console_scroll_group_height(nk_console* group) {
+    nk_console_scroll_group_data* data = (nk_console_scroll_group_data*)group->data;
+    struct nk_context* ctx = group->ctx;
+    const struct nk_style* style = &ctx->style;
+
+    // An explicit height wins.
+    if (group->height > 0) {
+        return (float)group->height;
+    }
+
+    // Match Nuklear's minimum row height, plus the spacing between rows.
+    float row_height = style->font->height + style->text.padding.y * 2.0f + style->window.min_row_height_padding * 2.0f + style->window.spacing.y;
+    float frame = (style->window.group_padding.y + style->window.group_border) * 2.0f;
+    if (data->rows_visible > 0) {
+        return row_height * (float)data->rows_visible + frame;
+    }
+
+    // Fill the remaining window height. Before this widget lays out its own row, nk_layout_widget_bounds() reports
+    // the previous row, so the group starts right after it.
+    struct nk_rect peek = nk_layout_widget_bounds(ctx);
+    struct nk_rect content = nk_window_get_content_region(ctx);
+    float remaining = (content.y + content.h) - (peek.y + peek.h) - style->window.padding.y;
+    return NK_MAX(remaining, row_height + frame);
+}
+
+static struct nk_rect nk_console_scroll_group_render(nk_console* group) {
+    NK_ASSERT(group != NULL);
+    NK_ASSERT(group->data != NULL);
+    nk_console_scroll_group_data* data = (nk_console_scroll_group_data*)group->data;
+    struct nk_context* ctx = group->ctx;
+    nk_console* top = nk_console_get_top(group);
+    nk_console_top_data* top_data = (nk_console_top_data*)top->data;
+
+    float height = nk_console_scroll_group_height(group);
+    nk_layout_row_dynamic(ctx, height, 1);
+    struct nk_rect widget_bounds = nk_layout_widget_bounds(ctx);
+
+    // Keep a selectable widget focused within the group.
+    if (nk_console_is_active_widget(group)) {
+        nk_console_ensure_active_widget(group);
+    }
+
+    // Hide the scrollbar when everything fits.
+    nk_flags flags = NK_WINDOW_BORDER;
+    if (data->content_fits) {
+        flags |= NK_WINDOW_NO_SCROLLBAR;
+        data->scroll_y = 0;
+    }
+
+    if (nk_group_scrolled_offset_begin(ctx, &data->scroll_x, &data->scroll_y, "scroll_group", flags)) {
+        struct nk_panel* layout = ctx->current->layout;
+        struct nk_input* input = &ctx->input;
+        nk_bool mouse_moved = nk_input_is_mouse_moved(input) && !nk_console_window_is_covered(top) && nk_input_is_mouse_hovering_rect(input, layout->clip);
+
+        for (size_t i = 0; i < cvector_size(group->children); ++i) {
+            nk_console* child = group->children[i];
+            if (child == NULL || child->render == NULL || !nk_console_is_visible(child)) {
+                continue;
+            }
+
+            // Children are rendered directly rather than through nk_console_render(), so push any of their styles here.
+            struct nk_style saved_style;
+            nk_bool style_pushed = nk_console_style_begin(child, &saved_style);
+
+            // If the group is disabled, then temporarily disable the child when rendering.
+            nk_bool child_disabled = child->disabled;
+            if (group->disabled) {
+                child->disabled = nk_true;
+            }
+            struct nk_rect child_bounds = child->render(child);
+            if (group->disabled) {
+                child->disabled = child_disabled;
+            }
+
+            nk_console_style_end(child, &saved_style, style_pushed);
+
+            // Freeing widgets while rendering can shrink the list.
+            if (i >= cvector_size(group->children) || group->children[i] != child || child_bounds.w <= 0 || child_bounds.h <= 0) {
+                continue;
+            }
+
+            // Scroll the group to show a newly focused widget. The bounds don't include the scroll offset.
+            if (child == group->activeWidget && child != data->scrolled_to) {
+                if (child_bounds.y + child_bounds.h > layout->bounds.y + layout->bounds.h + (float)data->scroll_y) {
+                    data->scroll_y = (nk_uint)(child_bounds.y + child_bounds.h - layout->bounds.y - layout->bounds.h);
+                }
+                else if (child_bounds.y < layout->bounds.y + (float)data->scroll_y) {
+                    data->scroll_y = (nk_uint)NK_MAX(0.0f, child_bounds.y - layout->bounds.y - ctx->style.window.group_padding.y);
+                }
+                data->scrolled_to = child;
+            }
+
+            // Allow the mouse to switch focus to the widget.
+            child_bounds.x -= (float)data->scroll_x;
+            child_bounds.y -= (float)data->scroll_y;
+            if (mouse_moved && !top_data->input_processed && !group->disabled && nk_input_is_mouse_hovering_rect(input, child_bounds) && nk_console_selectable(child)) {
+                nk_console_set_active_widget(child);
+                nk_console_scroll_group_focus(group);
+                data->scrolled_to = child;
+                top_data->input_processed = nk_true;
+            }
+        }
+
+        // Hovering the group without hovering a widget shouldn't focus the group itself.
+        if (mouse_moved) {
+            top_data->input_processed = nk_true;
+        }
+
+        // Measure the children to see if the scrollbar is needed.
+        data->content_fits = layout->at_y + layout->row.height - layout->bounds.y <= layout->bounds.h;
+
+        nk_group_scrolled_end(ctx);
+    }
+    else if (nk_console_is_active_widget(group)) {
+        // The group is scrolled out of view, so its focused widget isn't rendered to handle moving away from it.
+        nk_console* focused = group;
+        while (focused->type == NK_CONSOLE_SCROLL_GROUP && focused->activeWidget != NULL) {
+            focused = focused->activeWidget;
+        }
+        nk_console_check_up_down(focused);
+    }
+
+    // Moving within the group scrolls the group itself, so have the window show the whole group.
+    if (top_data->scroll_to_widget != NULL && nk_console_is_within(top_data->scroll_to_widget, group)) {
+        top_data->scroll_to_widget = group;
+    }
+
+    return widget_bounds;
+}
+
+NK_API nk_console* nk_console_scroll_group(nk_console* parent, int rows_visible) {
+    NK_ASSERT(parent != NULL);
+
+    // Create the widget data.
+    nk_console_scroll_group_data* data = (nk_console_scroll_group_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_scroll_group_data));
+    if (data == NULL) {
+        return NULL;
+    }
+    nk_zero(data, sizeof(nk_console_scroll_group_data));
+    data->rows_visible = rows_visible;
+
+    nk_console* group = nk_console_label(parent, NULL);
+    if (group == NULL) {
+        NK_CONSOLE_FREE(nk_handle_id(0), data);
+        return NULL;
+    }
+    group->type = NK_CONSOLE_SCROLL_GROUP;
+    group->data = (void*)data;
+    group->selectable = nk_true;
+    group->render = nk_console_scroll_group_render;
+    return group;
+}
+
+#if defined(__cplusplus)
+}
+#endif
+
+#endif // NK_CONSOLE_SCROLL_GROUP_IMPLEMENTATION_ONCE
+#endif // NK_CONSOLE_IMPLEMENTATION

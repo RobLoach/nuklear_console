@@ -200,17 +200,24 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     struct nk_rect widget_bounds = nk_layout_widget_bounds(console->ctx);
 
-    // Consume mouse movement before children have a chance to.
+    // The layout bounds don't account for the scroll, so offset them to where the row is shown.
+    struct nk_rect hover_bounds = widget_bounds;
+    hover_bounds.x -= (float)*console->ctx->current->layout->offset_x;
+    hover_bounds.y -= (float)*console->ctx->current->layout->offset_y;
+
+    // Consume mouse movement before children have a chance to. Only within the content region, so a row that is
+    // scrolled out of view doesn't take focus.
     struct nk_input* input = &console->ctx->input;
     if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
         widget_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
-        nk_input_is_mouse_hovering_rect(input, widget_bounds)) {
+        nk_input_is_mouse_hovering_rect(input, hover_bounds) &&
+        nk_input_is_mouse_hovering_rect(input, nk_window_get_content_region(console->ctx))) {
         // First, make sure that the active widget is the row.
         nk_console_set_active_widget(console);
 
         // Find the child that the mouse is hovering over.
         if (console->columns > 0) {
-            float x_percent = (input->mouse.pos.x - widget_bounds.x) / widget_bounds.w;
+            float x_percent = (input->mouse.pos.x - hover_bounds.x) / hover_bounds.w;
             float column_width_percent = 0.0f;
             // The focus event may have freed children, so check the size again.
             for (int i = 0; i < (int)cvector_size(console->children); i++) {
