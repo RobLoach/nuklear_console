@@ -1050,6 +1050,187 @@ int main() {
         assert(knob_float != NULL);
     }
 
+    // nk_console_range_int/float()
+    {
+        nk_console* ranges = nk_console_init(ctx);
+        nk_console* above = nk_console_button(ranges, "Above");
+
+        // Values are clamped to the bounds on creation.
+        static int low = -5;
+        static int high = 200;
+        nk_console* range = nk_console_range_int(ranges, "Range Int", 0, &low, &high, 100, 5);
+        assert(range != NULL);
+        assert(range->type == NK_CONSOLE_RANGE_INT);
+        assert(range->selectable);
+        assert(range->columns == 2);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_RANGE_INT), "range_int") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_RANGE_FLOAT), "range_float") == 0);
+        assert(low == 0 && high == 100);
+        nk_console_range_data* data = (nk_console_range_data*)range->data;
+        assert(data->high_active == nk_false);
+
+        // Crossed values are clamped so low <= high.
+        static int crossed_low = 70;
+        static int crossed_high = 30;
+        assert(nk_console_range_int(ranges, "Crossed", 0, &crossed_low, &crossed_high, 100, 1) != NULL);
+        assert(crossed_low == 70 && crossed_high == 70);
+
+        int changed = 0;
+        nk_console_add_event_handler(range, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        nk_console_set_active_widget(range);
+        test_render_frame(ranges, NULL, NK_KEY_NONE);
+
+        // Left/Right move the low handle by step, stopping at the minimum without a change event.
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(low == 5 && high == 100 && changed == 1);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(low == 0 && changed == 2);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(low == 0 && changed == 2);
+
+        // A switches to the high handle, which stops at the maximum.
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        assert(data->high_active == nk_true);
+        assert(changed == 2);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(high == 100 && changed == 2);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(low == 0 && high == 95 && changed == 3);
+
+        // The handles can't cross each other.
+        low = 50;
+        high = 55;
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(high == 50 && changed == 4);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(low == 50 && high == 50 && changed == 4);
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        assert(data->high_active == nk_false);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(low == 50 && high == 50 && changed == 4);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(low == 45 && high == 50 && changed == 5);
+        assert(ranges->activeWidget == range);
+
+        // Disabled ranges ignore input.
+        nk_console_set_disabled(range, nk_true);
+        assert(!nk_console_selectable(range));
+        test_render_frame(ranges, NULL, NK_KEY_NONE);
+        assert(ranges->activeWidget != range);
+        data->high_active = nk_false;
+        nk_console_set_active_widget(range);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        assert(low == 45 && high == 50 && changed == 5);
+        assert(data->high_active == nk_false);
+        nk_console_set_disabled(range, nk_false);
+        nk_console_set_active_widget(above);
+
+        // Large integers step exactly, without being rounded to the nearest float or overflowing.
+        static int large_low = 16777217;
+        static int large_high = 2147483647;
+        nk_console* large = nk_console_range_int(ranges, "Large", 0, &large_low, &large_high, 2147483647, 1);
+        nk_console_set_active_widget(large);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_low == 16777218);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_low == 16777219);
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(large_high == 2147483647);
+        test_tap_key(ranges, NK_KEY_LEFT, nk_false);
+        assert(large_high == 2147483647 - 1);
+
+        // Float ranges step by float increments.
+        static float low_float = 0.2f;
+        static float high_float = 0.8f;
+        nk_console* range_float = nk_console_range_float(ranges, "Range Float", 0.0f, &low_float, &high_float, 1.0f, 0.25f);
+        assert(range_float != NULL);
+        assert(range_float->type == NK_CONSOLE_RANGE_FLOAT);
+        nk_console_set_active_widget(range_float);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(low_float > 0.44f && low_float < 0.46f);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(low_float > 0.69f && low_float < 0.71f);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(low_float == high_float);
+        test_tap_key(ranges, NK_KEY_ENTER, nk_false);
+        test_tap_key(ranges, NK_KEY_RIGHT, nk_false);
+        assert(high_float == 1.0f);
+
+        // NULL values and labels render without crashing.
+        assert(nk_console_range_int(ranges, NULL, 0, NULL, NULL, 10, 1) != NULL);
+        assert(nk_console_range_float(ranges, NULL, 0.0f, &low_float, &high_float, 1.0f, 0.1f)->columns == 1);
+        test_render_frame(ranges, NULL, NK_KEY_NONE);
+
+        // Freeing a range frees its data, and removes it from the parent.
+        size_t children = cvector_size(ranges->children);
+        nk_console_free(range_float);
+        assert(cvector_size(ranges->children) == children - 1);
+        nk_console_free(ranges);
+    }
+
+    // nk_console_range_int() with the mouse: dragging moves the nearer handle, without crossing.
+    {
+        nk_console* mouse = nk_console_init(ctx);
+        static int low = 0;
+        static int high = 0;
+        nk_console* range = nk_console_range_int(mouse, NULL, 0, &low, &high, 100, 1);
+        nk_console_range_data* data = (nk_console_range_data*)range->data;
+
+        // Find the range's row by pressing near the right until the overlapping handles split.
+        float y = 0;
+        for (float probe = 0; probe < 100 && high == 0; probe += 2) {
+            test_mouse_frame(mouse, 280, (int)probe, nk_true);
+            test_mouse_frame(mouse, 280, (int)probe, nk_false);
+            y = probe;
+        }
+        assert(high > 90 && low == 0);
+        assert(data->high_active == nk_true);
+        assert(data->dragging == nk_false);
+
+        // Pressing nearer the low handle drags it, even outside the widget, and it stops at the high handle.
+        int xs[] = {60, 150, 400};
+        for (int i = 0; i < 3; i++) {
+            test_mouse_frame(mouse, xs[i], (int)y, nk_true);
+            assert(data->high_active == nk_false);
+            assert(data->dragging == nk_true);
+            if (i == 0) {
+                assert(low > 0 && low < 50);
+            }
+        }
+        assert(low == high && high > 90);
+        test_mouse_frame(mouse, 400, (int)y, nk_false);
+        assert(data->dragging == nk_false);
+
+        // Dragging across the largest range reaches the maximum without overflowing.
+        static int huge_low = 0;
+        static int huge_high = 5;
+        nk_console* huge = nk_console_range_int(mouse, NULL, 0, &huge_low, &huge_high, 2147483647, 1);
+        range->visible = nk_false;
+        nk_console_set_active_widget(huge);
+        test_mouse_frame(mouse, 280, (int)y, nk_true);
+        test_mouse_frame(mouse, 400, (int)y, nk_true);
+        test_mouse_frame(mouse, 400, (int)y, nk_false);
+        assert(huge_low == 0 && huge_high == 2147483647);
+
+        // Pressing a window that covers the range leaves it alone.
+        nk_console* cover = nk_console_window(mouse, "Cover", nk_rect(0, 0, 300, 200), NK_WINDOW_TITLE);
+        test_mouse_frame(mouse, 20, (int)y, nk_false);
+        test_mouse_frame(mouse, 20, (int)y, nk_true);
+        test_mouse_frame(mouse, 150, (int)y, nk_true);
+        test_mouse_frame(mouse, 150, (int)y, nk_false);
+        assert(huge_low == 0 && huge_high == 2147483647);
+        nk_console_free(cover);
+
+        // Values that the user changes are kept in range.
+        huge_low = -5;
+        huge_high = -10;
+        test_mouse_frame(mouse, 400, 700, nk_false);
+        assert(huge_low == 0 && huge_high == 0);
+        nk_console_free(mouse);
+    }
+
     // NULL labels on progress, property, slider, knob and combobox widgets must render without crashing
     {
         nk_console* nolabels = nk_console_init(ctx);
