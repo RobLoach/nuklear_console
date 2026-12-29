@@ -51,6 +51,11 @@ static void test_event_counter(nk_console* widget, void* user_data) {
     }
 }
 
+static void test_hide(nk_console* widget, void* user_data) {
+    (void)user_data;
+    widget->visible = nk_false;
+}
+
 typedef struct test_post_render_once_data {
     nk_console* widget;
     int callback_count;
@@ -201,6 +206,14 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
     nk_input_begin(ctx);
     nk_input_key(ctx, NK_KEY_SHIFT, nk_false);
     nk_input_end(ctx);
+}
+
+/**
+ * Render one frame of the console with the current input.
+ */
+static void test_draw_frame(nk_console* console) {
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    test_end_frame(console->ctx);
 }
 
 /**
@@ -1778,6 +1791,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_RADIAL), "radial") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
@@ -3170,6 +3184,325 @@ int main() {
         assert(nk_console_active_parent(nav) == nav);
         assert(cvector_size(combobox->children) == 5);
         test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // nk_console_radial_sector()
+    {
+        // Sector 0 is centred straight up, continuing clockwise.
+        assert(nk_console_radial_sector(0.0f, -1.0f, 4) == 0);
+        assert(nk_console_radial_sector(1.0f, 0.0f, 4) == 1);
+        assert(nk_console_radial_sector(0.0f, 1.0f, 4) == 2);
+        assert(nk_console_radial_sector(-1.0f, 0.0f, 4) == 3);
+        assert(nk_console_radial_sector(0.9f, -0.2f, 4) == 1);
+
+        // Diagonals land on their own sectors with eight items.
+        assert(nk_console_radial_sector(1.0f, -1.0f, 8) == 1);
+        assert(nk_console_radial_sector(1.0f, 1.0f, 8) == 3);
+        assert(nk_console_radial_sector(-1.0f, 1.0f, 8) == 5);
+        assert(nk_console_radial_sector(-1.0f, -1.0f, 8) == 7);
+
+        // A single item fills the wheel, and no direction or no items has no sector.
+        assert(nk_console_radial_sector(-1.0f, 0.5f, 1) == 0);
+        assert(nk_console_radial_sector(0.0f, 0.0f, 4) == -1);
+        assert(nk_console_radial_sector(1.0f, 0.0f, 0) == -1);
+    }
+
+    // nk_console_radial()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* radial = nk_console_radial(nav, "Quick Menu");
+        nk_console* after = nk_console_button(nav, "After");
+        assert(radial != NULL);
+        assert(radial->type == NK_CONSOLE_RADIAL);
+        assert(nk_console_radial_selected_index(radial) == -1);
+
+        int clicks[4] = {0, 0, 0, 0};
+        int changed = 0;
+        nk_console_button_onclick_handler(radial, "Save", &test_event_counter, &clicks[0], NULL);
+        nk_console_button_onclick_handler(radial, "Load", &test_event_counter, &clicks[1], NULL);
+        nk_console_button_onclick_handler(radial, "Wave", &test_event_counter, &clicks[2], NULL);
+        nk_console* disabled = nk_console_button_onclick_handler(radial, "Disabled", &test_event_counter, &clicks[3], NULL);
+        nk_console_set_disabled(disabled, nk_true);
+        nk_console_add_event_handler(radial, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == radial);
+
+        // Enter opens the wheel, with nothing highlighted.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == radial);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == -1);
+
+        // Enter with nothing highlighted keeps the wheel open.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == radial);
+
+        // The arrow keys highlight the sector they point at.
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 1);
+        assert(radial->activeWidget == radial->children[1]);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 2);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 0);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // Enter chooses the highlighted item, and returns to the previous menu.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[1] == 1);
+        assert(clicks[0] == 0 && clicks[2] == 0);
+        assert(changed == 1);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == radial);
+        assert(nk_console_radial_selected_index(radial) == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // Reopening resets the highlight, and Back closes the wheel without choosing anything.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == radial);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 2);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == radial);
+        assert(nk_console_radial_selected_index(radial) == -1);
+        assert(clicks[2] == 0);
+        assert(changed == 1);
+
+        // Disabled items can be highlighted, but not chosen.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 3);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[3] == 0);
+        assert(nk_console_active_parent(nav) == radial);
+
+        // Freeing the highlighted item highlights the nearest one, and freeing others keeps the highlight on its item.
+        nk_console_free(disabled);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == 2);
+        nk_console_free(radial->children[0]);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // An item may free or hide items when it's chosen.
+        nk_console_add_event_handler(radial->children[1], NK_CONSOLE_EVENT_CLICKED, &test_hide, NULL, NULL);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[2] == 1);
+        assert(!radial->children[1]->visible);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // An item that is freed when the wheel closes is still chosen.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        nk_console_add_event_handler(radial, NK_CONSOLE_EVENT_BACK, &test_free_children, NULL, NULL);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(clicks[1] == 2);
+        assert(nk_console_active_parent(nav) == nav);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+
+        // Freeing the open radial returns to its parent.
+        nk_console_free(radial);
+        assert(nk_console_active_parent(nav) == nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nav->activeWidget == after);
+        nk_console_free(nav);
+    }
+
+    // nk_console_radial() cuts off labels that are too long, rather than having them overlap.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* radial = nk_console_radial(nav, "A label that is too long for the centre");
+        for (int i = 0; i < 4; i++) {
+            nk_console_button(radial, "A label that is too long for the wheel");
+        }
+        nk_console_set_active_parent(radial);
+        nk_console_render_window(nav, "radial_labels", nk_rect(0, 0, 300, 300), NK_WINDOW_BORDER);
+        struct nk_rect labels[5];
+        int count = 0;
+        const struct nk_command* cmd = NULL;
+        nk_foreach(cmd, ctx) {
+            if (cmd->type == NK_COMMAND_TEXT) {
+                const struct nk_command_text* text = (const struct nk_command_text*)cmd;
+                assert(count < 5);
+                labels[count++] = nk_rect(text->x, text->y, ctx->style.font->width(ctx->style.font->userdata, text->height, text->string, text->length), text->height);
+            }
+        }
+        assert(count == 5);
+        for (int i = 0; i < 4; i++) {
+            assert(labels[i].x >= 0 && labels[i].x + labels[i].w <= 300);
+            for (int j = i + 1; j < 5; j++) {
+                assert(!NK_INTERSECT(labels[i].x, labels[i].y, labels[i].w, labels[i].h, labels[j].x, labels[j].y, labels[j].w, labels[j].h));
+            }
+        }
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
+    // nk_console_radial() with eight items selects diagonals by combining arrow keys.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* radial = nk_console_radial(nav, "Wheel");
+        static const char* labels[] = {"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
+        for (int i = 0; i < 8; i++) {
+            nk_console_button(radial, labels[i]);
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == radial);
+
+        // Up and Right tapped together highlight the diagonal between them.
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_true);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_true);
+        nk_input_key(ctx, NK_KEY_UP, nk_false);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "radial_diagonal", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // Held keys highlight too: Down and Left held together.
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_true);
+        nk_input_key(ctx, NK_KEY_LEFT, nk_true);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "radial_diagonal", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nk_console_radial_selected_index(radial) == 5);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_false);
+        nk_input_key(ctx, NK_KEY_LEFT, nk_false);
+        nk_input_end(ctx);
+
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_radial_selected_index(radial) == 5);
+        nk_console_free(nav);
+    }
+
+    // nk_console_radial() releasing a diagonal, hidden items, checkboxes, and windows.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* radial = nk_console_radial(nav, "Wheel");
+        nk_bool mute = nk_false;
+        int focused = 0;
+        for (int i = 0; i < 8; i++) {
+            if (i == 6) {
+                nk_console_checkbox(radial, "Mute", &mute);
+            }
+            else {
+                nk_console_button(radial, "Item");
+            }
+        }
+        nk_console_add_event_handler(radial->children[0], NK_CONSOLE_EVENT_FOCUS, &test_event_counter, &focused, NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+
+        // Letting go of one key slightly before the other keeps the diagonal.
+        float delta_time = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 0.016f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_true);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_true);
+        nk_input_end(ctx);
+        test_draw_frame(nav);
+        assert(nk_console_radial_selected_index(radial) == 1);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_false);
+        nk_input_end(ctx);
+        test_draw_frame(nav);
+        assert(nk_console_radial_selected_index(radial) == 1);
+
+        // Holding on to the other key moves to it.
+        for (int i = 0; i < 10; i++) {
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+            test_draw_frame(nav);
+        }
+        assert(nk_console_radial_selected_index(radial) == 2);
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_RIGHT, nk_false);
+        nk_input_end(ctx);
+        test_draw_frame(nav);
+        assert(nk_console_radial_selected_index(radial) == 2);
+        ctx->delta_time_seconds = delta_time;
+
+        // Choosing a checkbox toggles it.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 6);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(mute == nk_true);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Reopening starts without a focused item, so highlighting the same one again triggers its focus event.
+        for (int i = 1; i <= 2; i++) {
+            test_tap_key(nav, NK_KEY_ENTER, nk_false);
+            test_tap_key(nav, NK_KEY_UP, nk_false);
+            assert(focused == i);
+            test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        }
+
+        // Hidden items don't take up a sector: Right is now the second of the four that are left.
+        for (int i = 0; i < 4; i++) {
+            radial->children[i]->visible = nk_false;
+        }
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_radial_selected_index(radial) == 5);
+
+        // Hiding the highlighted item clears the highlight.
+        radial->children[5]->visible = nk_false;
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(radial) == -1);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // The wheel works in another window, which can still be switched away from.
+        nk_console* window = nk_console_window(nav, "Top", nk_rect(50, 50, 200, 200), NK_WINDOW_BORDER);
+        nk_console* wheel = nk_console_radial(window, "Wheel");
+        for (int i = 0; i < 4; i++) {
+            nk_console_button(wheel, "Item");
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(window) == wheel);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nk_console_radial_selected_index(wheel) == 1);
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        nk_console_set_gamepads(nav, &gamepads);
+        gamepads.gamepads[1].available = nk_true;
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_X, -1.0f);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(wheel) == 3);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_X, 0.0f);
+
+        // The triggers aren't directions on the wheel.
+        ctx->delta_time_seconds = 0.016f;
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_TRIGGER, 1.0f);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_radial_selected_index(wheel) == 3);
+        nk_gamepad_axis(&gamepads, 1, NK_GAMEPAD_AXIS_LEFT_TRIGGER, 0.0f);
+        ctx->delta_time_seconds = delta_time;
+        gamepads.gamepads[1].available = nk_false;
+        #endif
+        test_tap_ctrl_tab(nav, nk_false);
+        assert(nk_console_focused_window(nav) == nav);
+
+        // A wheel behind another window ignores the mouse over that window.
+        for (int i = 0; i < 8; i++) {
+            radial->children[i]->visible = nk_true;
+        }
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == radial);
+        test_mouse_frame(nav, 100, 200, nk_false);
+        test_mouse_frame(nav, 110, 100, nk_false);
+        assert(nk_console_radial_selected_index(radial) == -1);
         nk_console_free(nav);
     }
 
