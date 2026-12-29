@@ -204,6 +204,21 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
+ * Check the controls that the status bar shows, like "Up/Down:Move Enter:Select".
+ */
+static nk_bool test_status_bar_is(nk_console* console, const char* expected) {
+    nk_console_status_bar_item items[5];
+    int count = nk_console_status_bar_items(console, items);
+    char text[256] = "";
+    for (int i = 0; i < count; i++) {
+        const char* directions = !items[i].left_right ? "Up/Down" : (items[i].up_down ? "Directions" : "Left/Right");
+        size_t length = strlen(text);
+        snprintf(text + length, sizeof(text) - length, "%s%s:%s", i > 0 ? " " : "", items[i].button != NULL ? items[i].button : directions, items[i].label);
+    }
+    return strcmp(text, expected) == 0;
+}
+
+/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -1011,6 +1026,125 @@ int main() {
         assert(nk_console_get_message_position(console) == NK_CONSOLE_MESSAGE_POSITION_LEFT);
         nk_console_set_message_position(console, NK_CONSOLE_MESSAGE_POSITION_BOTTOM);
         assert(nk_console_get_message_position(console) == NK_CONSOLE_MESSAGE_POSITION_BOTTOM);
+    }
+
+    // nk_console_set_status_bar() / nk_console_status_bar()
+    {
+        assert(nk_console_status_bar(console) == nk_false);
+        nk_console_set_status_bar(console, nk_true);
+        assert(nk_console_status_bar(console) == nk_true);
+        nk_console* child = nk_console_label(console, "Status Bar Child");
+        assert(nk_console_status_bar(child) == nk_true);
+        nk_console_set_status_bar(child, nk_false);
+        assert(nk_console_status_bar(console) == nk_false);
+    }
+
+    // The status bar shows the focused widget's controls.
+    {
+        nk_console* status = nk_console_init(ctx);
+        nk_console* submenu = nk_console_button(status, "Submenu");
+        nk_console* leaf = nk_console_button(submenu, "Leaf");
+        nk_console_top_data* top_data = (nk_console_top_data*)status->data;
+        nk_console_set_status_bar(status, nk_true);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Select"));
+
+        // Going back is shown within a submenu.
+        nk_console_set_active_parent(submenu);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(submenu->activeWidget == leaf);
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Select Esc:Back"));
+        nk_console_set_active_parent(status);
+
+        // A tooltip replaces it.
+        nk_console_set_tooltip(submenu, "Tooltip");
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(top_data->tooltip_shown == nk_true);
+        nk_console_set_tooltip(submenu, NULL);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(top_data->tooltip_shown == nk_false);
+
+        // Rows use left and right to move, and show the controls of their focused widget.
+        int number = 1;
+        nk_console* row = nk_console_row_begin(status);
+        nk_console_button(row, "Button");
+        nk_console* slider = nk_console_slider_int(row, "Slider", 0, &number, 10, 1);
+        nk_console_row_end(row);
+        nk_console_set_active_widget(row);
+        assert(test_status_bar_is(status, "Directions:Move Enter:Select"));
+        nk_console_set_active_widget(slider);
+        assert(test_status_bar_is(status, "Directions:Move"));
+
+        // Tabs, and the widgets within them.
+        nk_console* tabs = nk_console_tabs(status);
+        nk_console* in_tab = nk_console_button(nk_console_tab(tabs, "Tab"), "In Tab");
+        nk_console_set_active_widget(tabs);
+        assert(test_status_bar_is(status, "Up/Down:Move Left/Right:Tab"));
+        nk_console_set_active_widget(in_tab);
+        assert(test_status_bar_is(status, "Up/Down:Move Ctrl+Tab:Tab Enter:Select"));
+
+        // A time shows how to edit it, then its controls while editing.
+        int hour = 1, minute = 2;
+        nk_console_set_active_widget(nk_console_time(status, "Time", &hour, &minute, NULL));
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Edit"));
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(test_status_bar_is(status, "Up/Down:Change Left/Right:Switch Enter:Done"));
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Edit"));
+
+        // Nothing shows while waiting for any button to be pushed.
+        nk_rune key = 0;
+        nk_console* input = nk_console_input(status, "Input", -1, NULL, NULL, &key, NULL);
+        nk_console_set_active_widget(input);
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Rebind"));
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        test_tap_key(status, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(status) == input);
+        assert(test_status_bar_is(status, ""));
+        nk_console_set_active_parent(status);
+
+        // The main window's status bar shows the controls for the focused window.
+        nk_console* popup = nk_console_window(status, "Popup", nk_rect(0, 0, 200, 200), NK_WINDOW_TITLE | NK_WINDOW_CLOSABLE);
+        nk_console_checkbox(popup, "Checkbox", &(nk_bool){nk_false});
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        assert(test_status_bar_is(status, "Up/Down:Move Enter:Toggle Esc:Close"));
+        nk_console_set_status_bar(popup, nk_false);
+        assert(nk_console_status_bar(status) == nk_false);
+        nk_console_free(popup);
+
+    #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Shows the gamepad's buttons when one is available.
+        nk_console_set_gamepads(status, &gamepads);
+        nk_bool available = gamepads.gamepads[0].available;
+        gamepads.gamepads[0].available = nk_true;
+        nk_console_set_active_widget(in_tab);
+        assert(test_status_bar_is(status, "Up/Down:Move LB/RB:Tab A:Select"));
+        gamepads.gamepads[0].available = available;
+    #endif
+
+        nk_console_free(status);
+    }
+
+    // The status bar doesn't cover the last widget.
+    {
+        nk_console* status = nk_console_init(ctx);
+        int clicks = 0;
+        for (int i = 0; i < 60; i++) {
+            nk_console_button_onclick_handler(status, "Button", &test_event_counter, &clicks, NULL);
+        }
+        nk_console_set_status_bar(status, nk_true);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        test_click(status, 100, 790);
+        assert(clicks == 0);
+        nk_console_set_active_widget(status->children[59]);
+        ((nk_console_top_data*)status->data)->scroll_to_widget = status->children[59];
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        test_tap_key(status, NK_KEY_NONE, nk_false);
+        test_click(status, 100, 765);
+        assert(clicks == 1);
+        assert(status->activeWidget == status->children[59]);
+        nk_console_free(status);
     }
 
     // nk_console_row()

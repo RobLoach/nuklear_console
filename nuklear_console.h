@@ -234,6 +234,15 @@ typedef struct nk_console_top_data {
 
     float tooltip_scroll_x; /** Horizontal marquee offset for the active tooltip. */
     const char* tooltip_last; /** Pointer to the last tooltip shown; used to detect tooltip changes and reset scroll. */
+    nk_bool tooltip_shown; /** True when a widget's tooltip was displayed this frame, which hides the status bar. */
+
+    /**
+     * Whether or not to show the status bar, which displays the controls for the active widget. Defaults to false.
+     *
+     * @see nk_console_set_status_bar()
+     * @see nk_console_status_bar()
+     */
+    nk_bool status_bar;
 
     nk_hash window_name; /** Hashed name of the Nuklear window this was last rendered in. */
 
@@ -312,6 +321,27 @@ NK_API struct nk_gamepads* nk_console_get_gamepads(nk_console* console);
 NK_API void nk_console_set_gamepad_num(nk_console* console, int num);
 /** Return the number of gamepads polled each frame. */
 NK_API int nk_console_get_gamepad_num(nk_console* console);
+/**
+ * Show or hide the status bar, which displays the controls for the focused widget at the bottom of the main window.
+ *
+ * The buttons are drawn as symbols, for the gamepad when one is available, or the keyboard otherwise. The tooltip replaces it when there is one.
+ * Defaults to off.
+ *
+ * @param console Any widget within the console family.
+ * @param enabled True to show the status bar, false to hide it.
+ *
+ * @see nk_console_status_bar()
+ */
+NK_API void nk_console_set_status_bar(nk_console* console, nk_bool enabled);
+/**
+ * Get whether or not the status bar is shown.
+ *
+ * @param console Any widget within the console family.
+ * @return True when the status bar is enabled, false otherwise (the default).
+ *
+ * @see nk_console_set_status_bar()
+ */
+NK_API nk_bool nk_console_status_bar(nk_console* console);
 /** Set the tooltip string shown when @p widget is focused. The string is copied. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 /** Replace the label of @p widget with a copy of @p label; pass -1 for @p label_length to auto-detect. */
@@ -1525,7 +1555,266 @@ NK_API void nk_console_check_tooltip(nk_console* console) {
 
     if (console->tooltip != NULL) {
         nk_console_tooltip_display(console, console->tooltip);
+        ((nk_console_top_data*)nk_console_get_top(console)->data)->tooltip_shown = nk_true;
     }
+}
+
+/**
+ * A control shown in the status bar: a symbol for its button, followed by what it does.
+ *
+ * @internal
+ */
+typedef struct nk_console_status_bar_item {
+    nk_bool up_down; /** Whether it's a directional pad with up and down highlighted. */
+    nk_bool left_right; /** Whether it's a directional pad with left and right highlighted. */
+    const char* button; /** The name of the button, when it's not a directional pad. */
+    const char* label; /** What the button does. */
+} nk_console_status_bar_item;
+
+/**
+ * Get the controls for the focused widget.
+ *
+ * @param console The main console.
+ * @param items Receives up to 5 controls, starting with the least important.
+ * @return The number of controls.
+ *
+ * @internal
+ */
+static int nk_console_status_bar_items(nk_console* console, nk_console_status_bar_item* items) {
+    nk_console* window = nk_console_focused_window(console);
+    nk_console* parent = nk_console_active_parent(window);
+    nk_console* widget = parent->activeWidget;
+    if (parent->type == NK_CONSOLE_INPUT) {
+        // Waiting for any button to be pushed.
+        return 0;
+    }
+
+    nk_bool gamepad = nk_gamepad_is_available(nk_console_get_gamepads(console), nk_console_get_gamepad_num(console));
+    const char* up_down = "Move";
+    const char* left_right = NULL;
+    const char* shoulders = NULL;
+    const char* select = NULL;
+    const char* back = parent != window ? "Back" : NULL;
+    if (window->type == NK_CONSOLE_WINDOW && parent == window && (((nk_console_window_data*)window->data)->flags & NK_WINDOW_CLOSABLE) != 0) {
+        back = "Close";
+    }
+
+    nk_bool in_row = widget != NULL && widget->type == NK_CONSOLE_ROW;
+    if (widget != NULL && nk_console_tabs_find_for(widget) != NULL) {
+        shoulders = "Tab";
+    }
+    if (in_row) {
+        widget = nk_console_row_active_child(widget);
+    }
+
+    switch (widget != NULL ? widget->type : NK_CONSOLE_UNKNOWN) {
+        case NK_CONSOLE_BUTTON:
+        case NK_CONSOLE_RADIO: select = "Select"; break;
+        case NK_CONSOLE_CHECKBOX:
+        case NK_CONSOLE_TREE: select = "Toggle"; break;
+        case NK_CONSOLE_COMBOBOX:
+            left_right = "Change";
+            select = "Open";
+            break;
+        case NK_CONSOLE_PROGRESS:
+        case NK_CONSOLE_PROPERTY_INT:
+        case NK_CONSOLE_PROPERTY_FLOAT:
+        case NK_CONSOLE_SLIDER_INT:
+        case NK_CONSOLE_SLIDER_FLOAT:
+        case NK_CONSOLE_KNOB_INT:
+        case NK_CONSOLE_KNOB_FLOAT: left_right = "Change"; break;
+        case NK_CONSOLE_TEXTEDIT:
+        case NK_CONSOLE_COLOR: select = "Edit"; break;
+        case NK_CONSOLE_DATE:
+        case NK_CONSOLE_TIME:
+            select = "Edit";
+            if (((nk_console_datetime_data*)widget->data)->editing) {
+                up_down = "Change";
+                left_right = "Switch";
+                shoulders = NULL;
+                select = "Done";
+                back = NULL;
+            }
+            break;
+        case NK_CONSOLE_TEXTEDIT_TEXT: select = "Done"; break;
+        case NK_CONSOLE_FILE: select = "Browse"; break;
+        case NK_CONSOLE_INPUT: select = "Rebind"; break;
+        case NK_CONSOLE_LIST_VIEW:
+            left_right = "Move";
+            shoulders = "Page";
+            select = "Select";
+            break;
+        case NK_CONSOLE_TABS:
+            left_right = "Tab";
+            shoulders = NULL;
+            break;
+        default: break;
+    }
+
+    // Rows use left and right to move between their widgets.
+    if (in_row) {
+        left_right = "Move";
+    }
+
+    int count = 0;
+    if (left_right != NULL && NK_STRCMP(up_down, left_right) == 0) {
+        items[count++] = (nk_console_status_bar_item){nk_true, nk_true, NULL, up_down};
+    }
+    else {
+        items[count++] = (nk_console_status_bar_item){nk_true, nk_false, NULL, up_down};
+        if (left_right != NULL) {
+            items[count++] = (nk_console_status_bar_item){nk_false, nk_true, NULL, left_right};
+        }
+    }
+    if (shoulders != NULL) {
+        const char* keys = widget != NULL && widget->type == NK_CONSOLE_LIST_VIEW ? "PgUp/PgDn" : "Ctrl+Tab";
+        items[count++] = (nk_console_status_bar_item){nk_false, nk_false, gamepad ? "LB/RB" : keys, shoulders};
+    }
+    if (select != NULL) {
+        items[count++] = (nk_console_status_bar_item){nk_false, nk_false, gamepad ? "A" : "Enter", select};
+    }
+    if (back != NULL) {
+        items[count++] = (nk_console_status_bar_item){nk_false, nk_false, gamepad ? "B" : "Esc", back};
+    }
+    return count;
+}
+
+/**
+ * Draw a control of the status bar.
+ *
+ * @param out Where to draw it, or NULL to only measure it.
+ * @param size The height of the symbol.
+ * @return The width of the control.
+ *
+ * @internal
+ */
+static float nk_console_status_bar_draw_item(struct nk_context* ctx, struct nk_command_buffer* out, const nk_console_status_bar_item* item, float x, float y, float size) {
+    const struct nk_user_font* font = ctx->style.font;
+    struct nk_color background = ctx->style.window.background;
+    struct nk_color color = ctx->style.text.color;
+    float text_y = y + (float)(int)((size - font->height) / 2.0f);
+    float width = size;
+
+    if (item->button == NULL) {
+        // Directional pad, with the arms that aren't used faded out.
+        float arm = (float)(int)(size / 3.0f);
+        struct nk_color faded = color;
+        faded.r = (nk_byte)((color.r + background.r * 2) / 3);
+        faded.g = (nk_byte)((color.g + background.g * 2) / 3);
+        faded.b = (nk_byte)((color.b + background.b * 2) / 3);
+        width = arm * 3.0f;
+        if (out != NULL) {
+            float top = y + (float)(int)((size - width) / 2.0f);
+            nk_fill_rect(out, nk_rect(x, top + arm, width, arm), 0, item->left_right ? color : faded);
+            nk_fill_rect(out, nk_rect(x + arm, top, arm, width), 0, item->up_down ? color : faded);
+            nk_fill_rect(out, nk_rect(x + arm, top + arm, arm, arm), 0, faded);
+        }
+    }
+    else {
+        // A circle for a single letter, or a key or bumper for anything longer.
+        int length = nk_strlen(item->button);
+        float text_width = font->width(font->userdata, font->height, item->button, length);
+        if (length > 1) {
+            width = text_width + size * 0.5f;
+        }
+        if (out != NULL) {
+            struct nk_rect bounds = nk_rect(x, y, width, size);
+            if (length > 1) {
+                nk_fill_rect(out, bounds, size * 0.25f, color);
+            }
+            else {
+                nk_fill_circle(out, bounds, color);
+            }
+            nk_draw_text(out, nk_rect(x + (width - text_width) / 2.0f, text_y, text_width, font->height), item->button, length, font, color, background);
+        }
+    }
+
+    width += size * 0.4f;
+    int length = nk_strlen(item->label);
+    float text_width = font->width(font->userdata, font->height, item->label, length);
+    if (out != NULL) {
+        nk_draw_text(out, nk_rect(x + width, text_y, text_width, font->height), item->label, length, font, background, color);
+    }
+    return width + text_width;
+}
+
+/**
+ * Get the height of the status bar in the given top-level console, or 0 when it isn't enabled.
+ *
+ * @internal
+ */
+static float nk_console_status_bar_height(nk_console* top) {
+    if (top->type != NK_CONSOLE_PARENT || !((nk_console_top_data*)top->data)->status_bar || top->ctx->current == NULL) {
+        return 0.0f;
+    }
+    const struct nk_style* style = &top->ctx->style;
+    return NK_MIN((float)(int)(style->font->height * 1.25f) + 5.0f + style->window.padding.y * 2.0f, top->ctx->current->layout->clip.h);
+}
+
+/**
+ * Keep the bottom of the window clear for the status bar, so that it doesn't cover the widgets.
+ *
+ * @param height The height to reserve, or a negative height to give it back.
+ *
+ * @internal
+ */
+static void nk_console_status_bar_reserve(nk_console* top, float height) {
+    struct nk_panel* layout = top->ctx->current->layout;
+    layout->clip.h -= height;
+    nk_push_scissor(nk_window_get_canvas(top->ctx), layout->clip);
+}
+
+/**
+ * Display the status bar in the area reserved for it, unless there's a tooltip.
+ *
+ * @internal
+ */
+static void nk_console_status_bar_render(nk_console* top, float height) {
+    struct nk_context* ctx = top->ctx;
+
+    // Allow scrolling the last widget out from below the status bar.
+    nk_layout_row_dynamic(ctx, height, 1);
+    nk_spacer(ctx);
+
+    nk_console_status_bar_item items[5];
+    int count = nk_console_status_bar_items(top, items);
+    if (count == 0 || ((nk_console_top_data*)top->data)->tooltip_shown) {
+        return;
+    }
+
+    struct nk_command_buffer* out = nk_window_get_canvas(ctx);
+    struct nk_rect bounds = nk_window_get_content_region(ctx);
+    bounds.y += bounds.h - height;
+    bounds.h = height;
+    nk_fill_rect(out, bounds, 0, ctx->style.window.background);
+    nk_stroke_line(out, bounds.x, bounds.y, bounds.x + bounds.w, bounds.y, 1.0f, ctx->style.window.border_color);
+
+    // Leave out the least important controls when there isn't enough room.
+    float size = height - ctx->style.window.padding.y * 2.0f;
+    float available = bounds.w + size;
+    float widths[5];
+    float total = 0.0f;
+    for (int i = 0; i < count; i++) {
+        widths[i] = nk_console_status_bar_draw_item(ctx, NULL, &items[i], 0, 0, size) + size;
+        total += widths[i];
+    }
+    float x = bounds.x;
+    for (int i = 0; i < count; i++) {
+        if (total > available && i < count - 1) {
+            total -= widths[i];
+            continue;
+        }
+        nk_console_status_bar_draw_item(ctx, out, &items[i], x, bounds.y + ctx->style.window.padding.y, size);
+        x += widths[i];
+    }
+}
+
+NK_API void nk_console_set_status_bar(nk_console* console, nk_bool enabled) {
+    nk_console_window_main_data(console)->status_bar = enabled;
+}
+
+NK_API nk_bool nk_console_status_bar(nk_console* console) {
+    return nk_console_window_main_data(console)->status_bar;
 }
 
 /**
@@ -1771,11 +2060,16 @@ static void nk_console_render_top(nk_console* console) {
     // Only the focused window receives input.
     data->input_processed = !nk_console_window_has_input(console);
     main_data->rendering = nk_true;
+    data->tooltip_shown = nk_false;
     nk_console_axis_update(console);
     if (!data->input_processed) {
         nk_console_window_touch_drag(console, data);
     }
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
+    float status_bar_height = nk_console_status_bar_height(console);
+    if (status_bar_height > 0) {
+        nk_console_status_bar_reserve(console, status_bar_height);
+    }
     nk_console_render_message(console);
 
     if (data->active_parent->children != NULL) {
@@ -1785,6 +2079,11 @@ static void nk_console_render_top(nk_console* console) {
         }
     }
     nk_console_check_empty_parent(console, data);
+
+    if (status_bar_height > 0) {
+        nk_console_status_bar_reserve(console, -status_bar_height);
+        nk_console_status_bar_render(console, status_bar_height);
+    }
 
     nk_console_process_post_render_events(console);
 
