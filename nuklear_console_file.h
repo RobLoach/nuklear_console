@@ -330,21 +330,22 @@ NK_API struct nk_rect nk_console_file_render(nk_console* console) {
 
     // Display the mocked button
     int swap_columns = console->columns;
-    const char* swap_label = console->label;
+    const char* button_label = NULL;
+    int button_label_length = 0;
     console->columns = 0;
     if (data->file_path_buffer != NULL && data->file_path_buffer[0] != '\0') {
-        console->label = nk_console_file_basename(data->file_path_buffer);
+        button_label = nk_console_file_basename(data->file_path_buffer);
     }
-    else if (data->file_action && swap_label != NULL && swap_label[0] != '\0') {
+    else if (data->file_action && console->label != NULL && console->label[0] != '\0') {
         // In file_action mode, use the widget label as the button text.
-        console->label = swap_label;
+        button_label = console->label;
+        button_label_length = console->label_length;
     }
     else {
-        console->label = data->select_directory ? "[Select Directory]" : "[Select a File]";
+        button_label = data->select_directory ? "[Select Directory]" : "[Select a File]";
     }
-    struct nk_rect widget_bounds = nk_console_button_render(console);
+    struct nk_rect widget_bounds = nk_console_button_render_label(console, button_label, button_label_length);
     console->columns = swap_columns;
-    console->label = swap_label;
 
     return widget_bounds;
 }
@@ -793,12 +794,14 @@ NK_API void nk_console_file_refresh(nk_console* widget, void* user_data) {
         // Show the active directory.
         if (!data->select_directory) {
             // Active directory label
-            nk_console* activeLabel = nk_console_label(widget, data->directory);
+            nk_console* activeLabel = nk_console_label(widget, NULL);
+            nk_console_set_label_static(activeLabel, data->directory, 0);
             activeLabel->alignment = NK_TEXT_CENTERED;
         }
         else {
             // Add a button to select the current directory.
-            nk_console* button = nk_console_button(widget, data->directory);
+            nk_console* button = nk_console_button(widget, NULL);
+            nk_console_set_label_static(button, data->directory, 0);
             nk_console_button_set_symbol(button, NK_SYMBOL_CIRCLE_SOLID);
             nk_console_set_tooltip(button, "Use this directory");
             nk_console_add_event(button, NK_CONSOLE_EVENT_CLICKED, &nk_console_file_select_dir_onclick);

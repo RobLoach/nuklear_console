@@ -560,40 +560,36 @@ NK_API struct nk_rect nk_console_textedit_render(nk_console* console) {
     // Display the mocked textedit button
     int swap_columns = console->columns;
     console->columns = 0; // We use 0 as we're not making a new row.
-    const char* swap_label = console->label;
-    int swap_label_length = console->label_length;
 
     // Display the label, which is the buffer.
-    console->label = data->buffer;
-    console->label_length = console->label == NULL ? 0 : nk_strlen(console->label);
-    if (console->label_length > NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH) {
-        console->label_length = NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH;
+    const char* button_label = data->buffer;
+    int button_label_length = button_label == NULL ? 0 : nk_strlen(button_label);
+    if (button_label_length > NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH) {
+        button_label_length = NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH;
     }
 
     // Mask it, if needed.
     if (data->masked) {
-        console->label = data->masked_display;
-        console->label_length = NK_CONSOLE_TEXTEDIT_MASKED_LENGTH;
+        button_label = data->masked_display;
+        button_label_length = NK_CONSOLE_TEXTEDIT_MASKED_LENGTH;
     }
 
     // In textedit_action mode, always use the widget label as the button text.
     if (data->textedit_action) {
-        if (swap_label != NULL && swap_label[0] != '\0') {
-            console->label = swap_label;
-            console->label_length = swap_label_length;
+        if (console->label != NULL && console->label[0] != '\0') {
+            button_label = console->label;
+            button_label_length = console->label_length;
         }
         else {
-            console->label = "[Enter Text]";
-            console->label_length = 0;
+            button_label = "[Enter Text]";
+            button_label_length = 0;
         }
     }
 
-    struct nk_rect widget_bounds = nk_console_button_render(console);
+    struct nk_rect widget_bounds = nk_console_button_render_label(console, button_label, button_label_length);
 
-    // Restore the previous values for the textedit widget.
+    // Restore the columns of the textedit widget.
     console->columns = swap_columns;
-    console->label = swap_label;
-    console->label_length = swap_label_length;
 
     return widget_bounds;
 }

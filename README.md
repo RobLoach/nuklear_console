@@ -178,6 +178,7 @@ void nk_console_set_user_data(nk_console* console, void* user_data);
 void* nk_console_user_data(nk_console* console);
 const char* nk_console_get_label(nk_console* widget);
 void nk_console_set_label(nk_console* widget, const char* label, int label_length);
+void nk_console_set_label_static(nk_console* widget, const char* label, int label_length);
 nk_bool nk_console_navigate_to_path(nk_console* console, const char* path);
 nk_console* nk_console_find_by_path(nk_console* console, const char* path);
 nk_bool nk_console_trigger_event(nk_console* widget, nk_console_event_type type);

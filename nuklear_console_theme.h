@@ -99,7 +99,6 @@ static nk_console* nk_console_theme_add(nk_console* parent, const char* label, c
     }
 
     for (int i = 0; i < count; i++) {
-        // The option labels point at the scheme names, which outlive the widget along with the schemes.
         const char* scheme_name = name(schemes, i);
         nk_console_button_onclick(theme, scheme_name != NULL ? scheme_name : NK_CONSOLE_THEME_DEFAULT_LABEL, &nk_console_combobox_button_click);
     }

@@ -75,7 +75,12 @@ NK_API struct nk_image nk_console_button_get_image(nk_console* button) {
     return data->image;
 }
 
-NK_API struct nk_rect nk_console_button_render(nk_console* console) {
+/**
+ * Render the widget as a button that displays the given label, rather than the widget's own.
+ *
+ * @internal
+ */
+static struct nk_rect nk_console_button_render_label(nk_console* console, const char* label, int label_length) {
     nk_console_button_data* data = (nk_console_button_data*)console->data;
     NK_ASSERT(data != NULL);
 
@@ -112,14 +117,14 @@ NK_API struct nk_rect nk_console_button_render(nk_console* console) {
 
     // Display the button.
     if (!data->has_image) {
-        if (console->label_length <= 0) {
+        if (label_length <= 0) {
             // Check if there is a Label
-            if (console->label != NULL && nk_strlen(console->label) > 0) {
+            if (label != NULL && nk_strlen(label) > 0) {
                 if (data->symbol == NK_SYMBOL_NONE) {
-                    selected |= nk_button_label(console->ctx, console->label);
+                    selected |= nk_button_label(console->ctx, label);
                 }
                 else {
-                    selected |= nk_button_symbol_label(console->ctx, data->symbol, console->label, console->alignment);
+                    selected |= nk_button_symbol_label(console->ctx, data->symbol, label, console->alignment);
                 }
             }
             else {
@@ -129,20 +134,20 @@ NK_API struct nk_rect nk_console_button_render(nk_console* console) {
         }
         else {
             if (data->symbol == NK_SYMBOL_NONE) {
-                selected |= nk_button_text(console->ctx, console->label, console->label_length);
+                selected |= nk_button_text(console->ctx, label, label_length);
             }
             else {
-                selected |= nk_button_symbol_text(console->ctx, data->symbol, console->label, console->label_length, console->alignment);
+                selected |= nk_button_symbol_text(console->ctx, data->symbol, label, label_length, console->alignment);
             }
         }
     }
     else {
         // Display the button with an image
-        if (console->label_length > 0) {
-            selected |= nk_button_image_text(console->ctx, data->image, console->label, console->label_length, console->alignment);
+        if (label_length > 0) {
+            selected |= nk_button_image_text(console->ctx, data->image, label, label_length, console->alignment);
         }
-        else if (console->label != NULL && nk_strlen(console->label) > 0) {
-            selected |= nk_button_image_label(console->ctx, data->image, console->label, console->alignment);
+        else if (label != NULL && nk_strlen(label) > 0) {
+            selected |= nk_button_image_label(console->ctx, data->image, label, console->alignment);
         }
         else {
             selected |= nk_button_image(console->ctx, data->image);
@@ -176,6 +181,10 @@ NK_API struct nk_rect nk_console_button_render(nk_console* console) {
     }
 
     return widget_bounds;
+}
+
+NK_API struct nk_rect nk_console_button_render(nk_console* console) {
+    return nk_console_button_render_label(console, console->label, console->label_length);
 }
 
 /**

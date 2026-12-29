@@ -78,15 +78,9 @@ NK_API struct nk_rect nk_console_color_render(nk_console* console) {
 
     // Display the mocked button
     int swap_columns = console->columns;
-    const char* swap_label = console->label;
-    int swap_label_length = console->label_length;
     console->columns = 0;
-    console->label = NULL;
-    console->label_length = 0;
-    struct nk_rect widget_bounds = nk_console_button_render(console);
+    struct nk_rect widget_bounds = nk_console_button_render_label(console, NULL, 0);
     console->columns = swap_columns;
-    console->label = swap_label;
-    console->label_length = swap_label_length;
 
     console->ctx->style.button.text_normal = swap_text_normal;
     console->ctx->style.button.text_active = swap_text_active;
@@ -125,7 +119,7 @@ NK_API nk_console* nk_console_color(nk_console* parent, const char* label, struc
     if (label != NULL && nk_strlen(label) != 1 && label[0] != '@') {
         nk_console* color_display = nk_console_color(widget, "@", color, format);
         nk_console_add_event(color_display, NK_CONSOLE_EVENT_CLICKED, &nk_console_button_back);
-        color_display->label = NULL;
+        nk_console_set_label(color_display, NULL, 0);
         color_display->columns = 1;
 
         // Don't need any of the children.
