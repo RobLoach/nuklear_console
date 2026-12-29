@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Meters, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -132,6 +132,7 @@ nk_console* nk_console_knob_int(nk_console* parent, const char* label, int min, 
 nk_console* nk_console_knob_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
 nk_console* nk_console_label(nk_console* parent, const char* text);
 nk_console* nk_console_list_view(nk_console* parent, const char* id, int rows_visible, nk_uint item_count, nk_console_list_view_get_label get_label_callback);
+nk_console* nk_console_meter(nk_console* parent, const char* label, nk_size* current, nk_size segments);
 nk_console* nk_console_progress(nk_console* parent, const char* text, nk_size* current, nk_size max);
 nk_console* nk_console_property_int(nk_console* parent, const char* label, int min, int* val, int max, int step, float inc_per_pixel);
 nk_console* nk_console_property_float(nk_console* parent, const char* label, float min, float* val, float max, float step, float inc_per_pixel);
@@ -225,6 +226,7 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
 - `NK_CONSOLE_TEXTEDIT_KEYBOARD_ALPHABETICAL`: Define to order the text-edit on-screen keyboard's letters alphabetically (ABCDEF) instead of the default QWERTY
 - `NK_CONSOLE_MESSAGE_DURATION`: Seconds a message widget is displayed before auto-dismissal
+- `NK_CONSOLE_METER_GAP`: Pixels between each segment of a meter widget. Defaults to `2.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_SPEED`: Pixels per second at which text too long to fit scrolls horizontally. Defaults to `60.0f`.
 - `NK_CONSOLE_MARQUEE_SCROLL_PAUSE`: Seconds to pause at the start and end of scrolling text. Defaults to `1.5f`.
 - `NK_CONSOLE_MESSAGE_SCROLL_SPEED`: Pixels per second at which a long message scrolls horizontally. Defaults to `NK_CONSOLE_MARQUEE_SCROLL_SPEED`.
