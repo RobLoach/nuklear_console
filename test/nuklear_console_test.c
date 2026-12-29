@@ -2328,13 +2328,17 @@ int main() {
         assert(strcmp(nk_console_get_label(version->children[1]), "1.2.0") == 0);
         assert((version->children[1]->alignment & NK_TEXT_ALIGN_RIGHT) != 0);
 
-        // Keys and values are referenced, not copied.
-        static const char* playtime_key = "Playtime";
-        nk_console_key_value_set_key(version, playtime_key);
-        assert(nk_console_get_label(version->children[0]) == playtime_key);
-        static const char* playtime = "14h";
-        nk_console_key_value_set_value(version, playtime);
-        assert(nk_console_get_label(version->children[1]) == playtime);
+        // Keys and values are copied.
+        char text[] = "Playtime";
+        nk_console_key_value_set_key(version, text);
+        nk_console_key_value_set_value(version, text);
+        text[0] = '\0';
+        assert(strcmp(nk_console_get_label(version->children[0]), "Playtime") == 0);
+        assert(strcmp(nk_console_get_label(version->children[1]), "Playtime") == 0);
+
+        // The new text can be part of the current text.
+        nk_console_key_value_set_value(version, nk_console_get_label(version->children[1]) + 4);
+        assert(strcmp(nk_console_get_label(version->children[1]), "time") == 0);
 
         // NULL keys and values render.
         nk_console* empty = nk_console_key_value(nav, NULL, NULL);
