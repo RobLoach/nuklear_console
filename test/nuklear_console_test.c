@@ -1815,7 +1815,10 @@ int main() {
 
         // Saved characters that are only in a custom charset are kept, and letters swap their case when needed.
         char custom_name[4] = "-xZ";
-        nk_console* custom = nk_console_initials(initials_console, "Custom", custom_name, 3, "-XYz");
+        char custom_charset[] = "-XYz";
+        nk_console* custom = nk_console_initials(initials_console, "Custom", custom_name, 3, custom_charset);
+        memset(custom_charset, '?', sizeof(custom_charset) - 1); // The charset is copied.
+        assert(strcmp(((nk_console_initials_data*)custom->data)->charset, "-XYz") == 0);
         assert(strcmp(custom_name, "-Xz") == 0);
 
         int changed = 0;

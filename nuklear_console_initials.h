@@ -16,7 +16,7 @@
 typedef struct nk_console_initials_data {
     char* buffer; /** The caller-provided buffer, with room for length + 1 characters. */
     int length; /** The number of character slots. */
-    const char* charset; /** The characters each slot cycles through. */
+    char* charset; /** A copy of the characters each slot cycles through. */
     int charset_length; /** The number of characters in the charset. */
     int cursor; /** The slot currently being edited. */
     nk_bool editing; /** Whether or not the slots are being edited. */
@@ -41,8 +41,7 @@ extern "C" {
  * @param label The label to display, or NULL for none.
  * @param buffer Where to store the initials. Must have room for @p length + 1 characters, and is always NUL-terminated.
  * @param length The number of character slots.
- * @param charset The single-byte characters to cycle through, or NULL for NK_CONSOLE_INITIALS_CHARSET. The string is not
- * copied, so it must outlive the widget.
+ * @param charset The single-byte characters to cycle through, or NULL for NK_CONSOLE_INITIALS_CHARSET. The string is copied.
  *
  * @return The new initials widget.
  */
@@ -366,6 +365,14 @@ NK_API struct nk_rect nk_console_initials_render(nk_console* console) {
     return widget_bounds;
 }
 
+/**
+ * Free the copy of the charset.
+ */
+static void nk_console_initials_event_destroyed(nk_console* initials, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_string_set(&((nk_console_initials_data*)initials->data)->charset, NULL, 0);
+}
+
 NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, char* buffer, int length, const char* charset) {
     NK_ASSERT(buffer != NULL);
     NK_ASSERT(length > 0);
@@ -378,12 +385,16 @@ NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, ch
     nk_zero(data, sizeof(nk_console_initials_data));
     data->buffer = buffer;
     data->length = length;
-    data->charset = charset;
+    if (!nk_console_string_set(&data->charset, charset, 0)) {
+        NK_CONSOLE_FREE(nk_handle_id(0), data);
+        return NULL;
+    }
     data->charset_length = nk_strlen(charset);
     nk_console_initials_normalize(data);
 
     nk_console* initials = nk_console_label(parent, label);
     if (initials == NULL) {
+        nk_console_string_set(&data->charset, NULL, 0);
         NK_CONSOLE_FREE(nk_handle_id(0), data);
         return NULL;
     }
@@ -392,6 +403,7 @@ NK_API nk_console* nk_console_initials(nk_console* parent, const char* label, ch
     initials->selectable = nk_true;
     initials->columns = label != NULL ? 2 : 1;
     initials->data = (void*)data;
+    nk_console_add_event(initials, NK_CONSOLE_EVENT_DESTROYED, &nk_console_initials_event_destroyed);
 
     return initials;
 }
