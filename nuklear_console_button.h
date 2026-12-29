@@ -5,6 +5,14 @@ typedef struct nk_console_button_data {
     enum nk_symbol_type symbol;
     struct nk_image image;
     nk_bool has_image;
+
+    /**
+     * When set, draws the button's content over an empty button frame, instead of its label, symbol or image.
+     *
+     * Used by widgets that build on the button, like the card. Called while the button's focus highlight is
+     * applied, so it can use the context's button text colors.
+     */
+    void (*draw)(struct nk_console* button, struct nk_rect bounds);
 } nk_console_button_data;
 
 #if defined(__cplusplus)
@@ -116,7 +124,14 @@ static struct nk_rect nk_console_button_render_label(nk_console* console, const 
     }
 
     // Display the button.
-    if (!data->has_image) {
+    if (data->draw != NULL) {
+        // Draw an empty button frame, and let the widget draw its own content over it. The layout's widget bounds
+        // span the whole row, so use the button's own on-screen bounds, which follow scrolling and row columns.
+        struct nk_rect draw_bounds = nk_widget_bounds(console->ctx);
+        selected |= nk_button_symbol(console->ctx, NK_SYMBOL_NONE);
+        data->draw(console, draw_bounds);
+    }
+    else if (!data->has_image) {
         if (label_length <= 0) {
             // Check if there is a Label
             if (label != NULL && nk_strlen(label) > 0) {
