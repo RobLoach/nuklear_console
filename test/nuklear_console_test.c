@@ -563,6 +563,16 @@ int main() {
         assert(changed == 5);
         nk_console_set_disabled(cycle, nk_false);
 
+        // The items are copied, so the string can be reused.
+        static int value_copied = 0;
+        char copied_items[] = "One;Two";
+        nk_console* copied = nk_console_cycle(cycles, "Copied", copied_items, ';', &value_copied);
+        memset(copied_items, 'x', sizeof(copied_items) - 1);
+        nk_console_set_active_widget(copied);
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_copied == 1);
+        assert(strcmp(((nk_console_cycle_data*)copied->data)->items, "One;Two") == 0);
+
         // Out of range selections are clamped, and a NULL selection is allowed.
         static int value_high = 10;
         static int value_low = -3;

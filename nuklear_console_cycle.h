@@ -5,7 +5,7 @@
  * Data for Cycle widgets.
  */
 typedef struct nk_console_cycle_data {
-    const char* items_separated_by_separator; /** The items, separated by the separator. */
+    char* items; /** A copy of the items, separated by the separator. */
     int separator; /** The character separating each item. */
     int* selected; /** Pointer to the selected item index. */
     int selected_internal; /** Fallback storage when no selected pointer is given. */
@@ -23,7 +23,7 @@ extern "C" {
  *
  * @param parent The parent widget.
  * @param label The label displayed next to the value, or NULL to show only the value.
- * @param items_separated_by_separator The items, separated by @p separator. For example: "Low;Medium;High".
+ * @param items_separated_by_separator The items, separated by @p separator. For example: "Low;Medium;High". The string is copied.
  * @param separator The character separating each item.
  * @param selected Pointer to the index of the selected item. Clamped to the available items. May be NULL.
  *
@@ -58,12 +58,12 @@ extern "C" {
  */
 static const char* nk_console_cycle_item(nk_console_cycle_data* data, int index, int* length) {
     *length = 0;
-    if (data->items_separated_by_separator == NULL || index < 0 || index >= data->count) {
+    if (data->items == NULL || index < 0 || index >= data->count) {
         return NULL;
     }
 
     // Skip to the start of the item.
-    const char* item = data->items_separated_by_separator;
+    const char* item = data->items;
     for (int i = 0; i < index; i++) {
         while (*item != (char)data->separator) {
             item++;
@@ -93,6 +93,14 @@ static void nk_console_cycle_step(nk_console* cycle, int direction) {
 }
 
 /**
+ * Free the copy of the items.
+ */
+static void nk_console_cycle_event_destroyed(nk_console* cycle, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_string_set(&((nk_console_cycle_data*)cycle->data)->items, NULL, 0);
+}
+
+/**
  * Draw a triangle arrow around the given center, pointing right, or left when the size is negative.
  */
 static void nk_console_cycle_draw_arrow(struct nk_command_buffer* canvas, float x, float y, float size, struct nk_color color) {
@@ -105,15 +113,15 @@ NK_API nk_console* nk_console_cycle(nk_console* parent, const char* label, const
     if (data == NULL) return NULL;
     nk_zero(data, sizeof(nk_console_cycle_data));
 
-    data->items_separated_by_separator = items_separated_by_separator;
+    nk_console_string_set(&data->items, items_separated_by_separator, 0);
     data->separator = separator;
     data->selected = selected != NULL ? selected : &data->selected_internal;
 
     // Count the items.
-    if (items_separated_by_separator != NULL) {
+    if (data->items != NULL) {
         data->count = 1;
-        for (int i = 0; items_separated_by_separator[i] != 0; i++) {
-            if (items_separated_by_separator[i] == (char)separator) {
+        for (int i = 0; data->items[i] != 0; i++) {
+            if (data->items[i] == (char)separator) {
                 data->count++;
             }
         }
@@ -129,6 +137,7 @@ NK_API nk_console* nk_console_cycle(nk_console* parent, const char* label, const
     cycle->columns = label != NULL ? 2 : 1;
     cycle->render = nk_console_cycle_render;
     cycle->data = data;
+    nk_console_add_event(cycle, NK_CONSOLE_EVENT_DESTROYED, &nk_console_cycle_event_destroyed);
 
     return cycle;
 }
