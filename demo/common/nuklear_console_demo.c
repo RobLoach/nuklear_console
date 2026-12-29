@@ -125,6 +125,10 @@ static nk_bool checkbox4 = nk_false;
 static nk_bool checkbox5 = nk_false;
 static nk_bool checkbox6 = nk_true;
 
+// Toggle
+static nk_bool toggle1 = nk_true;
+static nk_bool toggle2 = nk_false;
+
 // Chart
 static const float chart_line_values[] = {0.1f, 0.5f, 0.3f, 0.9f, 0.4f, 0.7f, 0.2f, 0.8f};
 static const float chart_col_values[] = {0.6f, 0.3f, 0.8f, 0.1f, 0.5f, 0.9f, 0.4f, 0.7f};
@@ -326,11 +330,11 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
 }
 
 /**
- * Basics: labels, buttons, checkboxes, and radios.
+ * Basics: labels, buttons, checkboxes, toggles, and radios.
  */
 static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_image image) {
     struct nk_console* basics = nk_console_button(gallery, "Basics");
-    nk_console_set_tooltip(basics, "Labels, buttons, checkboxes, and radios.");
+    nk_console_set_tooltip(basics, "Labels, buttons, checkboxes, toggles, and radios.");
 
     struct nk_console* label_button = nk_console_button(basics, "Labels");
     {
@@ -393,6 +397,16 @@ static void nuklear_console_demo_basics(struct nk_console* gallery, struct nk_im
         nk_console_add_event_handler(checkbox_show_label, NK_CONSOLE_EVENT_CHANGED, &toggle_visibility, label_to_show, NULL);
 
         nk_console_demo_back(checkbox_button);
+    }
+
+    struct nk_console* toggle_button = nk_console_button(basics, "Toggles");
+    {
+        nk_console_toggle(toggle_button, "Toggle", &toggle1)
+            ->tooltip = "An on/off switch. Press A, left or right to change it.";
+        nk_console_toggle(toggle_button, "Disabled Toggle", &toggle2)
+            ->disabled = nk_true;
+
+        nk_console_demo_back(toggle_button);
     }
 
     struct nk_console* radios = nk_console_button(basics, "Radios");

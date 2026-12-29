@@ -336,6 +336,115 @@ int main() {
         assert(checkbox != NULL);
     }
 
+    // The switch is solid when on, and hollow when off, whatever the theme's colours, or whether it's focused or disabled.
+    for (int i = 0; i < 16; ++i) {
+        nk_bool on = i & 1;
+        nk_console* nav = nk_console_init(ctx);
+        nk_console_set_disabled(nk_console_toggle(nav, "Toggle", &on), (i & 2) != 0);
+        struct nk_style style = ctx->style;
+        struct nk_color window = i & 4 ? nk_rgb(240, 240, 240) : nk_rgb(45, 45, 45);
+        ctx->style.window.fixed_background = nk_style_item_color(window);
+        ctx->style.checkbox.normal = ctx->style.checkbox.hover = nk_style_item_color(i & 8 ? nk_rgb(100, 100, 100) : window);
+        ctx->style.checkbox.cursor_normal = ctx->style.checkbox.cursor_hover = nk_style_item_color(i & 8 ? window : nk_rgb(100, 100, 100));
+        nk_input_begin(ctx);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "toggle_colors", nk_rect(0, 0, 300, 400), 0);
+
+        // The knob is the only circle, drawn over the track.
+        struct nk_color track = window;
+        int knobs = 0;
+        const struct nk_command* cmd;
+        nk_foreach(cmd, ctx) {
+            if (cmd->type == NK_COMMAND_RECT_FILLED) {
+                track = ((const struct nk_command_rect_filled*)cmd)->color;
+            }
+            else if (cmd->type == NK_COMMAND_CIRCLE_FILLED) {
+                assert((track.r == window.r) == !on);
+                assert((((const struct nk_command_circle_filled*)cmd)->color.r == window.r) == on);
+                knobs++;
+            }
+        }
+        assert(knobs == 1);
+        ctx->style = style;
+        test_end_frame(ctx);
+        nk_console_free(nav);
+    }
+
+    // nk_console_toggle()
+    {
+        static nk_bool toggle_value = nk_true;
+        nk_console* toggle = nk_console_toggle(console, "Toggle", &toggle_value);
+        assert(toggle != NULL);
+        assert(toggle->type == NK_CONSOLE_TOGGLE);
+        assert(toggle->selectable == nk_true);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TOGGLE), "toggle") == 0);
+
+        nk_console* screen = nk_console_init(ctx);
+        nk_bool value = nk_false;
+        int changed = 0;
+        nk_console* widget = nk_console_toggle(screen, "Sound", &value);
+        nk_console* other = nk_console_button(screen, "Other");
+        assert(other != NULL);
+        nk_console_add_event_handler(widget, NK_CONSOLE_EVENT_CHANGED, test_event_counter, &changed, NULL);
+        test_render_frame(screen, NULL, NK_KEY_NONE);
+        assert(screen->activeWidget == widget);
+
+        // A toggles the value.
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        assert(value == nk_true);
+        assert(changed == 1);
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        assert(value == nk_false);
+        assert(changed == 2);
+
+        // Right turns it on, and left turns it off.
+        test_tap_key(screen, NK_KEY_RIGHT, nk_false);
+        assert(value == nk_true);
+        assert(changed == 3);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        assert(value == nk_false);
+        assert(changed == 4);
+
+        // Clicking the switch toggles it.
+        test_click(screen, 150, 35);
+        assert(screen->activeWidget == widget);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // Clicking elsewhere leaves it alone.
+        test_click(screen, 150, 700);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // Dragging onto it, like when scrolling by touch, doesn't toggle it.
+        test_mouse_frame(screen, 150, 700, nk_true);
+        test_mouse_frame(screen, 150, 35, nk_true);
+        test_mouse_frame(screen, 150, 35, nk_false);
+        assert(screen->activeWidget == widget);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // A disabled toggle ignores input.
+        nk_console_set_disabled(widget, nk_true);
+        nk_console_set_active_widget(widget);
+        test_tap_key(screen, NK_KEY_ENTER, nk_false);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        test_click(screen, 150, 35);
+        assert(value == nk_true);
+        assert(changed == 5);
+
+        // Enabled again, it can be navigated to and changed.
+        nk_console_set_disabled(widget, nk_false);
+        nk_console_set_active_widget(other);
+        test_tap_key(screen, NK_KEY_UP, nk_false);
+        assert(screen->activeWidget == widget);
+        test_tap_key(screen, NK_KEY_LEFT, nk_false);
+        assert(value == nk_false);
+        assert(changed == 6);
+
+        nk_console_free(screen);
+    }
+
     // nk_console_spacing()
     {
         nk_console_label(console, "Spacing:");
