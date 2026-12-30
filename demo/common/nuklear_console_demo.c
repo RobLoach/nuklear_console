@@ -65,6 +65,7 @@ static nk_rune options_jump_key = NK_CONSOLE_KEY_SPACE;
 static nk_rune options_fire_key = NK_CONSOLE_KEY_ENTER;
 static enum nk_buttons options_fire_mouse_button = NK_BUTTON_LEFT;
 static nk_bool options_invert_y = nk_false;
+static nk_bool options_wrap = nk_false;
 static float options_sensitivity = 1.0f;
 static int options_difficulty = 1;
 static nk_bool options_subtitles = nk_true;
@@ -220,6 +221,14 @@ void nk_console_demo_show_message(struct nk_console* button, void* user_data) {
     nk_console_show_message(button, message);
 }
 
+/**
+ * Event handler: Have Up and Down wrap around the ends of the menus.
+ */
+static void nk_console_demo_wrap_changed(struct nk_console* checkbox, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_set_wrap(checkbox, options_wrap);
+}
+
 void nk_console_demo_show_marquee_message(struct nk_console* button, void* user_data) {
     NK_UNUSED(user_data);
     nk_console_show_message(button, "This is a very long marquee message that scrolls across the screen because it is too wide to fit!");
@@ -309,6 +318,9 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
         "Press a key or mouse button to rebind.");
     nk_console_checkbox(controls, "Invert Y Axis", &options_invert_y);
     nk_console_property_float(controls, "Sensitivity", 0.1f, &options_sensitivity, 5.0f, 0.1f, 0.05f);
+    struct nk_console* wrap = nk_console_checkbox(controls, "Wrap Menus", &options_wrap);
+    nk_console_set_tooltip(wrap, "Up on the first widget moves to the last, and Down on the last to the first.");
+    nk_console_add_event(wrap, NK_CONSOLE_EVENT_CHANGED, &nk_console_demo_wrap_changed);
 
     struct nk_console* gameplay = nk_console_tab(tabs, "Gameplay");
     nk_console_radio(gameplay, "Easy", &options_difficulty);
