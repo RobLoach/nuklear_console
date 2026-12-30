@@ -46,6 +46,8 @@ int main() {
 
 Action Bars, Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
+Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
+
 ### Action Bars
 
 `nk_console_action_bar()` pins a row of buttons to the bottom of the window, while the rest of the menu scrolls above it. Down from the last widget moves into the bar, Left and Right move between its buttons, Up returns to where you were, and Start (`NK_CONSOLE_ACTION_BAR_BUTTON`) jumps straight to it.
@@ -55,8 +57,6 @@ nk_console* bar = nk_console_action_bar(settings);
 nk_console_button_onclick(bar, "Save", &save_settings);
 nk_console_button_onclick(bar, "Cancel", &nk_console_button_back);
 ```
-
-Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
 ### Context Menus
 
