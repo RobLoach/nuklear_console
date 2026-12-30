@@ -71,7 +71,7 @@ static TCL_Result nk_console_tcl_label(TCL* tcl, nk_console* widget) {
         return TCL_SetResult(tcl, "");
     }
 
-    // Like a combobox's item, the label may only be the start of its text.
+    // With nk_console_set_label_static(), the label may only be the start of its text.
     int length = (widget->label_length > 0) ? widget->label_length : nk_strlen(label);
     return TCL_SetResultFormat(tcl, "%.*s", length, label);
 }
