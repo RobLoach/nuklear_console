@@ -46,9 +46,11 @@ int main() {
 
 Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
+Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
+
 ### Context Menus
 
-`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, F10 on the keyboard, or right-clicks. Choosing an action triggers it and closes the menu, while Back returns to the widget.
+`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, F10 on the keyboard, or right-clicks. Choosing an action closes the menu and triggers it, while Back returns to the widget.
 
 ``` c
 nk_console* menu = nk_console_context_menu(widget);
@@ -57,8 +59,6 @@ nk_console_button_onclick(menu, "Delete", &on_delete);
 ```
 
 Use `nk_console_context_menu_get_target(action)` within a callback to get the widget the menu was opened from.
-
-Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
 ### Windows
 

@@ -10,8 +10,8 @@ extern "C" {
  *
  * The context menu is a list of actions that opens when the user presses NK_CONSOLE_CONTEXT_MENU_BUTTON on the
  * gamepad, NK_CONSOLE_KEY_CONTEXT_MENU on the keyboard, or right-clicks while @p widget is focused. Add actions to it
- * with the existing widget functions, like nk_console_button_onclick(). Choosing an action triggers its callback and
- * closes the menu, while Back closes it and returns focus to @p widget. The menu is freed along with @p widget.
+ * with the existing widget functions, like nk_console_button_onclick(). Choosing an action closes the menu
+ * and triggers its callback, while Back closes it and returns focus to @p widget. The menu is freed along with @p widget.
  *
  * @code
  * nk_console* menu = nk_console_context_menu(widget);

@@ -2403,19 +2403,18 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
         return;
     }
 
-    // Leaving a context menu returns focus to the widget it was opened from.
+    // Traverse up until we're not on a row or tree. Rows and trees can't act as
+    // active parents (their children render through the container, not directly),
+    // so keep skipping them and let target track the direct child of the
+    // destination, so focus lands on a navigable widget.
     nk_console* target = leaving_parent;
-    if (leaving_parent->type == NK_CONSOLE_CONTEXT_MENU) {
-        target = leaving_parent->parent;
+    while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
+        target = (target->parent != NULL) ? target->parent : top;
     }
-    else {
-        // Traverse up until we're not on a row or tree. Rows and trees can't act as
-        // active parents (their children render through the container, not directly),
-        // so keep skipping them and let target track the direct child of the
-        // destination, so focus lands on a navigable widget.
-        while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
-            target = (target->parent != NULL) ? target->parent : top;
-        }
+
+    // Leaving a context menu returns focus to the widget it was opened from.
+    if (target->type == NK_CONSOLE_CONTEXT_MENU) {
+        target = target->parent;
     }
 
     // Verify the destination, and find the target.

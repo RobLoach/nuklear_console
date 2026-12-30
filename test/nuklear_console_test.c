@@ -136,6 +136,16 @@ static void test_context_menu_delete(nk_console* action, void* user_data) {
     nk_console_free(target);
 }
 
+/**
+ * A context menu action that checks that the menu closed before the action was triggered.
+ */
+static void test_context_menu_closed(nk_console* action, void* user_data) {
+    nk_console* target = nk_console_context_menu_get_target(action);
+    assert(nk_console_active_parent(action) == target->parent);
+    assert(target->parent->activeWidget == target);
+    (*(int*)user_data)++;
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -3618,7 +3628,7 @@ int main() {
         test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
         assert(nk_console_active_parent(nav) == nav);
 
-        nk_console* rename = nk_console_button_onclick_handler(menu, "Rename", &test_event_counter, &renamed, NULL);
+        nk_console* rename = nk_console_button_onclick_handler(menu, "Rename", &test_context_menu_closed, &renamed, NULL);
         nk_console* delete_action = nk_console_button_onclick(menu, "Delete", &test_context_menu_delete);
         assert(nk_console_context_menu_get_target(rename) == item);
 
@@ -3639,7 +3649,7 @@ int main() {
         assert(nk_console_active_parent(nav) == nav);
         assert(nav->activeWidget == item);
 
-        // Choosing an action triggers it and closes the menu.
+        // Choosing an action closes the menu and triggers it.
         test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
         assert(nk_console_active_parent(nav) == menu);
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
@@ -3766,6 +3776,16 @@ int main() {
         test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
         assert(nk_console_active_parent(nav) == first->context_menu);
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // A Back button within the row closes the menu too.
+        nk_console* menu_back = nk_console_button_onclick(menu_row, "Back", &nk_console_button_back);
+        nk_console_button_back(menu_back, NULL);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+        nk_console_context_menu_open(first);
+        nk_console_button_back(menu_back, NULL);
         assert(nk_console_active_parent(nav) == nav);
         assert(nav->activeWidget == first);
 
