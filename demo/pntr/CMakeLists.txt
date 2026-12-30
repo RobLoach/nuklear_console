@@ -29,22 +29,18 @@ list(APPEND LIBRARIES nuklear_gamepad)
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/.cmake")
 find_package(pntr_app_starter)
 
-# Tests: each script in test/ drives the demo and compares it with the images in test/expected,
-# saving what's different to test/diff. They run from this directory, where the demo's
-# resources are. See demo/README.md for how to run them.
+# Tests: test/widgets.tcl drives the demo and compares it with the images in test/expected,
+# saving what's different to test/diff. It runs from this directory, where the demo's
+# resources are. See demo/README.md for how to run it.
 if (TCL AND NOT EMSCRIPTEN)
-    # The images include the Theme option, which needs nuklear_tinted's own submodule.
+    # The images use the demo's default theme, which needs nuklear_tinted's own submodule.
     if (NOT EXISTS ${PROJECT_SOURCE_DIR}/../../vendor/nuklear_tinted/vendor/tinted-c/include/tinted_types.h)
         message(FATAL_ERROR "The tests need every submodule: git submodule update --init --recursive")
     endif()
     enable_testing()
     file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/test/diff)
-    file(GLOB scripts ${PROJECT_SOURCE_DIR}/test/*.tcl)
-    foreach(script ${scripts})
-        get_filename_component(name ${script} NAME_WE)
-        add_test(NAME ${name}
-            COMMAND ${PROJECT_NAME}_tcl --script=${script}
-            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
-        )
-    endforeach()
+    add_test(NAME widgets
+        COMMAND ${PROJECT_NAME}_tcl --script=test/widgets.tcl
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    )
 endif()

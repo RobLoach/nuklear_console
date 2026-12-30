@@ -81,7 +81,7 @@ jobs:
       with:
         submodules: recursive
 
-    # The pntr demo, without a window, driven by the scripts in demo/pntr/test.
+    # The pntr demo, without a window, driven by demo/pntr/test/widgets.tcl.
     - name: Build
       working-directory: demo/pntr
       run: |
