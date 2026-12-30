@@ -825,7 +825,8 @@ static nk_console* nk_console_init_top(struct nk_context* context, nk_console_wi
 static struct nk_rect nk_console_render_nk_window(nk_console* console, const char* name, const char* title, struct nk_rect bounds, nk_uint flags);
 static int nk_console_tab_key_direction(nk_console* top);
 static nk_bool nk_console_switch(nk_console* widget, int direction);
-static nk_bool nk_console_up_down_repeated(nk_console_top_data* data);
+static int nk_console_up_down_direction(nk_console* top, nk_bool* repeated);
+static int nk_console_home_end_direction(const struct nk_input* input, nk_bool (*check)(const struct nk_input*, enum nk_keys));
 static nk_bool nk_console_move_focus(nk_console* widget, int direction, int steps);
 static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap);
 
@@ -1255,15 +1256,66 @@ static nk_bool nk_console_move_focus(nk_console* widget, int direction, int step
 }
 
 /**
- * Whether or not the Up/Down that's held, or released this frame, already repeated. Call this before updating the hold timers.
+ * Get the direction that Up/Down is moving in, repeating while it's held, and faster the longer that it is.
  *
- * Keys and buttons are pushed when released, so a push isn't fresh when the hold already repeated, which leaves the timers apart. The stick is
- * pushed right away, and again for every repeat.
+ * Call this once a frame, as it updates the hold timers.
+ *
+ * @param top The top-level console.
+ * @param repeated Set to whether the move is from holding Up/Down, or releasing them afterwards, rather than from a fresh push.
+ *
+ * @return -1 for up, 1 for down, or 0 when it isn't moving.
  *
  * @internal
  */
-static nk_bool nk_console_up_down_repeated(nk_console_top_data* data) {
-    return data->up_down_hold_timer != data->up_down_repeat_timer || data->axis_ud.hold_timer > 0;
+static int nk_console_up_down_direction(nk_console* top, nk_bool* repeated) {
+    nk_console_top_data* data = (nk_console_top_data*)top->data;
+
+    // Keys and buttons are pushed when released, so a push isn't fresh when the hold already repeated, which leaves the
+    // timers apart. The stick is pushed right away, and again for every repeat.
+    *repeated = data->up_down_hold_timer != data->up_down_repeat_timer || data->axis_ud.hold_timer > 0;
+
+    nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
+    nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
+    nk_bool repeat_fire = nk_false;
+    if (up_held || down_held) {
+        if (top->ctx->delta_time_seconds > 0) {
+            data->up_down_hold_timer += top->ctx->delta_time_seconds;
+            data->up_down_repeat_timer += top->ctx->delta_time_seconds;
+            // 0.5s initial delay, speeding up gradually to 0.045s.
+            float interval = NK_MAX(0.045f, 0.5f - data->up_down_hold_timer * 0.125f);
+            if (data->up_down_repeat_timer >= interval) {
+                repeat_fire = nk_true;
+                *repeated = nk_true;
+                data->up_down_repeat_timer -= interval;
+            }
+        }
+    }
+    else {
+        data->up_down_hold_timer = 0;
+        data->up_down_repeat_timer = 0;
+    }
+
+    if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && repeat_fire)) {
+        return -1;
+    }
+    return nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || repeat_fire ? 1 : 0;
+}
+
+/**
+ * Get which of Home or End is pushed. Backends send different keys for them, so this checks for all of those.
+ *
+ * @param input The input to check.
+ * @param check Either nk_input_is_key_pressed or nk_input_is_key_released.
+ *
+ * @return -1 for Home, 1 for End, or 0 for neither.
+ *
+ * @internal
+ */
+static int nk_console_home_end_direction(const struct nk_input* input, nk_bool (*check)(const struct nk_input*, enum nk_keys)) {
+    if (check(input, NK_KEY_TEXT_LINE_START) || check(input, NK_KEY_TEXT_START) || check(input, NK_KEY_SCROLL_START)) {
+        return -1;
+    }
+    return check(input, NK_KEY_TEXT_LINE_END) || check(input, NK_KEY_TEXT_END) || check(input, NK_KEY_SCROLL_END) ? 1 : 0;
 }
 
 /**
@@ -1289,41 +1341,18 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
     nk_console* top = nk_console_get_top(widget);
     nk_console_top_data* data = (nk_console_top_data*)top->data;
 
-    nk_bool up_down_repeated = nk_console_up_down_repeated(data);
-
-    // Handle hold-to-accelerate timers for up/down navigation.
-    nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
-    nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
-    nk_bool up_down_repeat_fire = nk_false;
-    if (up_held || down_held) {
-        if (top->ctx->delta_time_seconds > 0) {
-            data->up_down_hold_timer += top->ctx->delta_time_seconds;
-            data->up_down_repeat_timer += top->ctx->delta_time_seconds;
-            // 0.045s initial delay. Speeding up gradually
-            float interval = NK_MAX(0.045f, 0.5f - data->up_down_hold_timer * 0.125f);
-            if (data->up_down_repeat_timer >= interval) {
-                up_down_repeat_fire = nk_true;
-                data->up_down_repeat_timer -= interval;
-            }
-        }
-    }
-    else {
-        data->up_down_hold_timer = 0;
-        data->up_down_repeat_timer = 0;
-    }
+    nk_bool repeated = nk_false;
+    int up_down = nk_console_up_down_direction(top, &repeated);
 
     // Only process an active input once.
     if (data->input_processed == nk_false) {
         nk_bool lb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB);
         nk_bool rb_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RB);
-        nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP);
-        nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN);
 
         // Home/End/PageUp/PageDown are left to an active text edit, like the textedit widget or a property being typed into.
         const struct nk_input* input = &top->ctx->input;
         nk_bool editing = widget->type == NK_CONSOLE_TEXTEDIT_TEXT || (top->ctx->current != NULL && (top->ctx->current->edit.active || top->ctx->current->property.active));
-        nk_bool home = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_START) || nk_input_is_key_released(input, NK_KEY_TEXT_START));
-        nk_bool end = !editing && (nk_input_is_key_released(input, NK_KEY_SCROLL_END) || nk_input_is_key_released(input, NK_KEY_TEXT_END));
+        int home_end = editing ? 0 : nk_console_home_end_direction(input, nk_input_is_key_released);
         nk_bool page_up = !editing && nk_input_is_key_released(input, NK_KEY_SCROLL_UP);
         nk_bool page_down = !editing && nk_input_is_key_released(input, NK_KEY_SCROLL_DOWN);
 
@@ -1338,14 +1367,13 @@ NK_API void nk_console_check_up_down(nk_console* widget) {
             data->input_processed = nk_true;
         }
         // Up/Down, which only wrap around on a fresh push, rather than while held.
-        else if (up_pushed || down_pushed || up_down_repeat_fire) {
-            direction = up_pushed || (up_held && up_down_repeat_fire) ? -1 : 1;
-            nk_console_move_up_down(widget, direction, !up_down_repeat_fire && !up_down_repeated);
+        else if (up_down != 0) {
+            nk_console_move_up_down(widget, up_down, !repeated);
             data->input_processed = nk_true;
         }
         // Home/End
-        else if (home || end) {
-            nk_console_move_focus(widget, home ? -1 : 1, -1);
+        else if (home_end != 0) {
+            nk_console_move_focus(widget, home_end, -1);
             data->input_processed = nk_true;
         }
         // Back

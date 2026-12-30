@@ -2954,10 +2954,14 @@ int main() {
         test_tap_key(menu, NK_KEY_NONE, nk_false);
         assert(nk_window_find(ctx, "tap_test")->scrollbar.y == 0);
 
-        // Backends that only send the text keys for Home/End work too.
+        // Backends that only send the text or line keys for Home/End work too.
         test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
         assert(menu->activeWidget == items[39]);
         test_tap_key(menu, NK_KEY_TEXT_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
         assert(menu->activeWidget == items[0]);
 
         // Pages are 5 selectable widgets, stopping at the ends.
@@ -3054,7 +3058,7 @@ int main() {
         assert(text->type == NK_CONSOLE_TEXTEDIT_TEXT);
         nk_console_set_active_widget(text);
         test_tap_key(menu, NK_KEY_NONE, nk_false);
-        enum nk_keys text_keys[] = {NK_KEY_SCROLL_START, NK_KEY_TEXT_START, NK_KEY_SCROLL_END, NK_KEY_TEXT_END, NK_KEY_SCROLL_UP, NK_KEY_SCROLL_DOWN};
+        enum nk_keys text_keys[] = {NK_KEY_SCROLL_START, NK_KEY_TEXT_START, NK_KEY_TEXT_LINE_START, NK_KEY_SCROLL_END, NK_KEY_TEXT_END, NK_KEY_TEXT_LINE_END, NK_KEY_SCROLL_UP, NK_KEY_SCROLL_DOWN};
         for (size_t i = 0; i < sizeof(text_keys) / sizeof(text_keys[0]); i++) {
             test_tap_key(menu, text_keys[i], nk_false);
             assert(textedit->activeWidget == text);
@@ -3487,7 +3491,19 @@ int main() {
         test_tap_key(menu, NK_KEY_DOWN, nk_false);
         assert(menu->activeWidget == first);
 
+        // Home and End move through the list, whichever keys the backend sends for them.
         nk_console_set_active_widget(list_view);
+        nk_console_list_view_data* wrap_data = (nk_console_list_view_data*)list_view->data;
+        enum nk_keys home_keys[] = {NK_KEY_TEXT_LINE_START, NK_KEY_TEXT_START, NK_KEY_SCROLL_START};
+        enum nk_keys end_keys[] = {NK_KEY_TEXT_LINE_END, NK_KEY_TEXT_END, NK_KEY_SCROLL_END};
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, home_keys[i], nk_false);
+            assert(wrap_data->selected == 0);
+            test_tap_key(menu, end_keys[i], nk_false);
+            assert(wrap_data->selected == 1);
+            assert(menu->activeWidget == list_view);
+        }
+
         float saved_dt = ctx->delta_time_seconds;
         ctx->delta_time_seconds = 1.0f;
         nk_input_begin(ctx);
@@ -3511,7 +3527,12 @@ int main() {
         test_tap_key(menu, NK_KEY_NONE, nk_false);
         test_tap_key(menu, NK_KEY_UP, nk_false);
         assert(menu->activeWidget == text_view);
-        test_render_frame(menu, NULL, NK_KEY_TEXT_END);
+        nk_console_text_view_data* text_data = (nk_console_text_view_data*)text_view->data;
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(text_data->max_scroll > 0 && text_data->scroll_y == text_data->max_scroll);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
+        assert(text_data->scroll_y == 0);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
         assert(menu->activeWidget == text_view);
         test_tap_key(menu, NK_KEY_DOWN, nk_false);
         assert(menu->activeWidget == first);

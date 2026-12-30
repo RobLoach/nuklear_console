@@ -213,31 +213,12 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
 
     // Handle keyboard/gamepad navigation.
     if (is_active && !top_data->input_processed) {
-        // Hold-to-accelerate timers - mirrors nk_console_check_up_down.
-        nk_bool repeated = nk_console_up_down_repeated(top_data);
-        nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
-        nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
-        nk_bool repeat_fire = nk_false;
-        if (up_held || down_held) {
-            if (ctx->delta_time_seconds > 0) {
-                top_data->up_down_hold_timer += ctx->delta_time_seconds;
-                top_data->up_down_repeat_timer += ctx->delta_time_seconds;
-                float interval = NK_MAX(0.045f, 0.5f - top_data->up_down_hold_timer * 0.125f);
-                if (top_data->up_down_repeat_timer >= interval) {
-                    repeat_fire = nk_true;
-                    top_data->up_down_repeat_timer -= interval;
-                }
-            }
-        }
-        else {
-            top_data->up_down_hold_timer = 0;
-            top_data->up_down_repeat_timer = 0;
-        }
+        nk_bool repeated = nk_false;
+        int up_down = nk_console_up_down_direction(top, &repeated);
+        int home_end = nk_console_home_end_direction(&ctx->input, nk_input_is_key_pressed);
 
         // A page keeps one line of the previous page in view.
         nk_uint page_step = rows_visible > 1 ? (rows_visible - 1) * line_step : line_step;
-        nk_bool up_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && repeat_fire);
-        nk_bool down_pushed = nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && repeat_fire);
 
         // LB/RB page through the text, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
         if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
@@ -251,31 +232,31 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
             data->scroll_y = NK_MIN(data->max_scroll, data->scroll_y + page_step);
             top_data->input_processed = nk_true;
         }
-        else if (nk_input_is_key_pressed(&ctx->input, NK_KEY_TEXT_START)) {
+        else if (home_end < 0) {
             data->scroll_y = 0;
             top_data->input_processed = nk_true;
         }
-        else if (nk_input_is_key_pressed(&ctx->input, NK_KEY_TEXT_END)) {
+        else if (home_end > 0) {
             data->scroll_y = data->max_scroll;
             top_data->input_processed = nk_true;
         }
-        else if (up_pushed) {
+        else if (up_down < 0) {
             if (data->scroll_y > 0) {
                 data->scroll_y = data->scroll_y > line_step ? data->scroll_y - line_step : 0;
             }
             else {
                 // At the top: move focus to the previous sibling widget.
-                nk_console_move_up_down(widget, -1, !repeat_fire && !repeated);
+                nk_console_move_up_down(widget, -1, !repeated);
             }
             top_data->input_processed = nk_true;
         }
-        else if (down_pushed) {
+        else if (up_down > 0) {
             if (data->scroll_y < data->max_scroll) {
                 data->scroll_y = NK_MIN(data->max_scroll, data->scroll_y + line_step);
             }
             else {
                 // At the bottom: move focus to the next sibling widget.
-                nk_console_move_up_down(widget, 1, !repeat_fire && !repeated);
+                nk_console_move_up_down(widget, 1, !repeated);
             }
             top_data->input_processed = nk_true;
         }

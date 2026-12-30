@@ -383,26 +383,9 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
 
     // Handle keyboard/gamepad navigation.
     if (is_active && !top_data->input_processed) {
-        // Hold-to-accelerate timers - mirrors nk_console_check_up_down.
-        nk_bool repeated = nk_console_up_down_repeated(top_data);
-        nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
-        nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
-        nk_bool repeat_fire = nk_false;
-        if (up_held || down_held) {
-            if (top->ctx->delta_time_seconds > 0) {
-                top_data->up_down_hold_timer += top->ctx->delta_time_seconds;
-                top_data->up_down_repeat_timer += top->ctx->delta_time_seconds;
-                float interval = NK_MAX(0.045f, 0.5f - top_data->up_down_hold_timer * 0.125f);
-                if (top_data->up_down_repeat_timer >= interval) {
-                    repeat_fire = nk_true;
-                    top_data->up_down_repeat_timer -= interval;
-                }
-            }
-        }
-        else {
-            top_data->up_down_hold_timer = 0;
-            top_data->up_down_repeat_timer = 0;
-        }
+        nk_bool repeated = nk_false;
+        int up_down = nk_console_up_down_direction(top, &repeated);
+        int home_end = nk_console_home_end_direction(&top->ctx->input, nk_input_is_key_pressed);
 
         // LB/RB page through the list, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
         if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
@@ -428,13 +411,13 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             top_data->input_processed = nk_true;
         }
-        else if (nk_input_is_key_pressed(&top->ctx->input, NK_KEY_TEXT_START)) {
+        else if (home_end < 0) {
             data->selected = nk_console_list_view_nth_match(widget, data, 0, filter);
             sel_disp = 0;
             nk_console_list_view_apply_scroll(data, 0);
             top_data->input_processed = nk_true;
         }
-        else if (nk_input_is_key_pressed(&top->ctx->input, NK_KEY_TEXT_END)) {
+        else if (home_end > 0) {
             if (display_count > 0) {
                 sel_disp = display_count - 1;
                 data->selected = nk_console_list_view_nth_match(widget, data, sel_disp, filter);
@@ -442,7 +425,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             top_data->input_processed = nk_true;
         }
-        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_UP) || (up_held && repeat_fire)) {
+        else if (up_down < 0) {
             if (sel_disp > 0) {
                 // Find the previous matching item.
                 nk_uint new_disp = sel_disp - 1;
@@ -454,11 +437,11 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             else {
                 // At top: move focus to the previous sibling widget.
-                nk_console_move_up_down(widget, -1, !repeat_fire && !repeated);
+                nk_console_move_up_down(widget, -1, !repeated);
             }
             top_data->input_processed = nk_true;
         }
-        else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_DOWN) || (down_held && repeat_fire)) {
+        else if (up_down > 0) {
             if (display_count > 0 && sel_disp < display_count - 1) {
                 nk_uint new_disp = sel_disp + 1;
                 data->selected = nk_console_list_view_nth_match(widget, data, new_disp, filter);
@@ -468,7 +451,7 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
             }
             else {
                 // At bottom: move focus to the next sibling widget.
-                nk_console_move_up_down(widget, 1, !repeat_fire && !repeated);
+                nk_console_move_up_down(widget, 1, !repeated);
             }
             top_data->input_processed = nk_true;
         }
