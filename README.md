@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -91,6 +91,20 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 ```
 
 `nk_console_theme_tinted8()` does the same for Tinted8 schemes, applying their own UI colors.
+
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Previous / next widget | Up / Down | D-Pad Up / Down, Left Stick |
+| Change a value, or move within a row | Left / Right | D-Pad Left / Right, Left Stick |
+| Move by 5 widgets | Page Up / Page Down, Shift+Up / Shift+Down | LB / RB |
+| First / last widget | Home / End | |
+| Switch tabs or windows | Ctrl+Tab / Ctrl+Shift+Tab, Shift+Down / Shift+Up | RB / LB |
+| Select | Enter | A |
+| Back | Escape | B |
+
+Movement skips disabled and hidden widgets. LB/RB (Shift+Up/Shift+Down) only move by 5 widgets when there are no tabs or other windows to switch to. A focused List View, Text View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
 
 ## API
 
@@ -145,6 +159,8 @@ nk_console* nk_console_slider_float(nk_console* parent, const char* label, float
 nk_console* nk_console_spacing(nk_console* parent, int cols);
 nk_console* nk_console_tabs(nk_console* parent);
 nk_console* nk_console_tab(nk_console* tabs, const char* label);
+nk_console* nk_console_text_view(nk_console* parent, const char* text, int rows_visible);
+void nk_console_text_view_set_text(nk_console* text_view, const char* text);
 nk_console* nk_console_textedit(nk_console* parent, const char* label, char* buffer, int buffer_size);
 nk_console* nk_console_textedit_action(nk_console* parent, const char* label, char* buffer, int buffer_size);
 nk_console* nk_console_textedit_masked(nk_console* parent, const char* label, char* buffer, int buffer_size);
@@ -175,6 +191,8 @@ nk_console* nk_console_active_parent(nk_console* console);
 nk_console* nk_console_get_active_widget(nk_console* widget);
 nk_console* nk_console_get_focused(nk_console* console);
 void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads);
+void nk_console_set_wrap(nk_console* console, nk_bool wrap);
+nk_bool nk_console_get_wrap(nk_console* console);
 void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 void nk_console_set_user_data(nk_console* console, void* user_data);
 void* nk_console_user_data(nk_console* console);

@@ -1778,6 +1778,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LABEL), "label") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TEXT_VIEW), "text_view") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
@@ -2931,6 +2932,148 @@ int main() {
 
         nk_console_free(nav);
     }
+    // Home/End/PageUp/PageDown move through a menu, skipping disabled widgets.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled First"), nk_true);
+        nk_console* items[40];
+        for (int i = 0; i < 40; i++) {
+            items[i] = nk_console_button(menu, "Item");
+        }
+        nk_console_set_disabled(items[3], nk_true);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled Last"), nk_true);
+        nk_console_set_active_widget(items[5]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
+        test_tap_key(menu, NK_KEY_SCROLL_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y == 0);
+
+        // Backends that only send the text or line keys for Home/End work too.
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // Pages are 5 selectable widgets, stopping at the ends.
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[6]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        nk_console_set_active_widget(items[37]);
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+
+        // Wrapping is off by default.
+        assert(nk_console_get_wrap(menu) == nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[0]);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // With wrapping, Up on the first goes to the last, and Down on the last goes to the first.
+        nk_console_set_wrap(items[0], nk_true);
+        assert(nk_console_get_wrap(menu) == nk_true);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[1]);
+
+        // Wrapping applies to the other windows too.
+        nk_console* popup = nk_console_window(menu, "Popup", nk_rect(0, 0, 200, 200), NK_WINDOW_TITLE);
+        nk_console* popup_first = nk_console_button(popup, "First");
+        nk_console* popup_last = nk_console_button(popup, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(popup->activeWidget == popup_last);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(popup->activeWidget == popup_first);
+        nk_console_free(popup);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        nk_console_set_active_widget(items[1]);
+
+        // Holding Up stops at the first, without wrapping when it's released.
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+            assert(menu->activeWidget == items[0]);
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+        }
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(menu->activeWidget == items[0]);
+
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Holding the stick wraps when it's first pushed, but not when it repeats.
+        nk_console_set_gamepads(menu, &gamepads);
+        nk_bool saved_available = gamepads.gamepads[0].available;
+        gamepads.gamepads[0].available = nk_true;
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, -1.0f);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[1]);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+            assert(menu->activeWidget == items[0]);
+        }
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, 0.0f);
+        gamepads.gamepads[0].available = saved_available;
+        nk_console_set_gamepads(menu, NULL);
+        #endif
+
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_set_active_widget(items[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
+        // Home/End/PageUp/PageDown are left to a focused text edit.
+        static char text_buffer[64] = "Hello";
+        nk_console* textedit = nk_console_textedit(menu, "Text", text_buffer, (int)sizeof(text_buffer));
+        nk_console_textedit_button_main_click(textedit, NULL);
+        nk_console* text = textedit->children[0];
+        assert(text->type == NK_CONSOLE_TEXTEDIT_TEXT);
+        nk_console_set_active_widget(text);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        enum nk_keys text_keys[] = {NK_KEY_SCROLL_START, NK_KEY_TEXT_START, NK_KEY_TEXT_LINE_START, NK_KEY_SCROLL_END, NK_KEY_TEXT_END, NK_KEY_TEXT_LINE_END, NK_KEY_SCROLL_UP, NK_KEY_SCROLL_DOWN};
+        for (size_t i = 0; i < sizeof(text_keys) / sizeof(text_keys[0]); i++) {
+            test_tap_key(menu, text_keys[i], nk_false);
+            assert(textedit->activeWidget == text);
+            assert(nk_console_active_parent(menu) == textedit);
+        }
+        assert(strcmp(text_buffer, "Hello") == 0);
+
+        // Once out of the text edit, Home moves again.
+        nk_console_set_active_widget(textedit->children[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(textedit->activeWidget == text);
+
+        nk_console_free(menu);
+    }
 
     // A button can free itself from its own click handler while rendering.
     {
@@ -3173,6 +3316,258 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_text_view()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* above = nk_console_button(nav, "Above");
+        nk_console* text_view = nk_console_text_view(nav, "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\n\nLine 10\r\nLine 11\nLine 12\n", 3);
+        nk_console* below = nk_console_button(nav, "Below");
+        assert(text_view != NULL);
+        assert(text_view->type == NK_CONSOLE_TEXT_VIEW);
+        assert(nk_console_selectable(text_view));
+        nk_console_text_view_data* tv_data = (nk_console_text_view_data*)text_view->data;
+
+        // Twelve lines don't fit in three, so it can scroll.
+        nk_console_set_active_widget(text_view);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(tv_data->scroll_y == 0);
+        assert(tv_data->max_scroll > 0);
+
+        // Up at the top leaves for the previous widget, and Down comes back without scrolling.
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == above);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == text_view);
+        assert(tv_data->scroll_y == 0);
+
+        // Down and Up scroll a line at a time while focused.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == text_view);
+        nk_uint line_step = tv_data->scroll_y;
+        assert(line_step > 0);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(tv_data->scroll_y == line_step * 2);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(tv_data->scroll_y == line_step);
+        assert(nav->activeWidget == text_view);
+
+        // Left and Right leave for the previous and next widgets, without scrolling.
+        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        assert(nav->activeWidget == above);
+        nk_console_set_active_widget(text_view);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
+        assert(nav->activeWidget == below);
+        nk_console_set_active_widget(text_view);
+        assert(tv_data->scroll_y == line_step);
+
+        // Home and End jump to the top and bottom.
+        test_render_frame(nav, NULL, NK_KEY_TEXT_END);
+        assert(tv_data->scroll_y == tv_data->max_scroll);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(tv_data->scroll_y == tv_data->max_scroll);
+
+        // Down at the bottom leaves for the next widget, and Up comes back without scrolling.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        test_tap_key(nav, NK_KEY_UP, nk_false);
+        assert(nav->activeWidget == text_view);
+        assert(tv_data->scroll_y == tv_data->max_scroll);
+        test_render_frame(nav, NULL, NK_KEY_TEXT_START);
+        assert(tv_data->scroll_y == 0);
+
+        // LB/RB (Shift+Up/Down) and Page Up/Down scroll a page, keeping one line in view.
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(tv_data->scroll_y == line_step * 2);
+        assert(nav->activeWidget == text_view);
+        test_render_frame(nav, NULL, NK_KEY_SCROLL_DOWN);
+        assert(tv_data->scroll_y == line_step * 4);
+        test_tap_key(nav, NK_KEY_UP, nk_true);
+        assert(tv_data->scroll_y == line_step * 2);
+        test_render_frame(nav, NULL, NK_KEY_SCROLL_UP);
+        assert(tv_data->scroll_y == 0);
+
+        // Long paragraphs are word-wrapped into more lines than fit.
+        static const char* long_text = "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.";
+        nk_console_text_view_set_text(text_view, long_text);
+        assert(tv_data->scroll_y == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(tv_data->max_scroll > 0);
+
+        // Wrapping breaks at the last space that fits, or mid-word when a word doesn't fit.
+        const struct nk_user_font* font = ctx->style.font;
+        float word_width = font->width(font->userdata, font->height, "quick", 5);
+        int consumed = 0;
+        assert(nk_console_text_view_wrap(font, "quick brown", 11, word_width * 1.5f, &consumed) == 5);
+        assert(consumed == 6);
+        assert(nk_console_text_view_wrap(font, "quick brown", 11, word_width, &consumed) == 5);
+        assert(consumed == 6);
+        assert(nk_console_text_view_wrap(font, "the quick brown", 15, word_width * 1.9f, &consumed) == 9);
+        assert(consumed == 10);
+        assert(nk_console_text_view_wrap(font, "quick", 5, word_width * 0.5f, &consumed) < 5);
+        assert(consumed > 0 && consumed < 5);
+        assert(nk_console_text_view_wrap(font, "quick", 5, 0.0f, &consumed) == 1);
+        assert(consumed == 1);
+        assert(nk_console_text_view_wrap(font, "quick", 5, word_width * 2.0f, &consumed) == 5);
+        assert(consumed == 5);
+
+        // The text is copied, so the string can be reused.
+        char short_text[] = "Short";
+        nk_console_text_view_set_text(text_view, short_text);
+        short_text[0] = 'x';
+        assert(strcmp(tv_data->text, "Short") == 0);
+
+        // Text that fits doesn't scroll, so Down moves straight on.
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(tv_data->max_scroll == 0);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nav->activeWidget == below);
+        assert(tv_data->scroll_y == 0);
+
+        // NULL text renders nothing.
+        nk_console_text_view_set_text(text_view, NULL);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(tv_data->max_scroll == 0);
+
+        // Filling the remaining height shows at least one line.
+        nk_console* fill = nk_console_text_view(nav, long_text, 0);
+        assert(((nk_console_text_view_data*)fill->data)->rows_visible == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Freeing the focused text view moves focus to its neighbour.
+        nk_console_set_active_widget(text_view);
+        int before = (int)cvector_size(nav->children);
+        nk_console_free(text_view);
+        assert((int)cvector_size(nav->children) == before - 1);
+        assert(nav->activeWidget == below);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
+    // A text view that is scrolled out of the window doesn't take focus from the mouse.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* text_view = nk_console_text_view(nav, "Text", 3);
+        for (int i = 0; i < 80; i++) {
+            nk_console_label(nav, "Label");
+        }
+        nk_console* last = nk_console_button(nav, "Last");
+        nk_console_set_active_widget(last);
+        nk_console_set_active_parent(nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        for (int i = 0; i < 2; i++) {
+            nk_input_begin(ctx);
+            nk_input_motion(ctx, 100, 60 + i);
+            nk_input_end(ctx);
+            nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            assert(nk_window_find(ctx, "masked_test")->scrollbar.y > 0);
+            test_end_frame(ctx);
+        }
+        assert(nav->activeWidget == last);
+
+        // It does when the mouse moves over it.
+        nk_console_set_active_widget(text_view);
+        nk_console_set_active_parent(nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(last);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 100, 60);
+        nk_input_end(ctx);
+        nk_console_render_window(nav, "masked_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(nav->activeWidget == text_view);
+        nk_console_free(nav);
+    }
+
+    // Wrapping applies at the ends of a list view, but not while Down is held.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* list_view = nk_console_list_view(menu, "wrap_list", 3, 2, &list_view_get_label);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == list_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+
+        // Home and End move through the list, whichever keys the backend sends for them.
+        nk_console_set_active_widget(list_view);
+        nk_console_list_view_data* wrap_data = (nk_console_list_view_data*)list_view->data;
+        enum nk_keys home_keys[] = {NK_KEY_TEXT_LINE_START, NK_KEY_TEXT_START, NK_KEY_SCROLL_START};
+        enum nk_keys end_keys[] = {NK_KEY_TEXT_LINE_END, NK_KEY_TEXT_END, NK_KEY_SCROLL_END};
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, home_keys[i], nk_false);
+            assert(wrap_data->selected == 0);
+            test_tap_key(menu, end_keys[i], nk_false);
+            assert(wrap_data->selected == 1);
+            assert(menu->activeWidget == list_view);
+        }
+
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+        }
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == list_view);
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_free(menu);
+    }
+
+    // Up and Down wrap out of a text view, from the top and bottom of its text.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* text_view = nk_console_text_view(menu, "One\nTwo\nThree", 2);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == text_view);
+        nk_console_text_view_data* text_data = (nk_console_text_view_data*)text_view->data;
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(text_data->max_scroll > 0 && text_data->scroll_y == text_data->max_scroll);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
+        assert(text_data->scroll_y == 0);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(menu->activeWidget == text_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+        nk_console_free(menu);
+    }
+
+    // Home/End are left to a property that's being typed into.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        int property_value = 5;
+        nk_console* property = nk_console_property_int(menu, NULL, 0, &property_value, 10, 1, 1);
+        nk_console* last = nk_console_button(menu, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        struct nk_window* win = nk_window_find(ctx, "tap_test");
+        win->flags &= ~(nk_flags)NK_WINDOW_ROM; // Left behind by the window freed between frames above.
+        for (int x = 240; x < 280 && !win->property.active; x += 4) {
+            test_click(menu, x, 40);
+        }
+        assert(win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == property);
+        assert(win->property.active);
+
+        // Once done typing, End moves again.
+        test_tap_key(menu, NK_KEY_ENTER, nk_false);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(!win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == last);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(menu);
+    }
+
     // nk_console_window()
     {
         nk_console* nav = nk_console_init(ctx);
@@ -3293,6 +3688,25 @@ int main() {
             assert(nk_console_focused_window(nav) == window);
             assert(nk_console_tabs_selected_index(window_tabs) == 0);
         }
+
+        // Text views keep LB/RB too, while Ctrl+Tab switches windows.
+        nk_console* text = nk_console_text_view(empty, "One\nTwo\nThree\nFour\nFive\nSix", 2);
+        nk_console_window_set_bounds(empty, nk_rect(0, 0, 200, 300));
+        nk_console_set_active_widget(text);
+        nk_console_window_focus(empty);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        assert(nk_console_focused_window(nav) == empty);
+
+        // Paging past the end stays in the text view.
+        nk_console_text_view_data* text_data = (nk_console_text_view_data*)text->data;
+        for (int i = 0; i < 8; i++) {
+            test_tap_key(nav, NK_KEY_DOWN, nk_true);
+        }
+        assert(text_data->scroll_y > 0 && text_data->scroll_y == text_data->max_scroll);
+        assert(nk_console_focused_window(nav) == empty);
+        test_tap_ctrl_tab(nav, nk_true);
+        assert(nk_console_focused_window(nav) == window);
 
         // List views page with LB/RB, and Ctrl+Tab switches windows.
         nk_console* list = nk_console_list_view(empty, "List", 2, 5, list_view_get_label);

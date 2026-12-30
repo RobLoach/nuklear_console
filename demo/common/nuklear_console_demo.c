@@ -66,6 +66,7 @@ static nk_rune options_jump_key = NK_CONSOLE_KEY_SPACE;
 static nk_rune options_fire_key = NK_CONSOLE_KEY_ENTER;
 static enum nk_buttons options_fire_mouse_button = NK_BUTTON_LEFT;
 static nk_bool options_invert_y = nk_false;
+static nk_bool options_wrap = nk_false;
 static float options_sensitivity = 1.0f;
 static int options_difficulty = 1;
 static nk_bool options_subtitles = nk_true;
@@ -221,6 +222,14 @@ void nk_console_demo_show_message(struct nk_console* button, void* user_data) {
     nk_console_show_message(button, message);
 }
 
+/**
+ * Event handler: Have Up and Down wrap around the ends of the menus.
+ */
+static void nk_console_demo_wrap_changed(struct nk_console* checkbox, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_set_wrap(checkbox, options_wrap);
+}
+
 void nk_console_demo_show_marquee_message(struct nk_console* button, void* user_data) {
     NK_UNUSED(user_data);
     nk_console_show_message(button, "This is a very long marquee message that scrolls across the screen because it is too wide to fit!");
@@ -310,6 +319,9 @@ static void nuklear_console_demo_options(struct nk_console* parent) {
         "Press a key or mouse button to rebind.");
     nk_console_checkbox(controls, "Invert Y Axis", &options_invert_y);
     nk_console_property_float(controls, "Sensitivity", 0.1f, &options_sensitivity, 5.0f, 0.1f, 0.05f);
+    struct nk_console* wrap = nk_console_checkbox(controls, "Wrap Menus", &options_wrap);
+    nk_console_set_tooltip(wrap, "Up on the first widget moves to the last, and Down on the last to the first.");
+    nk_console_add_event(wrap, NK_CONSOLE_EVENT_CHANGED, &nk_console_demo_wrap_changed);
 
     struct nk_console* gameplay = nk_console_tab(tabs, "Gameplay");
     nk_console_radio(gameplay, "Easy", &options_difficulty);
@@ -734,6 +746,23 @@ static void nuklear_console_demo_data(struct nk_console* gallery, struct nk_imag
         struct nk_console* list_view = nk_console_list_view(list_view_button, "The List View", 0, NK_CONSOLE_DEMO_LIST_VIEW_COUNT, &list_view_event_get_label);
         nk_console_add_event(list_view, NK_CONSOLE_EVENT_CLICKED, &nk_console_demo_list_view_item_clicked);
         nk_console_list_view_set_searchable(list_view, nk_true);
+    }
+
+    struct nk_console* text_view_button = nk_console_button(data, "Text View");
+    {
+        nk_console_label(text_view_button, "License");
+        nk_console_text_view(text_view_button,
+                             "The MIT License (MIT)\n"
+                             "\n"
+                             "Copyright (c) 2026 Rob Loach\n"
+                             "\n"
+                             "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n"
+                             "\n"
+                             "The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n"
+                             "\n"
+                             "THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n",
+                             6);
+        nk_console_demo_back(text_view_button);
     }
 
     struct nk_console* images = nk_console_button(data, "Images");
