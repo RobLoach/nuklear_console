@@ -2658,7 +2658,7 @@ int main() {
         nk_console_set_active_parent(screen);
         nk_console_confirm_show(confirm);
         test_render_frame(nav, NULL, NK_KEY_NONE);
-        test_tap_key(nav, NK_KEY_LEFT, nk_false);
+        test_tap_key(nav, NK_KEY_RIGHT, nk_false);
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         assert(nk_console_active_parent(nav) == nav);
         assert(cvector_size(nav->children) == 0);
@@ -2691,7 +2691,7 @@ int main() {
         assert(nk_console_active_parent(dlg) == confirm);
         test_render_frame(dlg, NULL, NK_KEY_NONE);
         assert(nk_console_is_active_widget(confirm_data->no->parent));
-        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 1);
+        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 0);
 
         // No returns to the button that showed it.
         test_tap_key(dlg, NK_KEY_ENTER, nk_false);
@@ -2699,10 +2699,10 @@ int main() {
         assert(nk_console_active_parent(dlg) == dlg);
         assert(dlg->activeWidget == quit);
 
-        // Moving left to Yes and choosing it.
+        // Moving right to Yes and choosing it.
         test_tap_key(dlg, NK_KEY_ENTER, nk_false);
         assert(nk_console_active_parent(dlg) == confirm);
-        test_tap_key(dlg, NK_KEY_LEFT, nk_false);
+        test_tap_key(dlg, NK_KEY_RIGHT, nk_false);
         test_tap_key(dlg, NK_KEY_ENTER, nk_false);
         assert(counts[0] == 1 && counts[1] == 1);
         assert(nk_console_active_parent(dlg) == dlg);
@@ -2711,7 +2711,7 @@ int main() {
         // Showing it again focuses No once more, and Back acts as No.
         test_tap_key(dlg, NK_KEY_ENTER, nk_false);
         assert(nk_console_active_parent(dlg) == confirm);
-        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 1);
+        assert(((nk_console_row_data*)confirm_data->no->parent->data)->activeChild == 0);
         test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
         assert(counts[0] == 1 && counts[1] == 2);
         assert(nk_console_active_parent(dlg) == dlg);
@@ -2756,7 +2756,6 @@ int main() {
         test_tap_key(dlg, NK_CONSOLE_KEY_BACK, nk_false);
         assert(nk_console_active_parent(dlg) == dlg);
 
-        // Showing a dialog again from one shown on top of it only asks once.
         // The question follows the dialog's label, which can be added, changed or cleared before showing it.
         nk_console* asks = nk_console_confirm(dlg, NULL, NULL, NULL, NULL, NULL, NULL);
         nk_console* question = ((nk_console_confirm_data*)asks->data)->question;
@@ -2780,6 +2779,7 @@ int main() {
         nk_console_free(asks);
         nk_console_set_active_parent(dlg);
 
+        // Showing a dialog again from one shown on top of it only asks once.
         nk_console* second = nk_console_confirm(dlg, "Second?", NULL, NULL, NULL, NULL, NULL);
         nk_console_confirm_show(confirm);
         nk_console_confirm_show(second);

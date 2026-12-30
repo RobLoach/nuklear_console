@@ -20,7 +20,7 @@ extern "C" {
  * Create a Confirm dialog, which asks the user a Yes or No question, like "Quit game?".
  *
  * The dialog isn't displayed in @p parent. Instead, nk_console_confirm_show() makes it the active parent, showing the
- * text along with a row of Yes and No buttons, with No focused. Choosing either button, or pressing Back, closes the
+ * text along with a row of No and Yes buttons, with No focused. Choosing either button, or pressing Back, closes the
  * dialog and returns focus to the widget that was focused when it was shown. Back acts as No.
  *
  * To ask about something else, like "Delete Slot 2?", change the question with nk_console_set_label() before showing it.
@@ -206,10 +206,10 @@ NK_API nk_console* nk_console_confirm(nk_console* parent, const char* text, cons
     data->question = nk_console_label(confirm, NULL);
     nk_console_confirm_update_question(confirm);
 
-    // The Yes and No buttons. The dialog closes before the user's callbacks are invoked.
+    // The No and Yes buttons, with No on the left. The dialog closes before the user's callbacks are invoked.
     nk_console* row = nk_console_row_begin(confirm);
-    data->yes = nk_console_button_onclick(row, yes_label != NULL ? yes_label : "Yes", &nk_console_confirm_button_click);
     data->no = nk_console_button_onclick(row, no_label != NULL ? no_label : "No", &nk_console_confirm_button_click);
+    data->yes = nk_console_button_onclick(row, yes_label != NULL ? yes_label : "Yes", &nk_console_confirm_button_click);
     if (on_yes != NULL) {
         nk_console_add_event_handler(data->yes, NK_CONSOLE_EVENT_CLICKED, on_yes, user_data, NULL);
     }
