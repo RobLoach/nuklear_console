@@ -92,6 +92,20 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 
 `nk_console_theme_tinted8()` does the same for Tinted8 schemes, applying their own UI colors.
 
+## Controls
+
+| Action | Keyboard | Gamepad |
+| --- | --- | --- |
+| Previous / next widget | Up / Down | D-Pad Up / Down, Left Stick |
+| Change a value, or move within a row | Left / Right | D-Pad Left / Right, Left Stick |
+| Move by 5 widgets | Page Up / Page Down, Shift+Up / Shift+Down | LB / RB |
+| First / last widget | Home / End | |
+| Switch tabs or windows | Ctrl+Tab / Ctrl+Shift+Tab, Shift+Down / Shift+Up | RB / LB |
+| Select | Enter | A |
+| Back | Escape | B |
+
+Movement skips disabled and hidden widgets. LB/RB (Shift+Up/Shift+Down) only move by 5 widgets when there are no tabs or other windows to switch to. A focused List View, Text View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
+
 ## API
 
 See the [API Reference](https://github.com/RobLoach/nuklear_console/wiki) for how to use nuklear_console in your application.
@@ -177,6 +191,8 @@ nk_console* nk_console_active_parent(nk_console* console);
 nk_console* nk_console_get_active_widget(nk_console* widget);
 nk_console* nk_console_get_focused(nk_console* console);
 void nk_console_set_gamepads(nk_console* console, struct nk_gamepads* gamepads);
+void nk_console_set_wrap(nk_console* console, nk_bool wrap);
+nk_bool nk_console_get_wrap(nk_console* console);
 void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
 void nk_console_set_user_data(nk_console* console, void* user_data);
 void* nk_console_user_data(nk_console* console);

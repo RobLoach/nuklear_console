@@ -2932,6 +2932,148 @@ int main() {
 
         nk_console_free(nav);
     }
+    // Home/End/PageUp/PageDown move through a menu, skipping disabled widgets.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled First"), nk_true);
+        nk_console* items[40];
+        for (int i = 0; i < 40; i++) {
+            items[i] = nk_console_button(menu, "Item");
+        }
+        nk_console_set_disabled(items[3], nk_true);
+        nk_console_set_disabled(nk_console_button(menu, "Disabled Last"), nk_true);
+        nk_console_set_active_widget(items[5]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
+        test_tap_key(menu, NK_KEY_SCROLL_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y == 0);
+
+        // Backends that only send the text or line keys for Home/End work too.
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // Pages are 5 selectable widgets, stopping at the ends.
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[6]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_SCROLL_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+        nk_console_set_active_widget(items[37]);
+        test_tap_key(menu, NK_KEY_SCROLL_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+
+        // Wrapping is off by default.
+        assert(nk_console_get_wrap(menu) == nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[0]);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[0]);
+
+        // With wrapping, Up on the first goes to the last, and Down on the last goes to the first.
+        nk_console_set_wrap(items[0], nk_true);
+        assert(nk_console_get_wrap(menu) == nk_true);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == items[39]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(nk_window_find(ctx, "tap_test")->scrollbar.y > 0);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[0]);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == items[1]);
+
+        // Wrapping applies to the other windows too.
+        nk_console* popup = nk_console_window(menu, "Popup", nk_rect(0, 0, 200, 200), NK_WINDOW_TITLE);
+        nk_console* popup_first = nk_console_button(popup, "First");
+        nk_console* popup_last = nk_console_button(popup, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(popup->activeWidget == popup_last);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(popup->activeWidget == popup_first);
+        nk_console_free(popup);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        nk_console_set_active_widget(items[1]);
+
+        // Holding Up stops at the first, without wrapping when it's released.
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+            test_end_frame(ctx);
+            assert(menu->activeWidget == items[0]);
+            nk_input_begin(ctx);
+            nk_input_end(ctx);
+        }
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_UP, nk_false);
+        nk_input_end(ctx);
+        nk_console_render_window(menu, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+        test_end_frame(ctx);
+        assert(menu->activeWidget == items[0]);
+
+        #ifndef NK_CONSOLE_NO_GAMEPAD
+        // Holding the stick wraps when it's first pushed, but not when it repeats.
+        nk_console_set_gamepads(menu, &gamepads);
+        nk_bool saved_available = gamepads.gamepads[0].available;
+        gamepads.gamepads[0].available = nk_true;
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, -1.0f);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(menu->activeWidget == items[39]);
+        nk_console_set_active_widget(items[1]);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+            assert(menu->activeWidget == items[0]);
+        }
+        nk_gamepad_axis(&gamepads, 0, NK_GAMEPAD_AXIS_LEFT_Y, 0.0f);
+        gamepads.gamepads[0].available = saved_available;
+        nk_console_set_gamepads(menu, NULL);
+        #endif
+
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_set_active_widget(items[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+
+        // Home/End/PageUp/PageDown are left to a focused text edit.
+        static char text_buffer[64] = "Hello";
+        nk_console* textedit = nk_console_textedit(menu, "Text", text_buffer, (int)sizeof(text_buffer));
+        nk_console_textedit_button_main_click(textedit, NULL);
+        nk_console* text = textedit->children[0];
+        assert(text->type == NK_CONSOLE_TEXTEDIT_TEXT);
+        nk_console_set_active_widget(text);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        enum nk_keys text_keys[] = {NK_KEY_SCROLL_START, NK_KEY_TEXT_START, NK_KEY_TEXT_LINE_START, NK_KEY_SCROLL_END, NK_KEY_TEXT_END, NK_KEY_TEXT_LINE_END, NK_KEY_SCROLL_UP, NK_KEY_SCROLL_DOWN};
+        for (size_t i = 0; i < sizeof(text_keys) / sizeof(text_keys[0]); i++) {
+            test_tap_key(menu, text_keys[i], nk_false);
+            assert(textedit->activeWidget == text);
+            assert(nk_console_active_parent(menu) == textedit);
+        }
+        assert(strcmp(text_buffer, "Hello") == 0);
+
+        // Once out of the text edit, Home moves again.
+        nk_console_set_active_widget(textedit->children[1]);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_SCROLL_START, nk_false);
+        assert(textedit->activeWidget == text);
+
+        nk_console_free(menu);
+    }
 
     // A button can free itself from its own click handler while rendering.
     {
@@ -3334,6 +3476,96 @@ int main() {
         test_end_frame(ctx);
         assert(nav->activeWidget == text_view);
         nk_console_free(nav);
+    }
+
+    // Wrapping applies at the ends of a list view, but not while Down is held.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* list_view = nk_console_list_view(menu, "wrap_list", 3, 2, &list_view_get_label);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == list_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+
+        // Home and End move through the list, whichever keys the backend sends for them.
+        nk_console_set_active_widget(list_view);
+        nk_console_list_view_data* wrap_data = (nk_console_list_view_data*)list_view->data;
+        enum nk_keys home_keys[] = {NK_KEY_TEXT_LINE_START, NK_KEY_TEXT_START, NK_KEY_SCROLL_START};
+        enum nk_keys end_keys[] = {NK_KEY_TEXT_LINE_END, NK_KEY_TEXT_END, NK_KEY_SCROLL_END};
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, home_keys[i], nk_false);
+            assert(wrap_data->selected == 0);
+            test_tap_key(menu, end_keys[i], nk_false);
+            assert(wrap_data->selected == 1);
+            assert(menu->activeWidget == list_view);
+        }
+
+        float saved_dt = ctx->delta_time_seconds;
+        ctx->delta_time_seconds = 1.0f;
+        nk_input_begin(ctx);
+        nk_input_key(ctx, NK_KEY_DOWN, nk_true);
+        nk_input_end(ctx);
+        for (int i = 0; i < 3; i++) {
+            test_tap_key(menu, NK_KEY_NONE, nk_false);
+        }
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == list_view);
+        ctx->delta_time_seconds = saved_dt;
+        nk_console_free(menu);
+    }
+
+    // Up and Down wrap out of a text view, from the top and bottom of its text.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* text_view = nk_console_text_view(menu, "One\nTwo\nThree", 2);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == text_view);
+        nk_console_text_view_data* text_data = (nk_console_text_view_data*)text_view->data;
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(text_data->max_scroll > 0 && text_data->scroll_y == text_data->max_scroll);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_START, nk_false);
+        assert(text_data->scroll_y == 0);
+        test_tap_key(menu, NK_KEY_TEXT_LINE_END, nk_false);
+        assert(menu->activeWidget == text_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+        nk_console_free(menu);
+    }
+
+    // Home/End are left to a property that's being typed into.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        int property_value = 5;
+        nk_console* property = nk_console_property_int(menu, NULL, 0, &property_value, 10, 1, 1);
+        nk_console* last = nk_console_button(menu, "Last");
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        struct nk_window* win = nk_window_find(ctx, "tap_test");
+        win->flags &= ~(nk_flags)NK_WINDOW_ROM; // Left behind by the window freed between frames above.
+        for (int x = 240; x < 280 && !win->property.active; x += 4) {
+            test_click(menu, x, 40);
+        }
+        assert(win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == property);
+        assert(win->property.active);
+
+        // Once done typing, End moves again.
+        test_tap_key(menu, NK_KEY_ENTER, nk_false);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        assert(!win->property.active);
+        test_tap_key(menu, NK_KEY_TEXT_END, nk_false);
+        assert(menu->activeWidget == last);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 0, 0);
+        nk_input_end(ctx);
+        nk_console_free(menu);
     }
 
     // nk_console_window()
