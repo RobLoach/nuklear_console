@@ -2728,7 +2728,7 @@ int main() {
 
         // Callbacks are optional, and freeing an open dialog returns to its parent.
         nk_console* plain = nk_console_confirm(dlg, NULL, "OK", NULL, NULL, NULL, NULL);
-        assert(cvector_size(plain->children) == 1);
+        assert(!nk_console_is_visible(((nk_console_confirm_data*)plain->data)->question));
         nk_console_confirm_show(plain);
         test_render_frame(dlg, NULL, NK_KEY_NONE);
         test_tap_key(dlg, NK_KEY_ENTER, nk_false);
@@ -2757,6 +2757,29 @@ int main() {
         assert(nk_console_active_parent(dlg) == dlg);
 
         // Showing a dialog again from one shown on top of it only asks once.
+        // The question follows the dialog's label, which can be added, changed or cleared before showing it.
+        nk_console* asks = nk_console_confirm(dlg, NULL, NULL, NULL, NULL, NULL, NULL);
+        nk_console* question = ((nk_console_confirm_data*)asks->data)->question;
+        assert(!nk_console_is_visible(question));
+        char slot[] = "Delete Slot 2?";
+        nk_console_set_label(asks, slot, 0);
+        slot[12] = '3';
+        nk_console_confirm_show(asks);
+        assert(nk_console_is_visible(question));
+        assert(strcmp(nk_console_get_label(question), "Delete Slot 2?") == 0);
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        nk_console_navigate_back(asks);
+        nk_console_set_label(asks, slot, 0);
+        nk_console_confirm_show(asks);
+        assert(strcmp(nk_console_get_label(question), "Delete Slot 3?") == 0);
+        nk_console_navigate_back(asks);
+        nk_console_set_label(asks, NULL, 0);
+        nk_console_confirm_show(asks);
+        assert(!nk_console_is_visible(question));
+        test_render_frame(dlg, NULL, NK_KEY_NONE);
+        nk_console_free(asks);
+        nk_console_set_active_parent(dlg);
+
         nk_console* second = nk_console_confirm(dlg, "Second?", NULL, NULL, NULL, NULL, NULL);
         nk_console_confirm_show(confirm);
         nk_console_confirm_show(second);

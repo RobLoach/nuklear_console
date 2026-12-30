@@ -5,6 +5,7 @@
  * Data for Confirm dialog widgets.
  */
 typedef struct nk_console_confirm_data {
+    struct nk_console* question; /** Displays the dialog's label. */
     struct nk_console* yes; /** The Yes button. */
     struct nk_console* no; /** The No button, which Back also triggers. */
     struct nk_console* return_parent; /** The active parent to return to when the dialog closes, or NULL while it isn't shown. */
@@ -21,6 +22,8 @@ extern "C" {
  * The dialog isn't displayed in @p parent. Instead, nk_console_confirm_show() makes it the active parent, showing the
  * text along with a row of Yes and No buttons, with No focused. Choosing either button, or pressing Back, closes the
  * dialog and returns focus to the widget that was focused when it was shown. Back acts as No.
+ *
+ * To ask about something else, like "Delete Slot 2?", change the question with nk_console_set_label() before showing it.
  *
  * @param parent The parent widget.
  * @param text The question to display, or NULL for none.
@@ -137,6 +140,17 @@ static void nk_console_confirm_back(nk_console* confirm, void* user_data) {
     nk_console_trigger_event(data->no, NK_CONSOLE_EVENT_CLICKED);
 }
 
+/**
+ * Display the dialog's label as its question, or nothing when it doesn't have one.
+ *
+ * @internal
+ */
+static void nk_console_confirm_update_question(nk_console* confirm) {
+    nk_console* question = ((nk_console_confirm_data*)confirm->data)->question;
+    nk_console_set_label(question, confirm->label, confirm->label_length);
+    question->visible = question->label != NULL && question->label[0] != '\0';
+}
+
 NK_API void nk_console_confirm_show(nk_console* confirm) {
     NK_ASSERT(confirm != NULL);
     nk_console_confirm_data* data = (nk_console_confirm_data*)confirm->data;
@@ -146,6 +160,8 @@ NK_API void nk_console_confirm_show(nk_console* confirm) {
     if (active_parent == confirm) {
         return;
     }
+
+    nk_console_confirm_update_question(confirm);
 
     // Remember where to return to.
     data->return_parent = active_parent;
@@ -160,7 +176,7 @@ NK_API void nk_console_confirm_show(nk_console* confirm) {
     top_data->input_processed = nk_true;
 
     // Scroll up to the question, rather than to the buttons below it.
-    top_data->scroll_to_widget = confirm->children[0];
+    top_data->scroll_to_widget = data->question->visible ? data->question : data->no->parent;
 }
 
 NK_API void nk_console_confirm_onclick(nk_console* widget, void* confirm) {
@@ -187,9 +203,8 @@ NK_API nk_console* nk_console_confirm(nk_console* parent, const char* text, cons
     nk_console_add_event(confirm, NK_CONSOLE_EVENT_BACK, &nk_console_confirm_back);
 
     // The question.
-    if (text != NULL && text[0] != '\0') {
-        nk_console_label(confirm, text);
-    }
+    data->question = nk_console_label(confirm, NULL);
+    nk_console_confirm_update_question(confirm);
 
     // The Yes and No buttons. The dialog closes before the user's callbacks are invoked.
     nk_console* row = nk_console_row_begin(confirm);
