@@ -3177,6 +3177,21 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A text view handles its own input, and still opens its context menu.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* text_view = nk_console_text_view(nav, "One\nTwo\nThree", 2);
+        nk_console* menu = nk_console_context_menu(text_view);
+        nk_console_button(menu, "Copy");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == text_view);
+        nk_console_free(nav);
+    }
+
     // Freeing a list view along with its search field and a deeper widget while rendering releases each one once.
     {
         nk_console* nav = nk_console_init(ctx);
