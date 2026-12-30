@@ -5,7 +5,7 @@
  * Data associated with a Text View Widget.
  */
 typedef struct nk_console_text_view_data {
-    const char* text; /** The text to display. Not copied, so it must outlive the widget. */
+    char* text; /** A copy of the text to display. */
     nk_uint rows_visible; /** The number of lines to display at once. 0 fills the remaining window height. */
     nk_uint scroll_y; /** Vertical scroll offset, in pixels. */
     nk_uint max_scroll; /** The largest vertical scroll offset, as of the last render. */
@@ -24,7 +24,7 @@ extern "C" {
  * the text too.
  *
  * @param parent Where the element should be placed. This can't be a row.
- * @param text The text to display. It is not copied, so it must remain valid while the widget uses it.
+ * @param text The text to display. The string is copied, so it can be freed afterwards, like when it was loaded from a file.
  * @param rows_visible The number of lines to show at any given time. Pass 0 to fill the remaining window height.
  * @return The new text view widget.
  *
@@ -36,7 +36,7 @@ NK_API nk_console* nk_console_text_view(nk_console* parent, const char* text, in
  * Replace the text that is displayed in the Text View, scrolling back to the top.
  *
  * @param text_view The Text View widget.
- * @param text The new text to display. It is not copied, so it must remain valid while the widget uses it.
+ * @param text The new text to display. The string is copied.
  */
 NK_API void nk_console_text_view_set_text(nk_console* text_view, const char* text);
 
@@ -105,9 +105,19 @@ NK_API void nk_console_text_view_set_text(nk_console* text_view, const char* tex
     NK_ASSERT(text_view->data != NULL);
     NK_ASSERT(text_view->type == NK_CONSOLE_TEXT_VIEW);
     nk_console_text_view_data* data = (nk_console_text_view_data*)text_view->data;
-    data->text = text;
+    if (!nk_console_string_set(&data->text, text, 0)) {
+        return;
+    }
     data->scroll_y = 0;
     data->max_scroll = 0;
+}
+
+/**
+ * Free the copy of the text.
+ */
+static void nk_console_text_view_event_destroyed(nk_console* text_view, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_string_set(&((nk_console_text_view_data*)text_view->data)->text, NULL, 0);
 }
 
 NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
@@ -304,7 +314,6 @@ NK_API nk_console* nk_console_text_view(nk_console* parent, const char* text, in
         return NULL;
     }
     nk_zero(data, sizeof(nk_console_text_view_data));
-    data->text = text;
     data->rows_visible = rows_visible < 0 ? (nk_uint)10 : (nk_uint)rows_visible;
 
     nk_console* widget = nk_console_label(parent, NULL);
@@ -317,6 +326,8 @@ NK_API nk_console* nk_console_text_view(nk_console* parent, const char* text, in
     widget->type = NK_CONSOLE_TEXT_VIEW;
     widget->render = &nk_console_text_view_render;
     widget->data = data;
+    nk_console_text_view_set_text(widget, text);
+    nk_console_add_event(widget, NK_CONSOLE_EVENT_DESTROYED, &nk_console_text_view_event_destroyed);
 
     return widget;
 }

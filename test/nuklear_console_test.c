@@ -3268,8 +3268,13 @@ int main() {
         assert(nk_console_text_view_wrap(font, "quick", 5, word_width * 2.0f, &consumed) == 5);
         assert(consumed == 5);
 
+        // The text is copied, so the string can be reused.
+        char short_text[] = "Short";
+        nk_console_text_view_set_text(text_view, short_text);
+        short_text[0] = 'x';
+        assert(strcmp(tv_data->text, "Short") == 0);
+
         // Text that fits doesn't scroll, so Down moves straight on.
-        nk_console_text_view_set_text(text_view, "Short");
         test_render_frame(nav, NULL, NK_KEY_NONE);
         assert(tv_data->max_scroll == 0);
         test_tap_key(nav, NK_KEY_DOWN, nk_false);
