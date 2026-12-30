@@ -3502,6 +3502,22 @@ int main() {
         nk_console_free(menu);
     }
 
+    // Up and Down wrap out of a text view, from the top and bottom of its text.
+    {
+        nk_console* menu = nk_console_init(ctx);
+        nk_console_set_wrap(menu, nk_true);
+        nk_console* first = nk_console_button(menu, "First");
+        nk_console* text_view = nk_console_text_view(menu, "One\nTwo\nThree", 2);
+        test_tap_key(menu, NK_KEY_NONE, nk_false);
+        test_tap_key(menu, NK_KEY_UP, nk_false);
+        assert(menu->activeWidget == text_view);
+        test_render_frame(menu, NULL, NK_KEY_TEXT_END);
+        assert(menu->activeWidget == text_view);
+        test_tap_key(menu, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == first);
+        nk_console_free(menu);
+    }
+
     // Home/End are left to a property that's being typed into.
     {
         nk_console* menu = nk_console_init(ctx);

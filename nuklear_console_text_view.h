@@ -214,6 +214,7 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
     // Handle keyboard/gamepad navigation.
     if (is_active && !top_data->input_processed) {
         // Hold-to-accelerate timers - mirrors nk_console_check_up_down.
+        nk_bool repeated = nk_console_up_down_repeated(top_data);
         nk_bool up_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_UP);
         nk_bool down_held = nk_console_button_down(top, NK_GAMEPAD_BUTTON_DOWN);
         nk_bool repeat_fire = nk_false;
@@ -264,7 +265,7 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
             }
             else {
                 // At the top: move focus to the previous sibling widget.
-                nk_console_list_view_focus_sibling(widget, top_data, -1);
+                nk_console_move_up_down(widget, -1, !repeat_fire && !repeated);
             }
             top_data->input_processed = nk_true;
         }
@@ -274,18 +275,18 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
             }
             else {
                 // At the bottom: move focus to the next sibling widget.
-                nk_console_list_view_focus_sibling(widget, top_data, +1);
+                nk_console_move_up_down(widget, 1, !repeat_fire && !repeated);
             }
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LEFT)) {
             // Move focus to the previous sibling widget.
-            nk_console_list_view_focus_sibling(widget, top_data, -1);
+            nk_console_move_focus(widget, -1, 1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_RIGHT)) {
             // Move focus to the next sibling widget.
-            nk_console_list_view_focus_sibling(widget, top_data, +1);
+            nk_console_move_focus(widget, 1, 1);
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_A) && !widget->disabled) {

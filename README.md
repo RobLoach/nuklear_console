@@ -102,7 +102,7 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 | Select | Enter | A |
 | Back | Escape | B |
 
-Movement skips disabled and hidden widgets. Within Tabs, LB/RB (Shift+Up/Down) switch tabs instead, and a focused List View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
+Movement skips disabled and hidden widgets. Within Tabs, LB/RB (Shift+Up/Down) switch tabs instead, and a focused List View, Text View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
 
 ## API
 
