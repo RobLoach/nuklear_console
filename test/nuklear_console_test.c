@@ -3633,6 +3633,46 @@ int main() {
         nk_console_free(menu);
     }
 
+    // Widgets may be added to a row that was ended while it was empty, including ones that divide by the columns.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* first = nk_console_button(nav, "First");
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_row_end(row);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(!nk_console_selectable(row));
+        nk_console_spacing(row, 1);
+        nk_console* button = nk_console_button(row, "Button");
+        assert(row->columns == 2);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(nk_console_get_focused(nav) == button);
+
+        // A widget that takes up more than one column is measured once it's set up.
+        int combo_selected = 0;
+        nk_console_combobox(row, "Label", "A|B", '|', &combo_selected);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(row->columns == 4);
+
+        // The row is empty again without its widgets, and can be filled again.
+        nk_console_free_children(row);
+        nk_console_row_end(row);
+        assert(row->columns == 0 && !nk_console_selectable(row));
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_get_focused(nav) == first);
+        nk_console_button(row, "Again");
+        assert(row->columns == 1 && nk_console_selectable(row));
+
+        // A row that hasn't been ended yet doesn't have any columns to render.
+        nk_console* open_row = nk_console_row_begin(nav);
+        nk_console_spacing(open_row, 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_row_end(open_row);
+        assert(open_row->columns == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_free(nav);
+    }
+
     // nk_console_context_menu()
     {
         nk_console* nav = nk_console_init(ctx);

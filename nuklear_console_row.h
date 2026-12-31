@@ -4,6 +4,7 @@
 typedef struct nk_console_row_data {
     int activeChild;
     nk_bool widgets_added; /** Indicates if all the row's widgets have been added. */
+    nk_bool measure; /** Whether widgets were added since the row was last measured. */
 } nk_console_row_data;
 
 #if defined(__cplusplus)
@@ -156,22 +157,17 @@ NK_API nk_console* nk_console_row_begin(nk_console* parent) {
 }
 
 NK_API void nk_console_row_end(nk_console* row) {
-    // Make sure there is a row to end that has available children.
+    // Widgets added from here on update the row, even when it's still empty.
+    ((nk_console_row_data*)row->data)->widgets_added = nk_true;
     nk_console* active_child = nk_console_row_active_child(row);
-    if (active_child == NULL) {
-        return;
-    }
 
     // Set up the row data based on the available children.
     row->columns = 0;
-    row->selectable = nk_false;
+    row->selectable = nk_true; // As long as a child is. See nk_console_selectable().
     row->height = 0;
     int numChildren = (int)cvector_size(row->children);
     for (int i = 0; i < numChildren; ++i) {
         nk_console* child = row->children[i];
-
-        // This row is selectable if there's at least one selectable child.
-        row->selectable |= child->selectable;
 
         // The row's height is taken from the tallest child.
         if (child->height > row->height) {
@@ -183,12 +179,9 @@ NK_API void nk_console_row_end(nk_console* row) {
     }
 
     // Make sure we start on a selectable child by default.
-    if (!nk_console_selectable(active_child)) {
+    if (active_child != NULL && !nk_console_selectable(active_child)) {
         nk_console_row_pick_nearest_selectable_child(row);
     }
-
-    nk_console_row_data* data = (nk_console_row_data*)row->data;
-    data->widgets_added = nk_true;
 }
 
 static void nk_console_row_check_left_right(nk_console* row, nk_console* top) {
@@ -214,7 +207,21 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
     NK_ASSERT(console != NULL);
     NK_ASSERT(console->data != NULL);
 
+    // Widgets only set how many columns they use after they're added to the row, so measure them again.
     nk_console_row_data* data = (nk_console_row_data*)console->data;
+    if (data->measure) {
+        data->measure = nk_false;
+        console->columns = 0;
+        for (int i = 0; i < (int)cvector_size(console->children); ++i) {
+            console->columns += console->children[i]->columns;
+        }
+    }
+
+    // Without columns, there's nothing to lay out.
+    if (console->columns <= 0) {
+        return nk_rect(0, 0, 0, 0);
+    }
+
     nk_console* top = nk_console_get_top(console);
     nk_console_top_data* top_data = (nk_console_top_data*)top->data;
 

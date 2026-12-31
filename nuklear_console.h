@@ -2627,6 +2627,7 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
         struct nk_console_row_data* data = (struct nk_console_row_data*)parent->data;
         if (data != NULL && data->widgets_added == nk_true) {
             nk_console_row_end(parent);
+            data->measure = nk_true;
         }
     }
 }
