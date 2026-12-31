@@ -6,7 +6,7 @@ See [nuklear_console_demo.c](common/nuklear_console_demo.c) for an example of ho
 
 ## Tests
 
-The [pntr demo](pntr) can run without a window, driven by [pntr/test/widgets.tcl](pntr/test/widgets.tcl), which changes a couple of widgets and compares them with the images in [pntr/test/expected](pntr/test/expected). The script is [Tcl](https://www.tcl-lang.org/), run by [pntr_app](https://github.com/RobLoach/pntr_app)'s TCL platform. [nuklear_console_tcl.h](../nuklear_console_tcl.h) adds commands to check the focus and open menus, like `assert {[focus] eq "Options"}`. Run a `frame` before checking an image, as Nuklear draws a frame before seeing the input in it.
+The [pntr demo](pntr) can run without a window, driven by [pntr/test/widgets.tcl](pntr/test/widgets.tcl), which changes a couple of widgets and compares them with the images in [pntr/test/expected](pntr/test/expected). The script is [Tcl](https://www.tcl-lang.org/), run by [pntr_app](https://github.com/RobLoach/pntr_app)'s TCL platform. [nuklear_console_tcl.h](../nuklear_console_tcl.h) adds a `console` command to check the focus and open menus, like `assert {[console focus] eq "Options"}`. Run a `frame` before checking an image, as Nuklear draws a frame before seeing the input in it.
 
 ``` bash
 cd demo/pntr

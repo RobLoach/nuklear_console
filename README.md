@@ -213,8 +213,48 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 ### Helpers
 
 - `nuklear_console_sdl.h`: Optional SDL2/SDL3 helper. Include it after SDL and `nuklear_console.h`, and call `nk_console_sdl_update_text_input(console, window)` once per frame to start SDL text input while a text-edit widget is active, and stop it otherwise.
-- `nuklear_console_tcl.h`: Optional [Tcl](https://www.tcl-lang.org/) commands, through [MicroTCL](https://github.com/RobLoach/MicroTCL), for tests that drive the console from a script. Include it after `MicroTCL.h` and `nuklear_console.h`, and call `nk_console_tcl_add_commands(console, tcl)` to add `focus` and `page`, which give the labels of the focused widget and open menu, `navigate path`, which opens a menu, and `window`, which gives the title of the focused window.
 - `nuklear_console.hpp`: C++ helpers, included automatically when compiling as C++. Adds `nk_console_add_event_handler()` and `nk_console_button_onclick_handler()` overloads that accept lambdas or other callables.
+- `nuklear_console_tcl.h`: Builds and tests the console with [Tcl scripts](#tcl).
+
+### Tcl
+
+`nuklear_console_tcl.h` adds a `console` command to [MicroTCL](https://github.com/RobLoach/MicroTCL). Include it after `nuklear_console.h`, with `MicroTCL.h` on the include path or included before it:
+
+``` c
+#define NK_CONSOLE_IMPLEMENTATION
+#include "nuklear_console.h"
+
+#define MICROTCL_IMPLEMENTATION
+#include "nuklear_console_tcl.h"
+
+TCL* tcl = TCL_Init();
+nk_console* console = nk_console_init(ctx);
+nk_console_tcl(console, tcl);
+TCL_Eval(tcl, script);
+```
+
+Widgets keep a global variable up to date, and follow when a script changes it:
+
+``` tcl
+set volume 50
+console menu "Options" {
+    console slider "Volume" volume 0 100
+    console checkbox "Fullscreen" fullscreen -command { puts "Fullscreen: $fullscreen" }
+    console combobox "Difficulty" difficulty {Easy Normal Hard}
+    console back
+}
+console button "Say Hello" { console message "Hello!" }
+```
+
+Tests can check where the focus is and open menus. The [demo's](demo/README.md#tests) run with [pntr_tcl](https://github.com/RobLoach/pntr_tcl), which adds `assert`:
+
+``` tcl
+console navigate "Options"
+assert {[console page] eq "Options"}
+assert {[console focus] eq "Volume"}
+```
+
+See the top of [nuklear_console_tcl.h](nuklear_console_tcl.h) for all of the commands and options.
 
 ## Dependencies
 
@@ -240,6 +280,8 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 - `NK_CONSOLE_ENABLE_TINYDIR`: Define to use tinydir for file enumeration; corresponds to CMake option `NUKLEAR_CONSOLE_ENABLE_TINYDIR=ON` (default: OFF)
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_H`: Path to the tinydir header when using the tinydir file backend
 - `NK_CONSOLE_FILE_ADD_FILES_TINYDIR_SKIP`: Define to skip the tinydir header include (provide your own include before)
+- `NK_CONSOLE_TCL_ERROR`: What to do with the error when a widget's Tcl script fails. Shows it as a message by default
+- `NK_CONSOLE_TCL_TEXT_SIZE`: The most bytes a textedit added with Tcl can hold (default: 256)
 - `NK_CONSOLE_INPUT_TIMER`: Seconds to wait for input before timing out in the input widget
 - `NK_CONSOLE_TEXTEDIT_MASKED_LENGTH`: Number of `*` characters shown when the text-edit widget is in masked/password mode
 - `NK_CONSOLE_TEXTEDIT_PREVIEW_LENGTH`: Maximum preview character count shown in a collapsed text-edit widget
