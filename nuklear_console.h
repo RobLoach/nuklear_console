@@ -20,6 +20,7 @@ typedef enum {
     NK_CONSOLE_EVENT_FOCUS, /** Triggered when the widget gains focus/becomes the active widget. */
     NK_CONSOLE_EVENT_BLUR, /** Triggered when the widget loses focus/is no longer the active widget. */
     NK_CONSOLE_EVENT_BACK, /** Triggered on the active parent widget when the user navigates back. */
+    NK_CONSOLE_EVENT_CONTEXT_MENU, /** Triggered when the user asks for the widget's context menu, before it opens. */
 } nk_console_event_type;
 
 /**
@@ -834,6 +835,8 @@ static nk_bool nk_console_move_focus(nk_console* widget, int direction, int step
 static void nk_console_move_up_down(nk_console* widget, int direction, nk_bool can_wrap);
 static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_console* nk_console_find_first_selectable(nk_console* parent);
+static nk_console* nk_console_row_active_child(nk_console* row);
+static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -1919,6 +1922,8 @@ NK_API void nk_console_render(nk_console* console) {
         }
         top_data->scroll_to_widget = NULL;
     }
+
+    nk_console_context_menu_check_mouse(console, widget_bounds);
 
     // Allow the mouse to switch focus to the widget.
     if (nk_input_is_mouse_moved(&console->ctx->input) && !nk_console_window_is_covered(top)) {

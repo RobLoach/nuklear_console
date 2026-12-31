@@ -50,7 +50,7 @@ Labels, tooltips and combobox items are copied, so you can free or reuse the str
 
 ### Context Menus
 
-`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the widget is focused and the user presses Y on the gamepad, F10 on the keyboard, or right-clicks. Choosing an action closes the menu and triggers it, while Back returns to the widget.
+`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the user presses Y on the gamepad or F10 on the keyboard while the widget is focused, or right-clicks it. Choosing an action closes the menu and triggers it, while Back returns to the widget.
 
 ``` c
 nk_console* menu = nk_console_context_menu(widget);
@@ -59,6 +59,19 @@ nk_console_button_onclick(menu, "Delete", &on_delete);
 ```
 
 Use `nk_console_context_menu_get_target(action)` within a callback to get the widget the menu was opened from.
+
+`NK_CONSOLE_EVENT_CONTEXT_MENU` is triggered on the widget right before its menu opens, to update the actions, or add them once they're needed:
+
+``` c
+void on_context_menu(nk_console* widget, void* user_data) {
+    nk_console* menu = nk_console_context_menu(widget);
+    nk_console_free_children(menu);
+    nk_console_button_onclick(menu, "Paste", &on_paste)->disabled = !can_paste();
+    nk_console_button_onclick(menu, "Delete", &on_delete);
+}
+
+nk_console_add_event(widget, NK_CONSOLE_EVENT_CONTEXT_MENU, &on_context_menu);
+```
 
 ### Windows
 

@@ -146,6 +146,22 @@ static void test_context_menu_closed(nk_console* action, void* user_data) {
     (*(int*)user_data)++;
 }
 
+/**
+ * Rebuild the widget's context menu each time that it's asked for.
+ */
+static void test_context_menu_build(nk_console* widget, void* user_data) {
+    nk_console* menu = nk_console_context_menu(widget);
+    nk_console_free_children(menu);
+    nk_console_button(menu, "Paste")->disabled = nk_true;
+    nk_console_button(menu, "Delete");
+    (*(int*)user_data)++;
+}
+
+static void test_context_menu_free_parent(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free(widget->parent);
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -254,6 +270,19 @@ static void test_click(nk_console* console, int x, int y) {
     test_mouse_frame(console, x, y, nk_false);
     test_mouse_frame(console, x, y, nk_true);
     test_mouse_frame(console, x, y, nk_false);
+}
+
+/**
+ * Render one frame of the console with a right-click at the given position, without moving the mouse beforehand.
+ */
+static void test_right_click(nk_console* console, int x, int y) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_button(ctx, NK_BUTTON_RIGHT, x, y, nk_true);
+    nk_input_button(ctx, NK_BUTTON_RIGHT, x, y, nk_false);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    test_end_frame(ctx);
 }
 
 static void test_window_close(nk_console* button, void* user_data) {
@@ -3668,14 +3697,22 @@ int main() {
         assert(menu->activeWidget == rename);
         nk_console_navigate_back(menu);
 
-        // Right-clicking in the window opens the focused widget's context menu.
-        nk_input_begin(ctx);
-        nk_input_motion(ctx, 150, 700);
-        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 700, nk_true);
-        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 700, nk_false);
-        nk_input_end(ctx);
-        nk_console_render_window(nav, "context_menu_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-        test_end_frame(ctx);
+        // Right-clicking outside of the widget doesn't open its context menu.
+        test_mouse_frame(nav, 150, 700, nk_false);
+        test_right_click(nav, 150, 700);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Right-clicking the widget focuses it and opens its context menu, even when the focus moved away from the mouse.
+        int item_y = 0;
+        for (int y = 30; y < 200 && item_y == 0; y += 5) {
+            nk_console_set_active_widget(first);
+            test_mouse_frame(nav, 150, y, nk_false);
+            item_y = nav->activeWidget == item ? y + 5 : 0;
+        }
+        assert(item_y != 0);
+        test_mouse_frame(nav, 150, item_y, nk_false);
+        nk_console_set_active_widget(first);
+        test_right_click(nav, 150, item_y);
         assert(nk_console_active_parent(nav) == menu);
 
         // An action may delete the widget once rendering is done, which frees the menu along with it.
@@ -3799,11 +3836,8 @@ int main() {
         nk_console_set_active_widget(first);
         nk_input_begin(ctx);
         nk_input_motion(ctx, 150, 200);
-        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 200, nk_true);
-        nk_input_button(ctx, NK_BUTTON_RIGHT, 150, 200, nk_false);
         nk_input_end(ctx);
-        nk_console_render_window(nav, "mouse_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
-        test_end_frame(ctx);
+        test_right_click(nav, 150, 200);
         assert(nk_console_focused_window(nav) == nav);
         assert(nk_console_active_parent(nav) == nav);
 
@@ -3816,6 +3850,101 @@ int main() {
         test_tap_key(nav, NK_KEY_ENTER, nk_false);
         assert(nk_console_active_parent(window) == window);
 
+        nk_console_free(nav);
+    }
+
+    // NK_CONSOLE_EVENT_CONTEXT_MENU
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* item = nk_console_button(nav, "Item");
+        int built = 0;
+        nk_console_add_event_handler(item, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_context_menu_build, &built, NULL);
+        test_mouse_frame(nav, 0, 0, nk_false);
+
+        // The event may create the menu, and rebuild it each time.
+        for (int i = 1; i <= 2; i++) {
+            test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+            assert(built == i);
+            assert(nk_console_active_parent(nav) == item->context_menu);
+            assert(cvector_size(item->context_menu->children) == 2);
+            assert(item->context_menu->activeWidget == item->context_menu->children[1]);
+            test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+            assert(nav->activeWidget == item);
+        }
+
+        // Opening the menu from code doesn't trigger the event.
+        assert(nk_console_context_menu_open(item) == nk_true);
+        assert(built == 2);
+        nk_console_navigate_back(item->context_menu);
+
+        // The event is triggered without a menu too, for the focused widget of a row before the row itself.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* left = nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        int row_count = 0;
+        int right_count = 0;
+        nk_console_add_event_handler(row, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_event_counter, &row_count, NULL);
+        nk_console_add_event_handler(right, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_event_counter, &right_count, NULL);
+        nk_console_set_active_widget(right);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(right_count == 1 && row_count == 0);
+        nk_console_set_active_widget(left);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(right_count == 1 && row_count == 1);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Right-clicking within the row picks the widget under the mouse.
+        int row_y = 0;
+        for (int y = 30; y < 200 && row_y == 0; y += 5) {
+            nk_console_set_active_widget(item);
+            test_mouse_frame(nav, 220, y, nk_false);
+            row_y = nav->activeWidget == row ? y + 5 : 0;
+        }
+        assert(row_y != 0);
+        test_mouse_frame(nav, 220, row_y, nk_false);
+        nk_console_set_active_widget(item);
+        test_right_click(nav, 220, row_y);
+        assert(right_count == 2 && row_count == 1);
+        assert(nk_console_get_focused(nav) == right);
+        test_mouse_frame(nav, 80, row_y, nk_false);
+        test_right_click(nav, 80, row_y);
+        assert(right_count == 2 && row_count == 2);
+
+        // The event may free the widget, or what it's in, and then its menu doesn't open.
+        nk_console_button(nk_console_context_menu(left), "Copy");
+        nk_console_add_event(left, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_context_menu_free_parent);
+        test_right_click(nav, 80, row_y);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(nav->children) == 1);
+        nk_console* freed = nk_console_button(nav, "Freed");
+        nk_console_button(nk_console_context_menu(freed), "Copy");
+        nk_console_add_event(freed, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_free_self);
+        nk_console_set_active_widget(freed);
+        test_mouse_frame(nav, 0, 0, nk_false);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Right-clicking a list view selects the item under the mouse.
+        nk_console_free(item);
+        nk_console* list = nk_console_list_view(nav, "right_click_list", 3, 5, &list_view_get_label);
+        nk_console_button(nk_console_context_menu(list), "Copy");
+        nk_console_list_view_data* list_data = (nk_console_list_view_data*)list->data;
+        int list_y = 0;
+        for (int y = 30; y < 300 && list_y == 0; y += 5) {
+            test_mouse_frame(nav, 100, y, nk_false);
+            list_y = list_data->selected == 1 ? y + 5 : 0;
+        }
+        assert(list_y != 0);
+        test_mouse_frame(nav, 100, list_y, nk_false);
+        assert(list_data->selected == 1);
+        list_data->selected = 0;
+        test_right_click(nav, 100, list_y);
+        assert(list_data->selected == 1);
+        assert(nk_console_active_parent(nav) == list->context_menu);
+
+        test_mouse_frame(nav, 0, 0, nk_false);
         nk_console_free(nav);
     }
 

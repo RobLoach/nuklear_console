@@ -105,6 +105,39 @@ static nk_bool nk_console_row_pick_nearest_selectable_child(nk_console* row) {
     return nk_false;
 }
 
+/**
+ * Pick the child that the mouse is over, or the nearest selectable one.
+ *
+ * @param row The row that the mouse is over.
+ * @param bounds The bounds of the row.
+ *
+ * @internal
+ */
+static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds) {
+    nk_console_row_data* data = (nk_console_row_data*)row->data;
+    if (row->columns > 0) {
+        float x_percent = (row->ctx->input.mouse.pos.x - bounds.x) / bounds.w;
+        float column_width_percent = 0.0f;
+        for (int i = 0; i < (int)cvector_size(row->children); i++) {
+            int widget_columns = row->children[i]->columns;
+            if (widget_columns <= 0) {
+                widget_columns = 1;
+            }
+            column_width_percent += (float)widget_columns / (float)row->columns;
+            if (x_percent < column_width_percent) {
+                data->activeChild = i;
+                break;
+            }
+        }
+    }
+
+    // Ensure the new active child is actually selectable.
+    nk_console* hovered_child = nk_console_row_active_child(row);
+    if (hovered_child != NULL && !nk_console_selectable(hovered_child)) {
+        nk_console_row_pick_nearest_selectable_child(row);
+    }
+}
+
 NK_API nk_console* nk_console_row_begin(nk_console* parent) {
     // Create the row data.
     nk_console_row_data* data = (nk_console_row_data*)NK_CONSOLE_MALLOC(nk_handle_id(0), NULL, sizeof(nk_console_row_data));
@@ -208,29 +241,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
         // First, make sure that the active widget is the row.
         nk_console_set_active_widget(console);
 
-        // Find the child that the mouse is hovering over.
-        if (console->columns > 0) {
-            float x_percent = (input->mouse.pos.x - widget_bounds.x) / widget_bounds.w;
-            float column_width_percent = 0.0f;
-            // The focus event may have freed children, so check the size again.
-            for (int i = 0; i < (int)cvector_size(console->children); i++) {
-                int widget_columns = console->children[i]->columns;
-                if (widget_columns <= 0) {
-                    widget_columns = 1;
-                }
-                column_width_percent += (float)widget_columns / (float)console->columns;
-                if (x_percent < column_width_percent) {
-                    data->activeChild = i;
-                    break;
-                }
-            }
-        }
-
-        // Ensure the new active child is actually selectable.
-        nk_console* hovered_child = nk_console_row_active_child(console);
-        if (hovered_child != NULL && !nk_console_selectable(hovered_child)) {
-            nk_console_row_pick_nearest_selectable_child(console);
-        }
+        // The focus event may have freed children, so this checks the size again.
+        nk_console_row_pick_hovered_child(console, widget_bounds);
     }
 
     // Consume directional input before children have a chance to.

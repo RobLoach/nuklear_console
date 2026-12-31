@@ -526,8 +526,8 @@ NK_API struct nk_rect nk_console_list_view_render(nk_console* widget) {
                 label = "";
             }
 
-            // Mouse Selection
-            if (nk_input_is_mouse_moved(&top->ctx->input) && nk_widget_is_hovered(top->ctx) && !widget->disabled) {
+            // Mouse Selection, including right-clicks, so that the context menu applies to the item under the mouse.
+            if ((nk_input_is_mouse_moved(&top->ctx->input) || nk_input_is_mouse_released(&top->ctx->input, NK_BUTTON_RIGHT)) && nk_widget_is_hovered(top->ctx) && !widget->disabled) {
                 data->selected = (nk_uint)real_i;
                 nk_console_set_active_widget(widget);
             }
