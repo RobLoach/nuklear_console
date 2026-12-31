@@ -1831,6 +1831,13 @@ static void nk_console_update_drag_scroll(nk_console* console, nk_console_top_da
     struct nk_rect content = nk_window_get_content_region(console->ctx);
     float rendered_h = console->ctx->current->layout->at_y - console->ctx->current->layout->bounds.y + console->ctx->current->layout->row.height;
     data->drag_scroll_max_y = (nk_uint)NK_MAX(0.0f, rendered_h - content.h);
+
+    // Nuklear only limits the scroll while there's a scrollbar, so going to a shorter page could leave it scrolled.
+    nk_uint scroll_x, scroll_y;
+    nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
+    if (scroll_y > data->drag_scroll_max_y) {
+        nk_window_set_scroll(console->ctx, scroll_x, data->drag_scroll_max_y);
+    }
     data->drag_scroll_max_x = (nk_uint)NK_MAX(0.0f, console->ctx->current->layout->max_x - console->ctx->current->layout->bounds.x - content.w);
 }
 
@@ -2415,6 +2422,12 @@ NK_API void nk_console_navigate_back(nk_console* leaving_parent) {
     nk_console* target = leaving_parent;
     while (target != top && (target->type == NK_CONSOLE_ROW || target->type == NK_CONSOLE_TREE)) {
         target = (target->parent != NULL) ? target->parent : top;
+    }
+
+    // A row at the top level leaves the top itself.
+    if (target == top) {
+        nk_console_navigate_back(top);
+        return;
     }
 
     // Leaving a context menu returns focus to the widget it was opened from.

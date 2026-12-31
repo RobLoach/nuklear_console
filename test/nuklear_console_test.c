@@ -3853,6 +3853,71 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A Back button in a top-level row acts like one outside of a row, and keeps its focus.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int back_count = 0;
+        nk_console_add_event_handler(nav, NK_CONSOLE_EVENT_BACK, &test_event_counter, &back_count, NULL);
+        nk_console_button(nav, "First");
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* back = nk_console_button_onclick(row, "Back", &nk_console_button_back);
+        nk_console_row_end(row);
+        nk_console_set_active_widget(back);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(back_count == 1);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(nk_console_get_focused(nav) == back);
+        nk_console_free(nav);
+    }
+
+    // Enter doesn't click a row's widget once the focus moved out of the row.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int row_clicked = 0;
+        int other_clicked = 0;
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* in_row = nk_console_button_onclick_handler(row, "In Row", &test_event_counter, &row_clicked, NULL);
+        nk_console_row_end(row);
+        nk_console* other = nk_console_button_onclick_handler(nav, "Other", &test_event_counter, &other_clicked, NULL);
+        nk_console_set_active_widget(in_row);
+        nk_console_set_active_widget(other);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(row_clicked == 0 && other_clicked == 1);
+        nk_console_free(nav);
+    }
+
+    // Going from a long page to a short one doesn't leave it scrolled, even without a scrollbar.
+    {
+        nk_uint flags[] = {0, NK_WINDOW_NO_SCROLLBAR, NK_WINDOW_SCROLL_AUTO_HIDE};
+        for (int f = 0; f < 3; f++) {
+            nk_console* nav = nk_console_init(ctx);
+            for (int i = 0; i < 7; i++) {
+                nk_console_button(nav, "Button");
+            }
+            nk_console* page = nk_console_button(nav, "Page");
+            for (int i = 0; i < 40; i++) {
+                nk_console_button(page, "Item");
+            }
+            nk_console_set_active_widget(page->children[39]);
+            nk_console_set_active_parent(page);
+            nk_uint scroll_y = 0;
+            for (int i = 0; i < 8; i++) {
+                nk_input_begin(ctx);
+                nk_input_end(ctx);
+                nk_console_render_window(nav, "stale_scroll_test", nk_rect(0, 0, 300, 300), flags[f]);
+                scroll_y = nk_window_find(ctx, "stale_scroll_test")->scrollbar.y;
+                test_end_frame(ctx);
+                if (i == 3) {
+                    assert(scroll_y > 0);
+                    nk_console_navigate_back(page);
+                }
+            }
+            assert(nk_console_get_focused(nav) == page);
+            assert(scroll_y == 0);
+            nk_console_free(nav);
+        }
+    }
+
     // NK_CONSOLE_EVENT_CONTEXT_MENU
     {
         nk_console* nav = nk_console_init(ctx);
