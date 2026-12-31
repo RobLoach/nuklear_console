@@ -3948,6 +3948,39 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Hovering a row picks the widget under the mouse, even when the window is scrolled.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        for (int i = 0; i < 40; i++) {
+            nk_console_button(nav, "Filler");
+        }
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* left = nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        test_mouse_frame(nav, 0, 0, nk_false);
+
+        // Focus the row with the keyboard to scroll it into view.
+        nk_console_set_active_widget(nav->children[39]);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        test_mouse_frame(nav, 0, 0, nk_false);
+        assert(nk_console_get_focused(nav) == left);
+
+        int row_y = 0;
+        for (int y = 795; y > 30 && row_y == 0; y -= 5) {
+            nk_console_set_active_widget(nav->children[0]);
+            test_mouse_frame(nav, 220, y, nk_false);
+            row_y = nav->activeWidget == row ? y : 0;
+        }
+        assert(row_y != 0);
+        assert(nk_console_get_focused(nav) == right);
+        test_mouse_frame(nav, 80, row_y, nk_false);
+        assert(nk_console_get_focused(nav) == left);
+
+        test_mouse_frame(nav, 0, 0, nk_false);
+        nk_console_free(nav);
+    }
+
     // nk_console_window()
     {
         nk_console* nav = nk_console_init(ctx);
