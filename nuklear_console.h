@@ -330,7 +330,11 @@ NK_API void nk_console_set_wrap(nk_console* console, nk_bool wrap);
 NK_API nk_bool nk_console_get_wrap(nk_console* console);
 /** Set the tooltip string shown when @p widget is focused. The string is copied. */
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip);
-/** Replace the label of @p widget with a copy of @p label; pass -1 for @p label_length to auto-detect. */
+/**
+ * Replace the label of @p widget with a copy of @p label; pass -1 for @p label_length to auto-detect.
+ *
+ * For a combobox, this is the label beside it, while nk_console_get_label() returns the selected item.
+ */
 NK_API void nk_console_set_label(nk_console* widget, const char* label, int label_length);
 /**
  * Replace the label of @p widget without copying it, so that changes to the string are displayed right away.
@@ -837,6 +841,7 @@ static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_console* nk_console_find_first_selectable(nk_console* parent);
 static nk_console* nk_console_row_active_child(nk_console* row);
 static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds);
+static void nk_console_combobox_label_changed(nk_console* combobox);
 
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
@@ -894,6 +899,9 @@ NK_API void nk_console_set_label(nk_console* widget, const char* label, int labe
         parent->label = widget->label != NULL ? widget->label : parent->label_copy;
         parent->label_length = widget->label != NULL ? widget->label_length : 0;
     }
+    if (widget->type == NK_CONSOLE_COMBOBOX) {
+        nk_console_combobox_label_changed(widget);
+    }
 }
 
 NK_API void nk_console_set_label_static(nk_console* widget, const char* label, int label_length) {
@@ -903,6 +911,9 @@ NK_API void nk_console_set_label_static(nk_console* widget, const char* label, i
     nk_console_set_label(widget, NULL, 0);
     widget->label = label;
     widget->label_length = label_length;
+    if (widget->type == NK_CONSOLE_COMBOBOX) {
+        nk_console_combobox_label_changed(widget);
+    }
 }
 
 NK_API void nk_console_set_tooltip(nk_console* widget, const char* tooltip) {
