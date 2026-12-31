@@ -35,8 +35,44 @@
 #include "tinted8-nord.h"
 #endif
 
+// A file system with one deletable file, so the file browser doesn't depend on the actual files.
+struct nk_console;
+static void test_add_files(struct nk_console* parent, const char* path);
+#define NK_CONSOLE_FILE_ADD_FILES(parent, path) test_add_files(parent, path)
+
 #define NK_CONSOLE_IMPLEMENTATION
 #include "nuklear_console.h"
+
+static nk_bool test_file_deleted = nk_false;
+static void test_add_files(struct nk_console* parent, const char* path) {
+    if (strcmp(path, "empty") == 0) {
+        return;
+    }
+    nk_console_file_add_entry(parent, "b.txt", nk_false);
+    nk_console_file_add_entry(parent, "folder", nk_true);
+    if (!test_file_deleted) {
+        nk_console_file_add_entry(parent, "a.txt", nk_false);
+    }
+}
+
+static void test_file_delete(nk_console* action, void* user_data) {
+    nk_bool is_directory = nk_true;
+    const char* path = nk_console_file_get_entry_path(action, &is_directory);
+    assert(path != NULL && !is_directory);
+    snprintf((char*)user_data, 64, "%s", path);
+    test_file_deleted = nk_true;
+    nk_console_add_event(action, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &nk_console_file_refresh);
+}
+
+static void test_file_menu(nk_console* file, void* user_data) {
+    nk_bool is_directory = nk_false;
+    assert(nk_console_file_get_entry_path(file, &is_directory) != NULL);
+    nk_console* menu = nk_console_file_get_entry_context_menu(file);
+    assert(menu != NULL && cvector_size(menu->children) == 0);
+    if (!is_directory) {
+        nk_console_button_onclick_handler(menu, "Delete", &test_file_delete, user_data, NULL);
+    }
+}
 
 #ifdef NK_CONSOLE_TINTED
 static nk_bool test_color_is(struct nk_color color, tinted_color expected) {
@@ -621,6 +657,7 @@ int main() {
         assert(cvector_size(top_data->messages) > 0);
         assert(strcmp(top_data->messages[cvector_size(top_data->messages) - 1].text, "Error: File path is too long.") == 0);
         nk_console_trigger_event(file, NK_CONSOLE_EVENT_BACK);
+        nk_console_set_active_parent(console);
         nk_console_render_window(console, "file_long_path_test_3", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
         cvector_clear(top_data->messages);
     }
@@ -3978,6 +4015,72 @@ int main() {
         assert(nk_console_get_focused(nav) == left);
 
         test_mouse_frame(nav, 0, 0, nk_false);
+        nk_console_free(nav);
+    }
+
+    // NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, with the entries as buttons, and in a list view.
+    for (int use_list_view = 0; use_list_view < 2; use_list_view++) {
+        nk_console* nav = nk_console_init(ctx);
+        char path[64] = "";
+        char deleted[64] = "";
+        nk_console* file = nk_console_file(nav, "File", path, sizeof(path));
+        nk_console_file_set_list_view(file, use_list_view ? nk_true : nk_false);
+        nk_console_file_set_directory(file, "root");
+        test_file_deleted = nk_false;
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        assert(nk_console_active_parent(nav) == file);
+
+        // Only the entries have a path and a context menu.
+        nk_console_set_active_widget(file->children[2]);
+        assert(nk_console_file_get_entry_path(file, NULL) == NULL);
+        assert(nk_console_file_get_entry_context_menu(file) == NULL);
+        nk_console_set_active_widget(file->children[3]);
+        nk_bool is_directory = nk_false;
+        assert(strcmp(nk_console_file_get_entry_path(file, &is_directory), "root/folder") == 0);
+        assert(is_directory);
+
+        // Nothing opens without the event, or without any actions.
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == file);
+        nk_console_add_event_handler(file, NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, &test_file_menu, deleted, NULL);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == file);
+
+        // Going back returns to the entry, and the menu is filled in again the next time.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        nk_console* entry = file->activeWidget;
+        for (int i = 0; i < 2; i++) {
+            test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+            assert(nk_console_active_parent(nav) == entry->context_menu);
+            assert(cvector_size(entry->context_menu->children) == 1);
+            if (i == 0) {
+                test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+                assert(nk_console_active_parent(nav) == file);
+                assert(file->activeWidget == entry);
+            }
+        }
+
+        // The action applies to the entry, and can refresh the browser.
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(strcmp(deleted, "root/a.txt") == 0);
+        assert(nk_console_active_parent(nav) == file);
+        assert(cvector_size(((nk_console_file_data*)file->data)->entries) == 2);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        nk_console_set_active_widget(file->children[3]);
+        assert(strcmp(nk_console_file_get_entry_path(file, NULL), "root/folder") == 0);
+
+        // An empty directory doesn't have any entries, even after the list view had a menu.
+        nk_console_file_set_directory(file, "empty");
+        nk_console_navigate_back(file);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        test_tap_key(nav, NK_KEY_NONE, nk_false);
+        nk_console_set_active_widget(file->children[3]);
+        assert(nk_console_file_get_entry_path(file, NULL) == NULL);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == file);
         nk_console_free(nav);
     }
 

@@ -253,6 +253,16 @@ void nk_console_file_action_changed(struct nk_console* widget, void* user_data) 
     nk_console_show_message(widget, message);
 }
 
+void nk_console_demo_file_show_path(struct nk_console* action, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_show_message(action, nk_console_file_get_entry_path(action, NULL));
+}
+
+void nk_console_demo_file_context_menu(struct nk_console* file, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console_button_onclick(nk_console_file_get_entry_context_menu(file), "Show Path", &nk_console_demo_file_show_path);
+}
+
 void nk_console_textedit_action_changed(struct nk_console* widget, void* user_data) {
     const char* buffer = (const char*)user_data;
     char message[288];
@@ -807,6 +817,7 @@ static void nuklear_console_demo_system(struct nk_console* gallery, struct nk_co
     {
         nk_console* file_select = nk_console_file(file_system, "File List View", file_path_buffer, file_path_buffer_size);
         nk_console_file_set_list_view(file_select, nk_true);
+        nk_console_add_event(file_select, NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, &nk_console_demo_file_context_menu);
 
         nk_console_dir(file_system, "Directory", dir_buffer, dir_buffer_size);
 

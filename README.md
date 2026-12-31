@@ -73,6 +73,21 @@ void on_context_menu(nk_console* widget, void* user_data) {
 nk_console_add_event(widget, NK_CONSOLE_EVENT_CONTEXT_MENU, &on_context_menu);
 ```
 
+To add actions to the entries of a file browser, handle `NK_CONSOLE_EVENT_FILE_CONTEXT_MENU` on the file widget:
+
+``` c
+void on_delete(nk_console* action, void* user_data) {
+    delete_file(nk_console_file_get_entry_path(action, NULL));
+    nk_console_add_event(action, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &nk_console_file_refresh);
+}
+
+void on_file_menu(nk_console* file, void* user_data) {
+    nk_console_button_onclick(nk_console_file_get_entry_context_menu(file), "Delete", &on_delete);
+}
+
+nk_console_add_event(file, NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, &on_file_menu);
+```
+
 ### Windows
 
 `nk_console_window()` opens another window on top of the main one. Add widgets to it like any other parent. `nk_console_render_window()` renders every window, and you can create or close them at any time.
@@ -203,6 +218,9 @@ nk_console* nk_console_window(nk_console* console, const char* title, struct nk_
 void nk_console_button_back(nk_console* button, void* user_data);
 nk_console* nk_console_context_menu_get_target(nk_console* widget);
 nk_bool nk_console_context_menu_open(nk_console* widget);
+nk_console* nk_console_file_get_entry_context_menu(nk_console* file);
+const char* nk_console_file_get_entry_path(nk_console* widget, nk_bool* is_directory);
+void nk_console_file_refresh(nk_console* widget, void* user_data);
 nk_console* nk_console_get_top(nk_console* widget);
 int nk_console_get_widget_index(nk_console* widget);
 int nk_console_height(nk_console* widget);

@@ -21,6 +21,7 @@ typedef enum {
     NK_CONSOLE_EVENT_BLUR, /** Triggered when the widget loses focus/is no longer the active widget. */
     NK_CONSOLE_EVENT_BACK, /** Triggered on the active parent widget when the user navigates back. */
     NK_CONSOLE_EVENT_CONTEXT_MENU, /** Triggered when the user asks for the widget's context menu, before it opens. */
+    NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, /** Triggered on a file widget when the user asks for an entry's context menu in its file browser, before it opens. @see nk_console_file_get_entry_context_menu() */
 } nk_console_event_type;
 
 /**
