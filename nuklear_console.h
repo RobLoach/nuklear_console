@@ -838,6 +838,7 @@ static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_console* nk_console_find_first_selectable(nk_console* parent);
 static nk_console* nk_console_row_active_child(nk_console* row);
 static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds);
+static void nk_console_context_menu_check_mouse(nk_console* widget, struct nk_rect bounds);
 
 #include "nuklear_console_action_bar.h"
 #include "nuklear_console_button.h"

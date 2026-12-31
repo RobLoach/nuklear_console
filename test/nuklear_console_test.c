@@ -4188,6 +4188,33 @@ int main() {
         nk_console_free(nav);
     }
 
+    // Right-clicking a button in an action bar opens its context menu, rather than one scrolled behind the bar.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        for (int i = 0; i < 80; i++) {
+            nk_console_button(nk_console_context_menu(nk_console_button(nav, "Content")), "Copy");
+        }
+        nk_console* bar = nk_console_action_bar(nav);
+        nk_console_button(bar, "Save");
+        nk_console* cancel = nk_console_button(bar, "Cancel");
+        nk_console_button(nk_console_context_menu(cancel), "Help");
+        test_mouse_frame(nav, 0, 0, nk_false);
+        test_mouse_frame(nav, 220, 780, nk_false);
+        assert(nav->activeWidget == bar);
+        nk_console_set_active_widget(nav->children[0]);
+        test_right_click(nav, 220, 780);
+        assert(nk_console_active_parent(nav) == cancel->context_menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_get_focused(nav) == cancel);
+
+        // A button without a menu doesn't open one either.
+        test_mouse_frame(nav, 80, 780, nk_false);
+        test_right_click(nav, 80, 780);
+        assert(nk_console_active_parent(nav) == nav);
+        test_mouse_frame(nav, 0, 0, nk_false);
+        nk_console_free(nav);
+    }
+
     // nk_console_window()
     {
         nk_console* nav = nk_console_init(ctx);

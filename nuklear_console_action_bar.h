@@ -208,8 +208,9 @@ static void nk_console_action_bar_end(nk_console* parent, struct nk_rect content
     // Render the bar, with its style.
     struct nk_style saved_style;
     nk_bool style_pushed = nk_console_style_begin(bar, &saved_style);
-    nk_console_action_bar_render(bar);
+    struct nk_rect bounds = nk_console_action_bar_render(bar);
     nk_console_style_end(bar, &saved_style, style_pushed);
+    nk_console_context_menu_check_mouse(bar, bounds);
 
     // Put the layout back at the end of the content, so the window measures and scrolls the content alone.
     layout->at_y = content_end;
