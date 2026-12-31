@@ -162,6 +162,12 @@ static struct nk_rect nk_console_button_render_label(nk_console* console, const 
     if (selected) {
         top_data->input_processed = nk_true;
 
+        // Choosing an action from a context menu closes it first, so that the action can navigate from the menu's widget.
+        nk_console* menu = nk_console_active_parent(console);
+        if (menu->type == NK_CONSOLE_CONTEXT_MENU && console->type == NK_CONSOLE_BUTTON && console->children == NULL) {
+            nk_console_navigate_back(menu);
+        }
+
         // Trigger the click event. If no event was invoked, switch the parent.
         if (nk_console_trigger_event(console, NK_CONSOLE_EVENT_CLICKED) == nk_false) {
             if (console->children != NULL) {

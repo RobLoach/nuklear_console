@@ -44,9 +44,34 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
+
+### Context Menus
+
+`nk_console_context_menu()` attaches a list of actions to any widget. It opens when the user presses Y on the gamepad or F10 on the keyboard while the widget is focused, or right-clicks it. Choosing an action closes the menu and triggers it, while Back returns to the widget.
+
+``` c
+nk_console* menu = nk_console_context_menu(widget);
+nk_console_button_onclick(menu, "Rename", &on_rename);
+nk_console_button_onclick(menu, "Delete", &on_delete);
+```
+
+Use `nk_console_context_menu_get_target(action)` within a callback to get the widget the menu was opened from.
+
+`NK_CONSOLE_EVENT_CONTEXT_MENU` is triggered on the widget right before its menu opens, to update the actions, or add them once they're needed:
+
+``` c
+void on_context_menu(nk_console* widget, void* user_data) {
+    nk_console* menu = nk_console_context_menu(widget);
+    nk_console_free_children(menu);
+    nk_console_button_onclick(menu, "Paste", &on_paste)->disabled = !can_paste();
+    nk_console_button_onclick(menu, "Delete", &on_delete);
+}
+
+nk_console_add_event(widget, NK_CONSOLE_EVENT_CONTEXT_MENU, &on_context_menu);
+```
 
 ### Windows
 
@@ -103,6 +128,7 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 | Switch tabs or windows | Ctrl+Tab / Ctrl+Shift+Tab, Shift+Down / Shift+Up | RB / LB |
 | Select | Enter | A |
 | Back | Escape | B |
+| Open a context menu | F10, right-click | Y |
 
 Movement skips disabled and hidden widgets. LB/RB (Shift+Up/Shift+Down) only move by 5 widgets when there are no tabs or other windows to switch to. A focused List View, Text View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
 
@@ -127,6 +153,7 @@ nk_console* nk_console_chart(nk_console* parent, const char* label, enum nk_char
 nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* active);
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
+nk_console* nk_console_context_menu(nk_console* widget);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
@@ -174,6 +201,8 @@ nk_console* nk_console_window(nk_console* console, const char* title, struct nk_
 
 // Utilities
 void nk_console_button_back(nk_console* button, void* user_data);
+nk_console* nk_console_context_menu_get_target(nk_console* widget);
+nk_bool nk_console_context_menu_open(nk_console* widget);
 nk_console* nk_console_get_top(nk_console* widget);
 int nk_console_get_widget_index(nk_console* widget);
 int nk_console_height(nk_console* widget);
@@ -227,6 +256,8 @@ void nk_console_window_set_bounds(nk_console* window, struct nk_rect bounds);
 
 - `NK_BUTTON_TRIGGER_ON_RELEASE`: Required in order to ensure Nuklear events are triggered in the correct order
 - `NK_CONSOLE_KEY_BACK`: The `nk_keys` enumeration that will be used to go back in the menu hierarchy. Defaults to ESC.
+- `NK_CONSOLE_KEY_CONTEXT_MENU`: The `nk_keys` enumeration that opens the focused widget's context menu. Defaults to `NK_KEY_F10`.
+- `NK_CONSOLE_CONTEXT_MENU_BUTTON`: The `nk_gamepad_button` that opens the focused widget's context menu. Defaults to `NK_GAMEPAD_BUTTON_Y`.
 - `NK_CONSOLE_DRAG_THRESHOLD`: The amount of threshold mouse movement needed to consider it a scroll
 - `NK_CONSOLE_AXIS_DEADZONE`: The amount of movement the gamepad axis needs prior to moving the cursor
 - `NK_CONSOLE_AXIS_REPEAT_INTERVAL`: When using the gamepad axis to move, how frequently the cursor will move

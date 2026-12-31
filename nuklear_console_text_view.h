@@ -221,7 +221,7 @@ NK_API struct nk_rect nk_console_text_view_render(nk_console* widget) {
         nk_uint page_step = rows_visible > 1 ? (rows_visible - 1) * line_step : line_step;
 
         // LB/RB page through the text, so only Ctrl+Tab/Ctrl+Shift+Tab switch tabs or windows.
-        if (nk_console_switch(widget, nk_console_tab_key_direction(top))) {
+        if (nk_console_switch(widget, nk_console_tab_key_direction(top)) || nk_console_context_menu_check(widget)) {
             top_data->input_processed = nk_true;
         }
         else if (nk_console_button_pushed(top, NK_GAMEPAD_BUTTON_LB) || nk_input_is_key_pressed(&ctx->input, NK_KEY_SCROLL_UP)) {

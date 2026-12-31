@@ -126,6 +126,42 @@ static void test_rename_on_click(nk_console* widget, void* user_data) {
     nk_console_set_tooltip(widget, "Renamed tooltip");
 }
 
+/**
+ * A context menu action that deletes the widget the menu was opened from.
+ */
+static void test_context_menu_delete(nk_console* action, void* user_data) {
+    (void)user_data;
+    nk_console* target = nk_console_context_menu_get_target(action);
+    assert(target != NULL);
+    nk_console_free(target);
+}
+
+/**
+ * A context menu action that checks that the menu closed before the action was triggered.
+ */
+static void test_context_menu_closed(nk_console* action, void* user_data) {
+    nk_console* target = nk_console_context_menu_get_target(action);
+    assert(nk_console_active_parent(action) == target->parent);
+    assert(target->parent->activeWidget == target);
+    (*(int*)user_data)++;
+}
+
+/**
+ * Rebuild the widget's context menu each time that it's asked for.
+ */
+static void test_context_menu_build(nk_console* widget, void* user_data) {
+    nk_console* menu = nk_console_context_menu(widget);
+    nk_console_free_children(menu);
+    nk_console_button(menu, "Paste")->disabled = nk_true;
+    nk_console_button(menu, "Delete");
+    (*(int*)user_data)++;
+}
+
+static void test_context_menu_free_parent(nk_console* widget, void* user_data) {
+    (void)user_data;
+    nk_console_free(widget->parent);
+}
+
 static const char* list_view_get_label(struct nk_console* list_view, nk_uint index) {
     (void)list_view;
     static const char* items[] = {"Apple", "Banana", "Cherry", "Date", "Elderberry"};
@@ -234,6 +270,19 @@ static void test_click(nk_console* console, int x, int y) {
     test_mouse_frame(console, x, y, nk_false);
     test_mouse_frame(console, x, y, nk_true);
     test_mouse_frame(console, x, y, nk_false);
+}
+
+/**
+ * Render one frame of the console with a right-click at the given position, without moving the mouse beforehand.
+ */
+static void test_right_click(nk_console* console, int x, int y) {
+    struct nk_context* ctx = console->ctx;
+    nk_input_begin(ctx);
+    nk_input_button(ctx, NK_BUTTON_RIGHT, x, y, nk_true);
+    nk_input_button(ctx, NK_BUTTON_RIGHT, x, y, nk_false);
+    nk_input_end(ctx);
+    nk_console_render_window(console, "tap_test", nk_rect(0, 0, 300, 800), NK_WINDOW_TITLE);
+    test_end_frame(ctx);
 }
 
 static void test_window_close(nk_console* button, void* user_data) {
@@ -1779,6 +1828,7 @@ int main() {
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_UNKNOWN), "unknown") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CHART), "chart") == 0);
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_TEXT_VIEW), "text_view") == 0);
+        assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_CONTEXT_MENU), "context_menu") == 0);
 
         // Out-of-range values fall back to "unknown".
         assert(strcmp(nk_console_widget_type_name(NK_CONSOLE_LAST), "unknown") == 0);
@@ -3166,6 +3216,21 @@ int main() {
         nk_console_free(nav);
     }
 
+    // A text view handles its own input, and still opens its context menu.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* text_view = nk_console_text_view(nav, "One\nTwo\nThree", 2);
+        nk_console* menu = nk_console_context_menu(text_view);
+        nk_console_button(menu, "Copy");
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == text_view);
+        nk_console_free(nav);
+    }
+
     // Freeing a list view along with its search field and a deeper widget while rendering releases each one once.
     {
         nk_console* nav = nk_console_init(ctx);
@@ -3566,6 +3631,321 @@ int main() {
         nk_input_motion(ctx, 0, 0);
         nk_input_end(ctx);
         nk_console_free(menu);
+    }
+
+    // nk_console_context_menu()
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* first = nk_console_button(nav, "First");
+        nk_console* item = nk_console_button(nav, "Item");
+        int renamed = 0;
+
+        // The context menu is created on the first call, and isn't one of the widget's children.
+        assert(item->context_menu == NULL);
+        nk_console* menu = nk_console_context_menu(item);
+        assert(menu != NULL);
+        assert(item->context_menu == menu);
+        assert(nk_console_context_menu(item) == menu);
+        assert(menu->type == NK_CONSOLE_CONTEXT_MENU);
+        assert(item->children == NULL);
+        assert(nk_console_context_menu_get_target(menu) == item);
+        assert(nk_console_context_menu_get_target(item) == NULL);
+
+        // A context menu without actions doesn't open.
+        nk_console_set_active_widget(item);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+
+        nk_console* rename = nk_console_button_onclick_handler(menu, "Rename", &test_context_menu_closed, &renamed, NULL);
+        nk_console* delete_action = nk_console_button_onclick(menu, "Delete", &test_context_menu_delete);
+        assert(nk_console_context_menu_get_target(rename) == item);
+
+        // A widget without a context menu ignores the key.
+        nk_console_set_active_widget(first);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // The key opens the focused widget's context menu, focusing its first action.
+        nk_console_set_active_widget(item);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        assert(menu->activeWidget == rename);
+
+        // Back closes the menu and returns focus to the widget.
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Choosing an action closes the menu and triggers it.
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(renamed == 1);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Reopening focuses the first action again.
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == menu);
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == delete_action);
+        nk_console_navigate_back(menu);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_context_menu_open(item) == nk_true);
+        assert(menu->activeWidget == rename);
+        nk_console_navigate_back(menu);
+
+        // Right-clicking outside of the widget doesn't open its context menu.
+        test_mouse_frame(nav, 150, 700, nk_false);
+        test_right_click(nav, 150, 700);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Right-clicking the widget focuses it and opens its context menu, even when the focus moved away from the mouse.
+        int item_y = 0;
+        for (int y = 30; y < 200 && item_y == 0; y += 5) {
+            nk_console_set_active_widget(first);
+            test_mouse_frame(nav, 150, y, nk_false);
+            item_y = nav->activeWidget == item ? y + 5 : 0;
+        }
+        assert(item_y != 0);
+        test_mouse_frame(nav, 150, item_y, nk_false);
+        nk_console_set_active_widget(first);
+        test_right_click(nav, 150, item_y);
+        assert(nk_console_active_parent(nav) == menu);
+
+        // An action may delete the widget once rendering is done, which frees the menu along with it.
+        test_tap_key(nav, NK_KEY_DOWN, nk_false);
+        assert(menu->activeWidget == delete_action);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(nav->children) == 1);
+        assert(nav->activeWidget == first);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Freeing a widget while its context menu is open switches back to the widget's parent.
+        nk_console* other = nk_console_button(nav, "Other");
+        nk_console* other_menu = nk_console_context_menu(other);
+        nk_console_button(other_menu, "Copy");
+        nk_console_set_active_widget(other);
+        assert(nk_console_context_menu_open(other) == nk_true);
+        assert(nk_console_active_parent(nav) == other_menu);
+        nk_console_free(other);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // Freeing an open context menu directly switches back to the widget's parent, and detaches it.
+        nk_console* direct = nk_console_button(nav, "Direct");
+        nk_console* direct_menu = nk_console_context_menu(direct);
+        nk_console_button(direct_menu, "Copy");
+        assert(nk_console_context_menu_open(direct) == nk_true);
+        nk_console_free(direct_menu);
+        assert(direct->context_menu == NULL);
+        assert(nk_console_active_parent(nav) == nav);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Within a row, Back returns focus to the row, which keeps the widget as its active child.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        nk_console_button(nk_console_context_menu(right), "Copy");
+        nk_console_set_active_widget(row);
+        ((nk_console_row_data*)row->data)->activeChild = 1;
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == right->context_menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == row);
+        assert(((nk_console_row_data*)row->data)->activeChild == 1);
+
+        // Opening the menu of a widget that isn't focused returns to that widget too.
+        ((nk_console_row_data*)row->data)->activeChild = 0;
+        nk_console_context_menu_open(right);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_get_focused(nav) == right);
+
+        // A tab's menu returns to the tabs, whether it's left or freed.
+        nk_console* tabs = nk_console_tabs(nav);
+        nk_console* tab = nk_console_tab(tabs, "Tab");
+        nk_console_button(nk_console_context_menu(tab), "Close");
+        nk_console_context_menu_open(tab);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nk_console_get_focused(nav) == tab);
+        nk_console_context_menu_open(tab);
+        nk_console_free(tab->context_menu);
+        assert(nk_console_active_parent(nav) == nav);
+        nk_console_free(tabs);
+
+        // Disabled widgets don't open their context menu.
+        nk_console_set_disabled(right, nk_true);
+        assert(nk_console_context_menu_check(right) == nk_false);
+
+        // Expanding a tree within the menu isn't an action, so the menu stays open.
+        nk_console* holder = nk_console_button(nav, "Holder");
+        nk_console* holder_menu = nk_console_context_menu(holder);
+        nk_console* tree = nk_console_tree(holder_menu, "More", nk_false);
+        nk_console_button(tree, "Nested");
+        nk_console_set_active_widget(holder);
+        assert(nk_console_context_menu_open(holder) == nk_true);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_tree_expanded(tree));
+        assert(nk_console_active_parent(nav) == holder_menu);
+        nk_console_navigate_back(holder_menu);
+
+        // List views handle their own input, but still open their context menu.
+        nk_console* list = nk_console_list_view(nav, "context_list", 3, 5, &list_view_get_label);
+        nk_console_button(nk_console_context_menu(list), "Copy");
+        nk_console_set_active_widget(list);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == list->context_menu);
+        test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+        assert(nav->activeWidget == list);
+
+        // Buttons within a row of the menu are actions too.
+        nk_console* menu_row = nk_console_row_begin(nk_console_context_menu(first));
+        nk_console_button(menu_row, "Cut");
+        nk_console_button(menu_row, "Paste");
+        nk_console_row_end(menu_row);
+        nk_console_set_active_widget(first);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == first->context_menu);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // A Back button within the row closes the menu too.
+        nk_console* menu_back = nk_console_button_onclick(menu_row, "Back", &nk_console_button_back);
+        nk_console_button_back(menu_back, NULL);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+        nk_console_context_menu_open(first);
+        nk_console_button_back(menu_back, NULL);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == first);
+
+        // Right-clicking another window on top leaves the focused window's menu closed.
+        nk_console* window = nk_console_window(nav, "Top", nk_rect(100, 100, 150, 150), NK_WINDOW_BORDER);
+        nk_console* window_button = nk_console_button(window, "In Window");
+        nk_console_button(nk_console_context_menu(window_button), "Copy");
+        test_mouse_frame(nav, 150, 700, nk_false);
+        nk_console_window_focus(nav);
+        test_mouse_frame(nav, 150, 700, nk_false);
+        nk_console_set_active_widget(first);
+        nk_input_begin(ctx);
+        nk_input_motion(ctx, 150, 200);
+        nk_input_end(ctx);
+        test_right_click(nav, 150, 200);
+        assert(nk_console_focused_window(nav) == nav);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Each window has its own menus.
+        nk_console_window_focus(window);
+        test_mouse_frame(nav, 150, 700, nk_false);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(window) == window_button->context_menu);
+        assert(nk_console_active_parent(nav) == nav);
+        test_tap_key(nav, NK_KEY_ENTER, nk_false);
+        assert(nk_console_active_parent(window) == window);
+
+        nk_console_free(nav);
+    }
+
+    // NK_CONSOLE_EVENT_CONTEXT_MENU
+    {
+        nk_console* nav = nk_console_init(ctx);
+        nk_console* item = nk_console_button(nav, "Item");
+        int built = 0;
+        nk_console_add_event_handler(item, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_context_menu_build, &built, NULL);
+        test_mouse_frame(nav, 0, 0, nk_false);
+
+        // The event may create the menu, and rebuild it each time.
+        for (int i = 1; i <= 2; i++) {
+            test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+            assert(built == i);
+            assert(nk_console_active_parent(nav) == item->context_menu);
+            assert(cvector_size(item->context_menu->children) == 2);
+            assert(item->context_menu->activeWidget == item->context_menu->children[1]);
+            test_tap_key(nav, NK_CONSOLE_KEY_BACK, nk_false);
+            assert(nav->activeWidget == item);
+        }
+
+        // Opening the menu from code doesn't trigger the event.
+        assert(nk_console_context_menu_open(item) == nk_true);
+        assert(built == 2);
+        nk_console_navigate_back(item->context_menu);
+
+        // The event is triggered without a menu too, for the focused widget of a row before the row itself.
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* left = nk_console_button(row, "Left");
+        nk_console* right = nk_console_button(row, "Right");
+        nk_console_row_end(row);
+        int row_count = 0;
+        int right_count = 0;
+        nk_console_add_event_handler(row, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_event_counter, &row_count, NULL);
+        nk_console_add_event_handler(right, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_event_counter, &right_count, NULL);
+        nk_console_set_active_widget(right);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(right_count == 1 && row_count == 0);
+        nk_console_set_active_widget(left);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(right_count == 1 && row_count == 1);
+        assert(nk_console_active_parent(nav) == nav);
+
+        // Right-clicking within the row picks the widget under the mouse.
+        int row_y = 0;
+        for (int y = 30; y < 200 && row_y == 0; y += 5) {
+            nk_console_set_active_widget(item);
+            test_mouse_frame(nav, 220, y, nk_false);
+            row_y = nav->activeWidget == row ? y + 5 : 0;
+        }
+        assert(row_y != 0);
+        test_mouse_frame(nav, 220, row_y, nk_false);
+        nk_console_set_active_widget(item);
+        test_right_click(nav, 220, row_y);
+        assert(right_count == 2 && row_count == 1);
+        assert(nk_console_get_focused(nav) == right);
+        test_mouse_frame(nav, 80, row_y, nk_false);
+        test_right_click(nav, 80, row_y);
+        assert(right_count == 2 && row_count == 2);
+
+        // The event may free the widget, or what it's in, and then its menu doesn't open.
+        nk_console_button(nk_console_context_menu(left), "Copy");
+        nk_console_add_event(left, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_context_menu_free_parent);
+        test_right_click(nav, 80, row_y);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(cvector_size(nav->children) == 1);
+        nk_console* freed = nk_console_button(nav, "Freed");
+        nk_console_button(nk_console_context_menu(freed), "Copy");
+        nk_console_add_event(freed, NK_CONSOLE_EVENT_CONTEXT_MENU, &test_free_self);
+        nk_console_set_active_widget(freed);
+        test_mouse_frame(nav, 0, 0, nk_false);
+        test_tap_key(nav, NK_CONSOLE_KEY_CONTEXT_MENU, nk_false);
+        assert(nk_console_active_parent(nav) == nav);
+        assert(nav->activeWidget == item);
+
+        // Right-clicking a list view selects the item under the mouse.
+        nk_console_free(item);
+        nk_console* list = nk_console_list_view(nav, "right_click_list", 3, 5, &list_view_get_label);
+        nk_console_button(nk_console_context_menu(list), "Copy");
+        nk_console_list_view_data* list_data = (nk_console_list_view_data*)list->data;
+        int list_y = 0;
+        for (int y = 30; y < 300 && list_y == 0; y += 5) {
+            test_mouse_frame(nav, 100, y, nk_false);
+            list_y = list_data->selected == 1 ? y + 5 : 0;
+        }
+        assert(list_y != 0);
+        test_mouse_frame(nav, 100, list_y, nk_false);
+        assert(list_data->selected == 1);
+        list_data->selected = 0;
+        test_right_click(nav, 100, list_y);
+        assert(list_data->selected == 1);
+        assert(nk_console_active_parent(nav) == list->context_menu);
+
+        test_mouse_frame(nav, 0, 0, nk_false);
+        nk_console_free(nav);
     }
 
     // nk_console_window()
