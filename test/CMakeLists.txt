@@ -60,7 +60,7 @@ if (NOT MicroTCL_FOUND)
     FetchContent_Declare(
         MicroTCL
         GIT_REPOSITORY https://github.com/RobLoach/MicroTCL.git
-        GIT_TAG v0.3.2
+        GIT_TAG v0.3.4
     )
     set(FETCHCONTENT_QUIET NO)
     FetchContent_MakeAvailable(MicroTCL)
