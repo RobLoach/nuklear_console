@@ -115,6 +115,7 @@ nk_console_theme(console, "Theme", schemes, 3, &theme);
 | Switch tabs or windows | Ctrl+Tab / Ctrl+Shift+Tab, Shift+Down / Shift+Up | RB / LB |
 | Select | Enter | A |
 | Back | Escape | B |
+| Open a context menu | F10, right-click | Y |
 
 Movement skips disabled and hidden widgets. LB/RB (Shift+Up/Shift+Down) only move by 5 widgets when there are no tabs or other windows to switch to. A focused List View, Text View or text edit keeps Home/End/Page Up/Page Down to itself. Call `nk_console_set_wrap(console, nk_true)` to have Up on the first widget move to the last, and Down on the last move to the first.
 
