@@ -235,14 +235,19 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     // Consume mouse movement before children have a chance to.
     struct nk_input* input = &console->ctx->input;
+    nk_uint scroll_x, scroll_y;
+    nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
+    struct nk_rect hover_bounds = widget_bounds;
+    hover_bounds.x -= (float)scroll_x;
+    hover_bounds.y -= (float)scroll_y;
     if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
-        widget_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
-        nk_input_is_mouse_hovering_rect(input, widget_bounds)) {
+        hover_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
+        nk_input_is_mouse_hovering_rect(input, hover_bounds)) {
         // First, make sure that the active widget is the row.
         nk_console_set_active_widget(console);
 
         // The focus event may have freed children, so this checks the size again.
-        nk_console_row_pick_hovered_child(console, widget_bounds);
+        nk_console_row_pick_hovered_child(console, hover_bounds);
     }
 
     // Consume directional input before children have a chance to.
