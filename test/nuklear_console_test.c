@@ -240,6 +240,15 @@ static void test_tap_key(nk_console* console, enum nk_keys key, nk_bool shift) {
 }
 
 /**
+ * Render a cycle widget, remembering its bounds so the test can click on it.
+ */
+static struct nk_rect test_cycle_bounds;
+static struct nk_rect test_cycle_render(nk_console* widget) {
+    test_cycle_bounds = nk_console_cycle_render(widget);
+    return test_cycle_bounds;
+}
+
+/**
  * Render one frame of the console with Ctrl+Tab tapped, optionally while holding shift.
  */
 static void test_tap_ctrl_tab(nk_console* console, nk_bool shift) {
@@ -507,6 +516,124 @@ int main() {
         assert(value_null_combobox == 0);
         // Only the back button should be a child (no item children).
         assert(cvector_size(combobox_null->children) == 1);
+    }
+
+    // nk_console_cycle()
+    {
+        nk_console* cycles = nk_console_init(ctx);
+        static int value_cycle = 1;
+        static int changed = 0;
+        nk_console* cycle = nk_console_cycle(cycles, "Resolution", "1280x720;1920x1080;2560x1440", ';', &value_cycle);
+        assert(cycle != NULL);
+        assert(cycle->type == NK_CONSOLE_CYCLE);
+        assert(strcmp(nk_console_widget_type_name(cycle->type), "cycle") == 0);
+        assert(nk_console_selectable(cycle));
+        assert(cycle->children == NULL);
+        assert(cycle->columns == 2);
+        nk_console_add_event_handler(cycle, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        test_render_frame(cycles, NULL, NK_KEY_NONE);
+        assert(cycles->activeWidget == cycle);
+
+        // Right steps forwards, left steps backwards, firing the changed event.
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 2);
+        assert(changed == 1);
+        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
+        assert(value_cycle == 1);
+        assert(changed == 2);
+
+        // A steps forwards, and it never opens a menu.
+        test_tap_key(cycles, NK_KEY_ENTER, nk_false);
+        assert(value_cycle == 2);
+        assert(changed == 3);
+        assert(nk_console_active_parent(cycles) == cycles);
+
+        // Stepping past the ends wraps around.
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 0);
+        assert(changed == 4);
+        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
+        assert(value_cycle == 2);
+        assert(changed == 5);
+
+        // Disabled cycles ignore input.
+        nk_console_set_disabled(cycle, nk_true);
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 2);
+        assert(changed == 5);
+        nk_console_set_disabled(cycle, nk_false);
+
+        // The items are copied, so the string can be reused.
+        static int value_copied = 0;
+        char copied_items[] = "One;Two";
+        nk_console* copied = nk_console_cycle(cycles, "Copied", copied_items, ';', &value_copied);
+        memset(copied_items, 'x', sizeof(copied_items) - 1);
+        nk_console_set_active_widget(copied);
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_copied == 1);
+        assert(strcmp(((nk_console_cycle_data*)copied->data)->items, "One;Two") == 0);
+
+        // Out of range selections are clamped, and a NULL selection is allowed.
+        static int value_high = 10;
+        static int value_low = -3;
+        assert(nk_console_cycle(cycles, "High", "A|B|C", '|', &value_high) != NULL);
+        assert(value_high == 2);
+        assert(nk_console_cycle(cycles, "Low", "A|B|C", '|', &value_low) != NULL);
+        assert(value_low == 0);
+        assert(nk_console_cycle(cycles, "Unbound", "A|B|C", '|', NULL) != NULL);
+
+        // A selection changed to be out of range afterwards can still be stepped back into range.
+        nk_console_set_active_widget(cycle);
+        value_cycle = 10;
+        test_tap_key(cycles, NK_KEY_LEFT, nk_false);
+        assert(value_cycle == 1);
+        value_cycle = -10;
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_cycle == 1);
+
+        // NULL items and NULL labels render without crashing.
+        static int value_empty = 4;
+        nk_console* empty = nk_console_cycle(cycles, "Empty", NULL, ';', &value_empty);
+        assert(empty != NULL);
+        assert(value_empty == 0);
+        assert(nk_console_cycle(cycles, NULL, "A;B", ';', NULL)->columns == 1);
+        test_render_frame(cycles, NULL, NK_KEY_NONE);
+        nk_console_set_active_widget(empty);
+        test_tap_key(cycles, NK_KEY_RIGHT, nk_false);
+        assert(value_empty == 0);
+
+        nk_console_free(cycles);
+    }
+
+    // nk_console_cycle() responds to clicking its arrows.
+    {
+        nk_console* cycles = nk_console_init(ctx);
+        static int value_click = 1;
+        static int changed = 0;
+        nk_console* cycle = nk_console_cycle(cycles, NULL, "Low;Medium;High", ';', &value_click);
+        nk_console_add_event_handler(cycle, NK_CONSOLE_EVENT_CHANGED, &test_event_counter, &changed, NULL);
+        cycle->render = test_cycle_render;
+        test_render_frame(cycles, NULL, NK_KEY_NONE);
+        struct nk_rect bounds = test_cycle_bounds;
+        assert(bounds.w > bounds.h * 2);
+        float middle = bounds.y + bounds.h / 2;
+
+        // The right arrow steps forwards.
+        test_click(cycles, (int)(bounds.x + bounds.w - bounds.h / 2), (int)middle);
+        assert(value_click == 2);
+        assert(changed == 1);
+
+        // The left arrow steps backwards.
+        test_click(cycles, (int)(bounds.x + bounds.h / 2), (int)middle);
+        assert(value_click == 1);
+        assert(changed == 2);
+
+        // The value steps forwards.
+        test_click(cycles, (int)(bounds.x + bounds.w / 2), (int)middle);
+        assert(value_click == 2);
+        assert(changed == 3);
+
+        nk_console_free(cycles);
     }
 
     // nk_console_property_int/float()
