@@ -42,6 +42,7 @@ typedef struct nk_console_file_data {
     nk_bool file_action; /** When true, uses the label as the button text and skips the left-side label. */
     char starting_directory[NK_CONSOLE_FILE_PATH_MAX]; /** Optional user-specified starting directory. When set, overrides the buffer-derived directory. */
     char dir_label_buf[NK_CONSOLE_FILE_PATH_MAX + 2]; /** Scratch buffer for appending "/" to directory labels in the list view. */
+    char entry_path[NK_CONSOLE_FILE_PATH_MAX]; /** Buffer for nk_console_file_get_entry_path(). */
     nk_console_file_entry* entries; /** cvector of file/directory entries for the list view. */
     char* filter; /** Optional semicolon-separated extension filter, e.g. ".png;.jpg". NULL means no filter. */
     void* sdl_dialog; /** The SDL native dialog open for the widget, if any. It owns its filters and result, and outlives the widget, which only detaches from it when destroyed. */
@@ -200,9 +201,48 @@ NK_API void nk_console_file_set_filter(nk_console* file, const char* filter);
 NK_API const char* nk_console_file_get_filter(nk_console* file);
 
 /**
- * Refreshes the file widget with the contents with its given directory.
+ * Gets the path of the focused file or directory in the file browser.
  *
- * @internal
+ * @param widget The file widget, or a widget within its browser, like the action chosen from an entry's context menu.
+ * @param is_directory Set to whether the entry is a directory. May be NULL.
+ *
+ * @return The path, which is only valid until the next call, or NULL when there's no focused entry.
+ */
+NK_API const char* nk_console_file_get_entry_path(nk_console* widget, nk_bool* is_directory);
+
+/**
+ * Gets the context menu of the focused file or directory in the file browser, to add actions to it.
+ *
+ * Call this from NK_CONSOLE_EVENT_FILE_CONTEXT_MENU on the file widget. The menu starts out empty each time.
+ *
+ * @code
+ * void on_delete(nk_console* action, void* user_data) {
+ *     delete_file(nk_console_file_get_entry_path(action, NULL));
+ *     nk_console_add_event(action, NK_CONSOLE_EVENT_POST_RENDER_ONCE, &nk_console_file_refresh);
+ * }
+ *
+ * void on_file_menu(nk_console* file, void* user_data) {
+ *     nk_console_button_onclick(nk_console_file_get_entry_context_menu(file), "Delete", &on_delete);
+ * }
+ *
+ * nk_console_add_event(file, NK_CONSOLE_EVENT_FILE_CONTEXT_MENU, &on_file_menu);
+ * @endcode
+ *
+ * @param file The file widget.
+ *
+ * @return The context menu, or NULL when there's no focused entry.
+ *
+ * @see nk_console_context_menu()
+ */
+NK_API nk_console* nk_console_file_get_entry_context_menu(nk_console* file);
+
+/**
+ * Refreshes the file browser with the contents of its directory, like after an entry was deleted.
+ *
+ * Call this between frames, or through NK_CONSOLE_EVENT_POST_RENDER_ONCE.
+ *
+ * @param widget The file widget, or a widget within its browser.
+ * @param user_data Unused.
  */
 NK_API void nk_console_file_refresh(nk_console* widget, void* user_data);
 
@@ -526,35 +566,111 @@ NK_API void nk_console_file_normalize_path(char* buf, int size) {
 }
 
 /**
- * Appends a path component to data->directory, inserting a forward-slash separator.
+ * Appends a path component to the path, inserting a forward-slash separator.
+ *
+ * @param path The path to append to, which is NK_CONSOLE_FILE_PATH_MAX in size.
+ *
+ * @return nk_false if the result would overflow the buffer, leaving it as it was.
+ *
+ * @internal
+ */
+static nk_bool nk_console_file_append_path(char* path, const char* label) {
+    int len = nk_strlen(path);
+    int label_len = nk_strlen(label);
+
+    int dir_len_after_slash = (len == 1 && path[0] == '.') ? 0 : (len > 0 ? len + 1 : 0);
+    if (dir_len_after_slash + label_len + 1 > NK_CONSOLE_FILE_PATH_MAX) {
+        return nk_false;
+    }
+
+    if (dir_len_after_slash > 0) {
+        path[len] = '/';
+    }
+    NK_MEMCPY(path + dir_len_after_slash, label, (nk_size)(label_len + 1));
+    nk_console_file_normalize_path(path, NK_CONSOLE_FILE_PATH_MAX);
+    return nk_true;
+}
+
+/**
+ * Appends a path component to data->directory.
  * Returns nk_false and shows an error if the result would overflow the buffer.
  *
  * @internal
  */
 static nk_bool nk_console_file_append_to_directory(nk_console_file_data* data, nk_console* file, const char* label) {
-    int len = nk_strlen(data->directory);
-    int label_len = nk_strlen(label);
-
-    int dir_len_after_slash = (len == 1 && data->directory[0] == '.') ? 0 : (len > 0 ? len + 1 : 0);
-    if (dir_len_after_slash + label_len + 1 > NK_CONSOLE_FILE_PATH_MAX) {
+    if (!nk_console_file_append_path(data->directory, label)) {
         nk_console_show_message(file, "Error: File path is too long.");
         return nk_false;
     }
-
-    if (len == 1 && data->directory[0] == '.') {
-        len = 0;
-        data->directory[0] = '\0';
-    }
-    else if (len > 0) {
-        data->directory[len] = '/';
-        data->directory[len + 1] = '\0';
-        len++;
-    }
-
-    NK_MEMCPY(data->directory + len, label, (nk_size)(label_len + 1));
-    nk_console_file_normalize_path(data->directory, NK_CONSOLE_FILE_PATH_MAX);
     return nk_true;
 }
+
+/**
+ * Gets the focused entry in the file browser, or NULL when something else is focused.
+ *
+ * @internal
+ */
+static nk_console_file_entry* nk_console_file_focused_entry(nk_console* file) {
+    nk_console_file_data* data = (nk_console_file_data*)file->data;
+    if (file->activeWidget == NULL) {
+        return NULL;
+    }
+
+    // The first children are the cancel, current directory and parent directory buttons.
+    int index = nk_console_get_widget_index(file->activeWidget) - 3;
+    if (index >= 0 && file->activeWidget->type == NK_CONSOLE_LIST_VIEW) {
+        index = (int)((nk_console_list_view_data*)file->activeWidget->data)->selected;
+    }
+    return index >= 0 && index < (int)cvector_size(data->entries) ? &data->entries[index] : NULL;
+}
+
+NK_API const char* nk_console_file_get_entry_path(nk_console* widget, nk_bool* is_directory) {
+    nk_console* file = nk_console_file_button_get_file_widget(widget);
+    NK_ASSERT(file != NULL);
+    NK_ASSERT(file->data != NULL);
+    nk_console_file_data* data = (nk_console_file_data*)file->data;
+    nk_console_file_entry* entry = nk_console_file_focused_entry(file);
+    if (entry == NULL) {
+        return NULL;
+    }
+
+    NK_MEMCPY(data->entry_path, data->directory, (nk_size)(nk_strlen(data->directory) + 1));
+    if (!nk_console_file_append_path(data->entry_path, entry->label)) {
+        return NULL;
+    }
+    if (is_directory != NULL) {
+        *is_directory = entry->is_directory;
+    }
+    return data->entry_path;
+}
+
+NK_API nk_console* nk_console_file_get_entry_context_menu(nk_console* file) {
+    file = nk_console_file_button_get_file_widget(file);
+    NK_ASSERT(file != NULL);
+    NK_ASSERT(file->data != NULL);
+    return nk_console_file_focused_entry(file) != NULL ? nk_console_context_menu(file->activeWidget) : NULL;
+}
+
+#ifdef NK_CONSOLE_FILE_ADD_FILES
+/**
+ * Event handler to have the file widget fill in an entry's context menu before it opens.
+ *
+ * @internal
+ */
+static void nk_console_file_entry_event_context_menu(nk_console* widget, void* user_data) {
+    NK_UNUSED(user_data);
+    nk_console* file = nk_console_file_button_get_file_widget(widget);
+    NK_ASSERT(file != NULL);
+
+    // The actions are for the entry they were added for, and a list view shares its menu between all of its entries.
+    if (widget->context_menu != NULL) {
+        nk_console_free_children(widget->context_menu);
+    }
+    if (nk_console_file_focused_entry(file) != NULL) {
+        nk_console_trigger_event(file, NK_CONSOLE_EVENT_FILE_CONTEXT_MENU);
+    }
+}
+#endif
 
 /**
  * Copies data->directory into the file path buffer and triggers the changed event.
@@ -837,6 +953,7 @@ NK_API void nk_console_file_refresh(nk_console* widget, void* user_data) {
             }
             nk_console* list_view = nk_console_list_view(widget, "file_entries", 10, display_count, &nk_console_file_list_view_get_label);
             nk_console_add_event(list_view, NK_CONSOLE_EVENT_CLICKED, &nk_console_file_list_view_onclick);
+            nk_console_add_event(list_view, NK_CONSOLE_EVENT_CONTEXT_MENU, &nk_console_file_entry_event_context_menu);
         }
     }
     else {
@@ -856,13 +973,11 @@ NK_API void nk_console_file_refresh(nk_console* widget, void* user_data) {
         else {
             for (size_t i = 0; i < cvector_size(data->entries); i++) {
                 nk_console_file_entry* entry = &data->entries[i];
+                nk_console* btn = nk_console_button_onclick(widget, entry->label, entry->is_directory ? &nk_console_file_entry_onclick : &nk_console_file_button_file_onclick);
                 if (entry->is_directory) {
-                    nk_console* btn = nk_console_button_onclick(widget, entry->label, &nk_console_file_entry_onclick);
                     nk_console_button_set_symbol(btn, NK_SYMBOL_TRIANGLE_RIGHT);
                 }
-                else {
-                    nk_console_button_onclick(widget, entry->label, &nk_console_file_button_file_onclick);
-                }
+                nk_console_add_event(btn, NK_CONSOLE_EVENT_CONTEXT_MENU, &nk_console_file_entry_event_context_menu);
             }
         }
 
