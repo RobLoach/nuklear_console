@@ -1,6 +1,7 @@
 #ifndef NK_CONSOLE_HPP__
 #define NK_CONSOLE_HPP__
 
+#include <new>
 #include <utility>
 
 template <typename T>
@@ -18,7 +19,7 @@ void nk_console_event_handler_destroy(nk_console*, void* user_data) {
 
 template <typename T>
 void nk_console_add_event_handler(nk_console* widget, nk_console_event_type type, T&& t) {
-    void* memory = nk_console_malloc(nk_handle_id(0), NULL, sizeof(T));
+    void* memory = nk_console_malloc(nk_handle_id(0), nullptr, sizeof(T));
     T* user_data = new (memory) T(std::move(t));
     nk_console_add_event_handler(widget, type, &nk_console_event_handler_call<T>, user_data, &nk_console_event_handler_destroy<T>);
 }

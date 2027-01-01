@@ -377,7 +377,7 @@ static struct nk_rect nk_console_input_active_render(nk_console* console) {
         if (nk_console_input_is_key(input)) {
             *data->out_key = data->default_key;
             if (data->out_gamepad_button != NULL) *data->out_gamepad_button = NK_GAMEPAD_BUTTON_INVALID;
-            if (data->out_mouse_button != NULL) *data->out_mouse_button = -1;
+            if (data->out_mouse_button != NULL) *data->out_mouse_button = (enum nk_buttons)(-1);
         }
         else if (nk_console_input_is_mouse(input)) {
             *data->out_mouse_button = data->default_mouse_button;
@@ -387,7 +387,7 @@ static struct nk_rect nk_console_input_active_render(nk_console* console) {
         else if (nk_console_input_is_gamepad(input)) {
             *data->out_gamepad_button = data->default_gamepad_button;
             if (data->out_key != NULL) *data->out_key = NK_CONSOLE_KEY_NONE;
-            if (data->out_mouse_button != NULL) *data->out_mouse_button = -1;
+            if (data->out_mouse_button != NULL) *data->out_mouse_button = (enum nk_buttons)(-1);
         }
         finished = nk_true;
     }
@@ -441,7 +441,7 @@ static struct nk_rect nk_console_input_active_render(nk_console* console) {
                 if (ch >= 32) {
                     *data->out_key = ch;
                     if (data->out_gamepad_button != NULL) *data->out_gamepad_button = NK_GAMEPAD_BUTTON_INVALID;
-                    if (data->out_mouse_button != NULL) *data->out_mouse_button = -1;
+                    if (data->out_mouse_button != NULL) *data->out_mouse_button = (enum nk_buttons)(-1);
                     nk_console_trigger_event(input, NK_CONSOLE_EVENT_CHANGED);
                     finished = nk_true;
                 }
@@ -451,7 +451,7 @@ static struct nk_rect nk_console_input_active_render(nk_console* console) {
                     if (nk_input_is_key_released(&console->ctx->input, (enum nk_keys)ki)) {
                         *data->out_key = nk_console_input_rune_from_keys((enum nk_keys)ki);
                         if (data->out_gamepad_button != NULL) *data->out_gamepad_button = NK_GAMEPAD_BUTTON_INVALID;
-                        if (data->out_mouse_button != NULL) *data->out_mouse_button = -1;
+                        if (data->out_mouse_button != NULL) *data->out_mouse_button = (enum nk_buttons)(-1);
                         nk_console_trigger_event(input, NK_CONSOLE_EVENT_CHANGED);
                         finished = nk_true;
                         break;
@@ -479,7 +479,7 @@ static struct nk_rect nk_console_input_active_render(nk_console* console) {
         if (!finished && data->out_gamepad_button != NULL) {
             if (nk_gamepad_any_button_released((struct nk_gamepads*)nk_console_get_gamepads(top), data->gamepad_number, data->out_gamepad_number, data->out_gamepad_button)) {
                 if (data->out_key != NULL) *data->out_key = NK_CONSOLE_KEY_NONE;
-                if (data->out_mouse_button != NULL) *data->out_mouse_button = -1;
+                if (data->out_mouse_button != NULL) *data->out_mouse_button = (enum nk_buttons)(-1);
                 nk_console_trigger_event(input, NK_CONSOLE_EVENT_CHANGED);
                 finished = nk_true;
             }
@@ -602,7 +602,7 @@ NK_API nk_rune nk_console_input_get_key(nk_console* widget) {
 }
 
 NK_API enum nk_buttons nk_console_input_get_mouse(nk_console* widget) {
-    if (!nk_console_input_is_mouse(widget)) return -1;
+    if (!nk_console_input_is_mouse(widget)) return (enum nk_buttons)(-1);
     return *((nk_console_input_data*)widget->data)->out_mouse_button;
 }
 
@@ -710,7 +710,7 @@ NK_API nk_console* nk_console_input(nk_console* parent, const char* label, int g
     data->out_key = out_key;
     data->default_key = NK_CONSOLE_KEY_NONE;
     data->out_mouse_button = out_mouse_button;
-    data->default_mouse_button = -1;
+    data->default_mouse_button = (enum nk_buttons)(-1);
 
     widget = nk_console_label(parent, label);
     widget->type = NK_CONSOLE_INPUT;

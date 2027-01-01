@@ -157,6 +157,12 @@ typedef struct nk_console {
     nk_bool style_inherits; /** When true, the widget's children inherit its style. When false, the style applies to the widget only. Defaults to true. @see nk_console_set_style_inherits() */
 } nk_console;
 
+/** State for one analog axis navigation channel (up/down or left/right). */
+struct nk_console_axis_channel {
+    float timer; /** Repeat accumulator. -1 when inactive. */
+    float hold_timer; /** Total active hold time, drives acceleration. */
+};
+
 typedef struct nk_console_top_data {
     nk_console* active_parent; /** The parent that is currently being displayed. */
     nk_bool input_processed; /** Whether or not user input has been processed. */
@@ -225,11 +231,8 @@ typedef struct nk_console_top_data {
     float up_down_hold_timer; /** Total time up/down has been held continuously, used for acceleration. */
     float up_down_repeat_timer; /** Time accumulator since the last repeated up/down move. */
 
-    /** State for one analog axis navigation channel (up/down or left/right). */
-    struct nk_console_axis_channel {
-        float timer; /** Repeat accumulator. -1 when inactive. */
-        float hold_timer; /** Total active hold time, drives acceleration. */
-    } axis_ud, axis_lr;
+    struct nk_console_axis_channel axis_ud; /** Up/down analog axis navigation. */
+    struct nk_console_axis_channel axis_lr; /** Left/right analog axis navigation. */
 
     nk_bool axis_up_fired; /** True this frame if an axis fired an up event. */
     nk_bool axis_down_fired; /** True this frame if an axis fired a down event. */
