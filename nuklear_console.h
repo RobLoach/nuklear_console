@@ -1862,6 +1862,13 @@ static void nk_console_render_top(nk_console* console) {
     nk_console_trigger_event(data->active_parent, NK_CONSOLE_EVENT_PRE_PARENT_RENDER);
     nk_console_render_message(console);
 
+    // Clicking on a window behind a modal one doesn't reach its widgets. Displaying a message would have undone it.
+    if (console->ctx->current != NULL && nk_console_window_blocked_by(console) != NULL) {
+        console->ctx->current->flags |= (nk_flags)NK_WINDOW_ROM;
+        console->ctx->current->layout->flags |= (nk_flags)NK_WINDOW_ROM;
+        console->ctx->current->layout->flags &= ~(nk_flags)NK_WINDOW_REMOVE_ROM;
+    }
+
     if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);
         for (size_t i = 0; i < cvector_size(data->active_parent->children); ++i) {
@@ -2057,7 +2064,15 @@ static struct nk_rect nk_console_render_nk_window(nk_console* console, const cha
     // Process the Nuklear window.
     struct nk_style_window_header header = console->ctx->style.window.header;
     nk_console_window_header_style(console, &console->ctx->style.window.header);
+
+    // Clicking on a window behind a modal one doesn't raise, move or close it.
+    struct nk_mouse_button* mouse_button = &console->ctx->input.mouse.buttons[NK_BUTTON_LEFT];
+    unsigned int clicked = mouse_button->clicked;
+    if (nk_console_window_blocked_by(console) != NULL) {
+        mouse_button->clicked = 0;
+    }
     nk_bool shown = nk_begin_titled(console->ctx, name, title, bounds, flags);
+    mouse_button->clicked = clicked;
     console->ctx->style.window.header = header;
     if (shown) {
         nk_console_render(console);

@@ -581,6 +581,18 @@ static void nk_console_demo_window_open(struct nk_console* button, void* user_da
 }
 
 /**
+ * Open a modal window, which keeps the focus until it's closed.
+ */
+static void nk_console_demo_window_open_modal(struct nk_console* button, void* user_data) {
+    NK_UNUSED(user_data);
+    struct nk_console* window = nk_console_window(button, "Quit?", nk_rect(100.0f, 100.0f, 280.0f, 150.0f),
+        NK_WINDOW_SCROLL_AUTO_HIDE | NK_WINDOW_TITLE | NK_WINDOW_BORDER | NK_WINDOW_CLOSABLE);
+    nk_console_window_set_modal(window, nk_true);
+    nk_console_button_onclick(window, "Yes", &nk_console_demo_window_close);
+    nk_console_button_onclick(window, "No", &nk_console_demo_window_close);
+}
+
+/**
  * Layout: rows, spacing, trees, and horizontal rules.
  */
 static void nuklear_console_demo_layout(struct nk_console* gallery) {
@@ -717,6 +729,7 @@ static void nuklear_console_demo_layout(struct nk_console* gallery) {
     {
         nk_console_label(windows, "Press LB/RB or Ctrl+Tab to switch windows");
         nk_console_button_onclick(windows, "Open Window", &nk_console_demo_window_open);
+        nk_console_button_onclick(windows, "Open Modal Window", &nk_console_demo_window_open_modal);
         nk_console_demo_back(windows);
     }
 
