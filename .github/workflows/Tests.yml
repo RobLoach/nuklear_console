@@ -31,6 +31,8 @@ jobs:
         submodules: recursive
     - name: Compile without libc headers
       run: clang -std=c99 -Wall -Wextra -Werror=implicit-function-declaration -I. -Ivendor/Nuklear test/nuklear_console_includes_test.c -o /dev/null
+    - name: Compile as C++
+      run: clang++ -x c++ -std=c++11 -Wall -Wextra -I. -Ivendor/Nuklear test/nuklear_console_includes_test.c -o /dev/null
 
   build:
     name: ${{ matrix.platform.os }} ${{ matrix.config.name }} ${{ matrix.type.name }}
