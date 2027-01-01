@@ -11,6 +11,7 @@ set(CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/.cmake")
 
 # Targets
 option(RAYLIB "Build raylib" TRUE)
+option(TCL "Build the TCL version, which the tests run without a window" FALSE)
 
 # Sources
 set(SOURCES
@@ -27,3 +28,19 @@ list(APPEND LIBRARIES nuklear_gamepad)
 # Have pntr_app_starter build the project
 list(APPEND CMAKE_MODULE_PATH "${PROJECT_SOURCE_DIR}/.cmake")
 find_package(pntr_app_starter)
+
+# Tests: test/widgets.tcl drives the demo and compares it with the images in test/expected,
+# saving what's different to test/diff. It runs from this directory, where the demo's
+# resources are. See demo/README.md for how to run it.
+if (TCL AND NOT EMSCRIPTEN)
+    # The images use the demo's default theme, which needs nuklear_tinted's own submodule.
+    if (NOT EXISTS ${PROJECT_SOURCE_DIR}/../../vendor/nuklear_tinted/vendor/tinted-c/include/tinted_types.h)
+        message(FATAL_ERROR "The tests need every submodule: git submodule update --init --recursive")
+    endif()
+    enable_testing()
+    file(MAKE_DIRECTORY ${PROJECT_SOURCE_DIR}/test/diff)
+    add_test(NAME widgets
+        COMMAND ${PROJECT_NAME}_tcl --script=test/widgets.tcl
+        WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+    )
+endif()

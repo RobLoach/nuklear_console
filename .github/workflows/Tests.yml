@@ -16,7 +16,7 @@ jobs:
     name: clang-format
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     - name: Check formatting
       run: |
         clang-format --version
@@ -26,7 +26,7 @@ jobs:
     name: includes
     runs-on: ubuntu-24.04
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: recursive
     - name: Compile without libc headers
@@ -58,7 +58,7 @@ jobs:
         - { name: Debug, flags: -DCMAKE_BUILD_TYPE=Debug }
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: recursive
 
@@ -74,3 +74,30 @@ jobs:
 
     - name: Test
       run: ctest --verbose --test-dir build
+
+  demo-script:
+    name: Demo Script Tests
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        submodules: recursive
+
+    # The pntr demo, without a window, driven by demo/pntr/test/widgets.tcl.
+    - name: Build
+      working-directory: demo/pntr
+      run: |
+        cmake -B build-tcl -DRAYLIB=OFF -DTCL=ON -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined"
+        cmake --build build-tcl
+
+    - name: Test
+      working-directory: demo/pntr
+      run: ctest --test-dir build-tcl --output-on-failure
+
+    # When an image doesn't match, the diffs show what changed in magenta.
+    - name: Upload Diffs
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: demo-script-diffs
+        path: demo/pntr/test/diff

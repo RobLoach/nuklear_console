@@ -9,6 +9,7 @@
 #endif
 #endif
 #ifdef NK_CONSOLE_DEMO_TINTED
+#define NK_TINTED_TYPES_H "vendor/tinted-c/include/tinted_types.h"
 #define NK_TINTED_IMPLEMENTATION
 #include "../../vendor/nuklear_tinted/nuklear_tinted.h"
 #define TINTED_IMPLEMENTATION
