@@ -3543,6 +3543,60 @@ int main() {
         nk_console_free(nav);
     }
 
+    // nk_console_set_label() on a combobox changes the label beside it, rather than the selected item.
+    {
+        nk_console* nav = nk_console_init(ctx);
+        int selected = 1;
+        nk_console* combo = nk_console_combobox(nav, "Before", "One|Two|Three", '|', &selected);
+        nk_console_combobox_data* combo_data = (nk_console_combobox_data*)combo->data;
+        nk_console_set_label(combo, "After, cut", 5);
+        assert(strcmp(combo_data->label, "After") == 0);
+        assert(strcmp(nk_console_get_label(combo), "Two") == 0);
+        assert(strcmp(nk_console_get_label(combo->children[0]), "After") == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        assert(strcmp(combo_data->label, "After") == 0);
+        assert(strcmp(nk_console_get_label(combo), "Two") == 0);
+
+        // Without a label, the items use the whole width, and share a row accordingly.
+        assert(combo->columns == 2);
+        nk_console_set_label(combo, NULL, 0);
+        assert(combo_data->label == NULL);
+        assert(combo->columns == 1);
+        nk_console* row = nk_console_row_begin(nav);
+        nk_console* row_combo = nk_console_combobox(row, NULL, "One|Two", '|', &selected);
+        nk_console_button(row, "Button");
+        nk_console_row_end(row);
+        assert(row->columns == 2);
+        nk_console_set_label(row_combo, "Label", 0);
+        assert(row_combo->columns == 2 && row->columns == 3);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // A static label is displayed without copying it, and may be replaced by a copy of itself.
+        char text[] = "Static";
+        nk_console_set_label_static(combo, text, 0);
+        text[0] = 's';
+        assert(strcmp(combo_data->label, "static") == 0);
+        assert(combo->columns == 2);
+        nk_console_set_label(combo, combo_data->label, 0);
+        text[0] = 'S';
+        assert(strcmp(combo_data->label, "static") == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+
+        // Without items, the button shows the label itself.
+        nk_console_set_label_static(combo, text, 0);
+        nk_console_combobox_update(combo, nk_console_get_label(combo->children[2]), NULL, '|', &selected);
+        assert(strcmp(nk_console_get_label(combo), "Two") == 0);
+        assert(strcmp(combo_data->label, nk_console_get_label(combo)) == 0);
+        test_render_frame(nav, NULL, NK_KEY_NONE);
+        nk_console_combobox_update(combo, "Label", "One|Two|Three", '|', &selected);
+
+        // Replacing the label with one of its own items keeps the items.
+        nk_console_set_label(combo, nk_console_get_label(combo->children[3]), 0);
+        assert(strcmp(combo_data->label, "Three") == 0);
+        assert(cvector_size(combo->children) == 4);
+        nk_console_free(nav);
+    }
+
     // Wrapping applies at the ends of a list view, but not while Down is held.
     {
         nk_console* menu = nk_console_init(ctx);

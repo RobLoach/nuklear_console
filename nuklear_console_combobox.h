@@ -6,7 +6,8 @@
  */
 typedef struct nk_console_combobox_data {
     nk_console_button_data button; // Inherited from button.
-    char* label;
+    const char* label; // The label beside the combobox, as the widget's own is the selected item's.
+    int label_length;
     int separator;
     int* selected;
     int count;
@@ -42,6 +43,21 @@ extern "C" {
 #endif
 
 /**
+ * Show the selected item's label, if there is one.
+ *
+ * @internal
+ */
+static void nk_console_combobox_show_selected(nk_console* combobox) {
+    int* selected = ((nk_console_combobox_data*)combobox->data)->selected;
+
+    // The first child is the back button.
+    if (selected != NULL && *selected >= 0 && *selected < (int)cvector_size(combobox->children) - 1) {
+        combobox->label = combobox->children[*selected + 1]->label;
+        combobox->label_length = combobox->children[*selected + 1]->label_length;
+    }
+}
+
+/**
  * Clamp the selected value to the available items, and show the selected item's label.
  *
  * The application owns the selected value and may change it at any time, so call this before using it.
@@ -64,10 +80,7 @@ static int nk_console_combobox_apply_selected(nk_console* combobox) {
     if (*selected < 0) {
         *selected = 0;
     }
-    if (*selected < count) {
-        combobox->label = combobox->children[*selected + 1]->label;
-        combobox->label_length = combobox->children[*selected + 1]->label_length;
-    }
+    nk_console_combobox_show_selected(combobox);
     return *selected;
 }
 
@@ -134,16 +147,32 @@ static void nk_console_combobox_add_option(nk_console* combobox, const char* tex
 }
 
 /**
- * Free the combobox's label.
+ * Apply the label that was set on the combobox to the one beside it, and display the selected item's label again.
  *
+ * @see nk_console_set_label()
  * @internal
  */
-static void nk_console_combobox_event_destroyed(nk_console* combobox, void* user_data) {
-    NK_UNUSED(user_data);
+static void nk_console_combobox_label_changed(nk_console* combobox) {
     nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
-    if (data != NULL) {
-        nk_console_string_set(&data->label, NULL, 0);
+    if (data == NULL) {
+        return;
     }
+
+    // The label takes up a column of its own.
+    if ((data->label != NULL) != (combobox->label != NULL)) {
+        combobox->columns = combobox->label != NULL ? 2 : 1;
+        if (combobox->parent != NULL && combobox->parent->type == NK_CONSOLE_ROW) {
+            nk_console_row_end(combobox->parent);
+        }
+    }
+    data->label = combobox->label;
+    data->label_length = combobox->label_length;
+
+    // The first child is the back button, which shows the label too.
+    if (cvector_size(combobox->children) > 0) {
+        nk_console_set_label(combobox->children[0], data->label, data->label_length);
+    }
+    nk_console_combobox_show_selected(combobox);
 }
 
 /**
@@ -154,16 +183,17 @@ NK_API void nk_console_combobox_update(nk_console* combobox, const char* label, 
     NK_ASSERT(combobox->data != NULL);
     nk_console_combobox_data* data = (nk_console_combobox_data*)combobox->data;
 
-    // Update data fields. Copy the label before freeing the options, as it may belong to one.
-    nk_console_string_set(&data->label, label, 0);
+    // Update data fields.
     data->separator = separator;
     data->selected = selected;
 
-    // Update combobox label
-    nk_console_set_label(combobox, data->label, 0);
+    // Update combobox label, before freeing the options, as it may belong to one.
+    nk_console_set_label(combobox, label, 0);
 
     // Clear out any existing children
     nk_console_free_children(combobox);
+    combobox->label = data->label;
+    combobox->label_length = data->label_length;
 
     // Add the Back button
     nk_console* backbutton = nk_console_button_onclick(combobox, data->label, &nk_console_combobox_button_click);
@@ -209,7 +239,6 @@ NK_API nk_console* nk_console_combobox(nk_console* parent, const char* label, co
 
     nk_console_button_set_symbol(combobox, NK_SYMBOL_TRIANGLE_DOWN);
     nk_console_add_event(combobox, NK_CONSOLE_EVENT_CLICKED, nk_console_combobox_button_main_click);
-    nk_console_add_event(combobox, NK_CONSOLE_EVENT_DESTROYED, nk_console_combobox_event_destroyed);
 
     // Set up the combobox items and label
     nk_console_combobox_update(combobox, label, items_separated_by_separator, separator, selected);
@@ -255,7 +284,12 @@ NK_API struct nk_rect nk_console_combobox_render(nk_console* console) {
         if (!nk_console_is_active_widget(console)) {
             nk_widget_disable_begin(console->ctx);
         }
-        nk_label(console->ctx, data->label, NK_TEXT_LEFT);
+        if (data->label_length > 0) {
+            nk_text(console->ctx, data->label, data->label_length, NK_TEXT_LEFT);
+        }
+        else {
+            nk_label(console->ctx, data->label, NK_TEXT_LEFT);
+        }
         if (!nk_console_is_active_widget(console)) {
             nk_widget_disable_end(console->ctx);
         }
