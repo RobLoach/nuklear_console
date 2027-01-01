@@ -44,7 +44,7 @@ int main() {
 
 ## Widgets
 
-Buttons, Charts, Checkboxes, Color Select, Comboboxes, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
+Buttons, Charts, Checkboxes, Color Select, Comboboxes, Confirm Dialogs, Context Menus, Date and Time Pickers, Files, Directories, Input (Gamepad, Keyboard, Mouse), Key/Value, Labels, Properties, Sliders, Knobs, Radio Options, Images, Rows, Spacing, Tabs, TextEdit, Text View, Tree, Rule Horizontal, List View, Messages, Progress Bars, Themes, Windows.
 
 Labels, tooltips and combobox items are copied, so you can free or reuse the strings afterwards. To display a string that changes in place, use `nk_console_set_label_static()`.
 
@@ -154,6 +154,8 @@ nk_console* nk_console_checkbox(nk_console* parent, const char* text, nk_bool* a
 nk_console* nk_console_color(nk_console* parent, const char* label, struct nk_colorf* color, enum nk_color_format format);
 nk_console* nk_console_combobox(nk_console* parent, const char* label, const char* items_separated_by_separator, int separator, int* selected);
 nk_console* nk_console_context_menu(nk_console* widget);
+nk_console* nk_console_confirm(nk_console* parent, const char* text, const char* yes_label, const char* no_label, nk_console_event on_yes, nk_console_event on_no, void* user_data);
+void nk_console_confirm_show(nk_console* confirm);
 nk_console* nk_console_date(nk_console* parent, const char* label, int* year, int* month, int* day);
 nk_console* nk_console_dir(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
 nk_console* nk_console_dir_action(nk_console* parent, const char* label, char* dir_buffer, int dir_buffer_size);
@@ -203,6 +205,7 @@ nk_console* nk_console_window(nk_console* console, const char* title, struct nk_
 void nk_console_button_back(nk_console* button, void* user_data);
 nk_console* nk_console_context_menu_get_target(nk_console* widget);
 nk_bool nk_console_context_menu_open(nk_console* widget);
+void nk_console_confirm_onclick(nk_console* widget, void* confirm);
 nk_console* nk_console_get_top(nk_console* widget);
 int nk_console_get_widget_index(nk_console* widget);
 int nk_console_height(nk_console* widget);
