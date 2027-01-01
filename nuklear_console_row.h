@@ -290,7 +290,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
         }
     }
 
-    // Set the active widget to the active child of the row.
+    // Set the active widget to the active child of the row, as long as the row still has the focus.
+    console->activeWidget = NULL;
     if (!console->disabled && nk_console_is_active_widget(console) && cvector_size(console->children) > 0) {
         console->activeWidget = nk_console_row_active_child(console);
     }
