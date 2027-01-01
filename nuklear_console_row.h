@@ -40,6 +40,8 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console);
 extern "C" {
 #endif
 
+static nk_bool nk_console_is_action_bar(nk_console* widget);
+
 static nk_console* nk_console_row_active_child(nk_console* row) {
     NK_ASSERT(row != NULL);
     NK_ASSERT(row->data != NULL);
@@ -163,15 +165,13 @@ NK_API void nk_console_row_end(nk_console* row) {
     }
 
     // Set up the row data based on the available children.
+    int height = row->height;
     row->columns = 0;
-    row->selectable = nk_false;
+    row->selectable = nk_true; // As long as a child is. See nk_console_selectable().
     row->height = 0;
     int numChildren = (int)cvector_size(row->children);
     for (int i = 0; i < numChildren; ++i) {
         nk_console* child = row->children[i];
-
-        // This row is selectable if there's at least one selectable child.
-        row->selectable |= child->selectable;
 
         // The row's height is taken from the tallest child.
         if (child->height > row->height) {
@@ -180,6 +180,11 @@ NK_API void nk_console_row_end(nk_console* row) {
 
         // Calculate the maximum amount of columns that are in the row
         row->columns += child->columns;
+    }
+
+    // An action bar keeps the height it's given, as it already grows to fit its tallest button when it's rendered.
+    if (nk_console_is_action_bar(row)) {
+        row->height = height;
     }
 
     // Make sure we start on a selectable child by default.
@@ -233,16 +238,18 @@ NK_API struct nk_rect nk_console_row_render(nk_console* console) {
 
     struct nk_rect widget_bounds = nk_layout_widget_bounds(console->ctx);
 
-    // Consume mouse movement before children have a chance to.
-    struct nk_input* input = &console->ctx->input;
-    nk_uint scroll_x, scroll_y;
-    nk_window_get_scroll(console->ctx, &scroll_x, &scroll_y);
+    // The layout bounds don't account for the scroll, so offset them to where the row is shown.
     struct nk_rect hover_bounds = widget_bounds;
-    hover_bounds.x -= (float)scroll_x;
-    hover_bounds.y -= (float)scroll_y;
+    hover_bounds.x -= (float)*console->ctx->current->layout->offset_x;
+    hover_bounds.y -= (float)*console->ctx->current->layout->offset_y;
+
+    // Consume mouse movement before children have a chance to. Only within the content region, so a row that is
+    // scrolled out of view doesn't take focus.
+    struct nk_input* input = &console->ctx->input;
     if (nk_console_selectable(console) && top_data->input_processed == nk_false &&
         hover_bounds.w > 0 && nk_input_is_mouse_moved(input) &&
-        nk_input_is_mouse_hovering_rect(input, hover_bounds)) {
+        nk_input_is_mouse_hovering_rect(input, hover_bounds) &&
+        nk_input_is_mouse_hovering_rect(input, nk_window_get_content_region(console->ctx))) {
         // First, make sure that the active widget is the row.
         nk_console_set_active_widget(console);
 

@@ -540,6 +540,7 @@ NK_API nk_bool nk_console_navigate_to_path(nk_console* console, const char* path
 #endif
 
 #define NK_CONSOLE_HEADER_ONLY
+#include "nuklear_console_action_bar.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -840,7 +841,9 @@ static nk_bool nk_console_window_is_covered(nk_console* top);
 static nk_console* nk_console_find_first_selectable(nk_console* parent);
 static nk_console* nk_console_row_active_child(nk_console* row);
 static void nk_console_row_pick_hovered_child(nk_console* row, struct nk_rect bounds);
+static void nk_console_context_menu_check_mouse(nk_console* widget, struct nk_rect bounds);
 
+#include "nuklear_console_action_bar.h"
 #include "nuklear_console_button.h"
 #include "nuklear_console_chart.h"
 #include "nuklear_console_checkbox.h"
@@ -1584,6 +1587,12 @@ static void nk_console_tooltip_display(nk_console* console, const char* text) {
     ctx->input.mouse.pos.x = windowbounds.x;
     ctx->input.mouse.pos.y = windowbounds.y + windowbounds.h - text_height - style->window.padding.y * 2.0f - style->window.border;
 
+    // Show the tooltip above the action bar, rather than covering it.
+    nk_console* bar = nk_console_action_bar_find_pinned(nk_console_active_parent(console));
+    if (bar != NULL) {
+        ctx->input.mouse.pos.y -= nk_console_action_bar_row_height(bar) + style->window.spacing.y * 2.0f;
+    }
+
     nk_console_top_data* data = (nk_console_top_data*)nk_console_get_top(console)->data;
 
     // Reset scroll on tooltip change. Relies on pointer identity — works for string
@@ -1864,8 +1873,17 @@ static void nk_console_render_top(nk_console* console) {
 
     if (data->active_parent->children != NULL) {
         nk_console_ensure_active_widget(data->active_parent);
+
+        // An action bar is pinned below the other widgets, so it renders after them rather than in order.
+        struct nk_rect content_clip = nk_rect(0, 0, 0, 0);
+        nk_bool action_bar = nk_console_action_bar_begin(data->active_parent, &content_clip);
         for (size_t i = 0; i < cvector_size(data->active_parent->children); ++i) {
-            nk_console_render(data->active_parent->children[i]);
+            if (!nk_console_is_action_bar(data->active_parent->children[i])) {
+                nk_console_render(data->active_parent->children[i]);
+            }
+        }
+        if (action_bar) {
+            nk_console_action_bar_end(data->active_parent, content_clip);
         }
     }
     nk_console_check_empty_parent(console, data);
@@ -1934,7 +1952,9 @@ NK_API void nk_console_render(nk_console* console) {
         nk_window_get_scroll(console->ctx, &window_scroll_x, &window_scroll_y);
         widget_bounds.x -= (float)window_scroll_x;
         widget_bounds.y -= (float)window_scroll_y;
-        if (top_data->input_processed == nk_false && nk_input_is_mouse_hovering_rect(&console->ctx->input, widget_bounds)) {
+        // Only within the content region, so widgets scrolled behind an action bar don't take focus from it.
+        if (top_data->input_processed == nk_false && nk_input_is_mouse_hovering_rect(&console->ctx->input, widget_bounds) &&
+            nk_input_is_mouse_hovering_rect(&console->ctx->input, nk_window_get_content_region(console->ctx))) {
             if (nk_console_selectable(console)) {
                 nk_console_set_active_widget(console);
                 top_data->input_processed = nk_true;
@@ -2623,7 +2643,10 @@ NK_API void nk_console_add_child(nk_console* parent, nk_console* child) {
     }
 
     child->parent = parent;
-    cvector_push_back(parent->children, child);
+
+    // Keep the action bar as the last child, so it stays below the widgets added after it.
+    size_t insert_pos = cvector_size(parent->children) - (nk_console_action_bar_find(parent) != NULL ? 1 : 0);
+    cvector_insert(parent->children, insert_pos, child);
 
     // If we added a child to a row, make sure to let the row know a new widget was added.
     if (parent->type == NK_CONSOLE_ROW) {
